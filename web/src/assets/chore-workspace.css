@@ -1,0 +1,430 @@
+/* Use the full viewport for the bulletin board. */
+.chore-workspace {
+  min-height: 100dvh;
+  padding: 2.35rem 0 70px;
+  color: #211c16;
+  font-family: "Fira Sans Condensed", "Avenir Next", sans-serif;
+}
+.chore-workspace * {
+  box-sizing: border-box;
+}
+.cw-shell {
+  width: min(100% - 3rem, 73.5rem);
+  margin-inline: auto;
+}
+/* Put the page heading on a sheet of paper. */
+.cw-header {
+  padding: 18px 22px;
+  border: 1px solid #d2b994;
+  background: #fffaf0;
+  box-shadow: 0 7px 14px #26180c55;
+  transform: rotate(-0.45deg);
+}
+.cw-header,
+.cw-categories {
+  position: relative;
+}
+/* Draw a pin above each paper panel. */
+.cw-header::before,
+.cw-categories::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: -8px;
+  left: calc(50% - 9px);
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 34%, #f3a093 0 2px, transparent 3px), #c8402f;
+  box-shadow: 1px 2px 3px #0005;
+  pointer-events: none;
+}
+.cw-back {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: #184b38;
+  font-weight: 700;
+}
+.cw-household {
+  margin-top: 20px;
+  color: #66533e;
+  font-size: 1.1rem;
+}
+.cw-title {
+  margin-top: 2px;
+  font-family: "Patrick Hand", cursive;
+  font-size: clamp(2.8rem, 5vw, 4rem);
+  letter-spacing: 0;
+}
+/* Keep the category filters and search field above the chore list. */
+.cw-catalog {
+  position: relative;
+  padding: 18px 0 90px;
+}
+.cw-categories {
+  padding: 18px 20px;
+  border: 1px solid #d2b994;
+  border-radius: 3px;
+  background: #fffaf0;
+  box-shadow: 0 7px 14px #3a251b30;
+  transform: rotate(0.35deg);
+}
+.cw-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cw-panel-heading h2 {
+  font-family: "Patrick Hand", cursive;
+  font-size: 2rem;
+}
+.cw-panel-heading button {
+  border: 0;
+  background: none;
+  color: #125d40;
+  font-weight: 700;
+  white-space: nowrap;
+}
+/* Let category buttons wrap and scroll within the panel. */
+.cw-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 7px;
+  max-height: 136px;
+  overflow-y: auto;
+  margin-top: 10px;
+}
+.cw-chips button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  border: 1px solid #c4b5a0;
+  border-radius: 999px;
+  padding: 2px 10px;
+  background: #f7f2e9;
+  color: #514537;
+  font-size: 0.85rem;
+  line-height: 1.2;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.cw-chips button[aria-pressed="true"] {
+  border-color: #417a60;
+  background: #e8f2e7;
+  color: #16422f;
+  font-weight: 700;
+}
+.cw-chips button:hover {
+  border-color: #2c694e;
+  background: #e5ebde;
+  box-shadow: 0 2px 4px #3a251b24;
+}
+.cw-chips button[aria-pressed="true"]:hover {
+  background: #d8ebd8;
+}
+.cw-chip-x {
+  font-size: 1rem;
+  line-height: 1;
+}
+.cw-search {
+  display: block;
+  margin: 22px 0;
+}
+.cw-search input {
+  width: min(100%, 580px);
+  min-height: 46px;
+  padding: 0 16px;
+  border: 1px solid #c9bba7;
+  border-radius: 999px;
+  background: #fffdf9;
+  font: inherit;
+}
+/* Reserve space when the filters show no chores. */
+.cw-results {
+  min-height: 310px;
+}
+/* Arrange the chore notes in columns. */
+.cw-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 22px;
+}
+.cw-pending {
+  margin-right: auto;
+  color: #443423;
+  font-style: italic;
+}
+/* Keep the task and chore buttons visible when the page scrolls. */
+.cw-floating-actions {
+  --action-height: 56px;
+  position: fixed;
+  z-index: 10;
+  right: max(24px, calc((100vw - 73.5rem) / 2 + 24px));
+  bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cw-task-create {
+  height: calc(var(--action-height) - 8px);
+  padding: 0 18px;
+  border: 1px solid #777;
+  border-radius: 999px;
+  background: #d0d0ca;
+  color: #444;
+  box-shadow: 0 4px 10px #0004;
+  font-weight: 700;
+  cursor: not-allowed;
+}
+.cw-create {
+  width: var(--action-height);
+  height: var(--action-height);
+  border: 0;
+  border-radius: 50%;
+  background: #0b744b;
+  color: white;
+  box-shadow: 0 5px 12px #29412c55;
+  font-size: 2rem;
+  transition: transform 0.16s ease;
+}
+.cw-create:hover {
+  transform: scale(1.07);
+}
+.cw-empty {
+  padding: 35px;
+}
+.cw-results > .cw-empty:not(.cw-no-match) {
+  color: #fffaf0;
+  text-shadow: 0 1px 2px #2a1c0e;
+}
+.cw-no-match {
+  border: 1px solid #d2b994;
+  background: #fffaf0;
+  box-shadow: 0 6px 12px #3a251b30;
+  transform: rotate(-0.35deg);
+}
+.cw-calendar-empty {
+  margin-top: 25px;
+}
+.cw-calendar-empty h2 {
+  font-family: "Patrick Hand", cursive;
+  font-size: 2rem;
+}
+/* Use light green for success and light red for deletions and errors. */
+.cw-notice,
+.cw-error {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+}
+.cw-notice {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  background: #dcf0d7;
+}
+.cw-notice button {
+  border: 0;
+  background: none;
+  color: #16422f;
+  font-size: 1.3rem;
+  line-height: 1;
+}
+.cw-error {
+  background: #ffe4da;
+  color: #8b241b;
+}
+.cw-notice.cw-notice-deleted {
+  background: #ffe4da;
+  color: #8b241b;
+}
+.cw-notice-deleted button {
+  color: inherit;
+}
+/* Keep dialog controls visible while the dialog body scrolls. */
+.cw-overlay {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 14px;
+  background: #1c2119a8;
+}
+.cw-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 620px);
+  max-height: min(90dvh, 800px);
+  border: 1px solid #cbbda6;
+  border-radius: 14px;
+  background: #fffaf0;
+  box-shadow: 0 22px 55px #21170d77;
+}
+.cw-dialog header,
+.cw-dialog footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 20px;
+}
+.cw-dialog header {
+  justify-content: space-between;
+  border-bottom: 1px solid #e7d9c4;
+}
+.cw-dialog header h2 {
+  font-family: "Patrick Hand", cursive;
+  font-size: 2rem;
+}
+.cw-dialog header button {
+  border: 0;
+  background: none;
+  font-size: 2rem;
+}
+.cw-dialog-body {
+  overflow-y: auto;
+  padding: 20px;
+}
+.cw-dialog-body h3 {
+  margin-top: 14px;
+}
+.cw-dialog-body p {
+  margin-bottom: 10px;
+}
+.cw-dialog-body ul {
+  padding-left: 20px;
+  list-style: disc;
+}
+.cw-dialog footer {
+  justify-content: flex-end;
+  border-top: 1px solid #e7d9c4;
+}
+.cw-primary {
+  border: 1px solid #175f43;
+  border-radius: 9px;
+  padding: 8px 14px;
+  background: #126644;
+  color: white;
+  font-weight: 700;
+}
+.cw-primary:disabled {
+  border-color: #b8b8b2;
+  background: #deded9;
+  color: #71716c;
+  cursor: not-allowed;
+}
+.cw-danger-icon {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  color: #a3312b;
+}
+.cw-danger-icon:hover:enabled {
+  color: #761e1a;
+}
+.cw-danger-icon:disabled {
+  color: #71716c;
+}
+.cw-footer-delete {
+  margin-right: auto;
+}
+.cw-form {
+  display: grid;
+  gap: 16px;
+}
+.cw-form label,
+.cw-category-dialog label {
+  display: grid;
+  gap: 5px;
+  font-weight: 700;
+}
+.cw-form input,
+.cw-form select,
+.cw-form textarea,
+.cw-category-dialog input {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px;
+  border: 1px solid #b9a994;
+  border-radius: 7px;
+  background: white;
+  font: inherit;
+}
+.cw-previews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.cw-previews img {
+  width: 120px;
+  height: 85px;
+  object-fit: cover;
+  border-radius: 5px;
+}
+.cw-previews > div {
+  display: grid;
+}
+/* Put the category name and its controls in one row. */
+.cw-category-dialog form,
+.cw-category-row {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.cw-category-dialog form label,
+.cw-category-row input {
+  flex: 1;
+  min-width: 0;
+}
+.cw-category-row button {
+  padding-inline: 9px;
+}
+.cw-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+/* Use fewer columns on narrower screens. */
+@media (max-width: 1120px) {
+  .cw-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 780px) {
+  .cw-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 540px) {
+  .cw-shell {
+    width: min(100% - 28px, 73.5rem);
+  }
+  .cw-grid {
+    grid-template-columns: 1fr;
+  }
+  .cw-panel-heading {
+    align-items: flex-start;
+  }
+  .cw-category-dialog form,
+  .cw-category-row {
+    flex-wrap: wrap;
+  }
+  .cw-category-row input {
+    flex-basis: 100%;
+  }
+  .cw-dialog footer {
+    flex-wrap: wrap;
+  }
+}

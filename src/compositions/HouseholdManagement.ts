@@ -68,6 +68,30 @@ const HouseholdCategories = former(
     each(HouseholdManaging._categories({ household }).is({ category, name })).form({ category, name }),
 );
 
+const HouseholdChores = former(
+  "the catalogued chores of (household)",
+  ({ household }, { chore, name, category, difficulty, description, requirements, references }) =>
+    each(ChoreCataloguing._chores({ group: household, sortByDifficulty: false })
+      .is({ chore, name, category, difficulty, description, requirements, references }))
+      .form({ chore, name, category, difficulty, description, requirements, references }),
+);
+
+const choreText = (value: unknown) => typeof value === "string";
+const choreStrings = (value: unknown) => Array.isArray(value) && value.every(choreText);
+const choreName = (value: unknown) => choreText(value) && value.trim().length > 0;
+const choreDifficulty = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value >= 1 && value <= 10;
+function choreRoute(path: string, fields: Record<string, (value: unknown) => boolean>, build: Parameters<typeof endpoint>[1]) {
+  return endpoint(`/households/chores/${path}`, build, {
+    validators: { input: (value) => {
+      const allowed = { session: (field: unknown) => field === null || choreText(field), household: choreText, ...fields };
+      return value && typeof value === "object" && !Array.isArray(value)
+        && Object.keys(allowed).every((key) => key in value)
+        && Object.entries(value).every(([key, field]) => key in allowed && allowed[key as keyof typeof allowed](field))
+        ? { ok: true } : { ok: false, detail: "invalid chore request" };
+    } },
+  });
+}
+
 const choreExists = (household: symbol, chore: symbol) => ChoreCataloguing._get({ chore }).is({ group: household });
 
 export const ResidentPreferences = former(
@@ -224,6 +248,51 @@ const RemoveChore = signedIn("chores/remove", ["household", "chore"], ({ session
   );
 });
 
+const GetChores = signedIn("chores", ["household"], ({ session, requester, household }) => {
+  const allowed = CanReadHousehold({ requester, household });
+  return receive({ session, household }).then(Sessioning.use({ session }).responds({ subject: requester })).then(
+    missingHousehold(household), accessDenied(household, allowed),
+    where(allowed).then(respond({ chores: HouseholdChores({ household }) })).named("chores"),
+  );
+});
+
+const CreateChore = choreRoute("create", {
+  name: choreName, category: choreText, difficulty: choreDifficulty,
+  description: choreText, requirements: choreStrings, references: choreStrings,
+}, ({ session, requester, household, name, category, difficulty, description, requirements, references, chore }) => {
+  const allowed = CanManageHousehold({ requester, household });
+  const categoryFound = categoryExists(household, category);
+  return receive({ session, household, name, category, difficulty, description, requirements, references })
+    .then(Sessioning.use({ session }).responds({ subject: requester })).then(
+      missingHousehold(household), accessDenied(household, allowed),
+      where(allowed, no(categoryFound)).then(respond({ error: "NOT_FOUND" })).named("missingCategory"),
+      where(allowed, categoryFound).then(ChoreCataloguing.create({
+        group: household, name, category, difficulty, description, requirements, references,
+      }).responds({ chore })).then(respond({ chore })).named("created"),
+    );
+});
+
+const UpdateChore = choreRoute("update", {
+  chore: choreText, name: choreName, category: choreText, difficulty: choreDifficulty,
+  description: choreText, requirements: choreStrings, references: choreStrings,
+}, ({ session, requester, household, chore, name, category, difficulty, description, requirements, references }) => {
+  const allowed = CanManageHousehold({ requester, household });
+  const owns = choreExists(household, chore);
+  const categoryFound = categoryExists(household, category);
+  return receive({ session, household, chore, name, category, difficulty, description, requirements, references })
+    .then(Sessioning.use({ session }).responds({ subject: requester })).then(
+      missingHousehold(household), accessDenied(household, allowed),
+      where(allowed, no(owns)).then(respond({ error: "NOT_FOUND" })).named("missingChore"),
+      where(allowed, owns, no(categoryFound)).then(respond({ error: "NOT_FOUND" })).named("missingCategory"),
+      where(allowed, owns, categoryFound)
+        .then(ChoreCataloguing.updateDetails({ chore, group: household, newName: name, newCategory: category, newDescription: description }))
+        .then(ChoreCataloguing.updateDifficulty({ chore, group: household, difficulty }))
+        .then(ChoreCataloguing.updateRequirements({ chore, group: household, requirements }))
+        .then(ChoreCataloguing.updateReferencePhotos({ chore, group: household, references }))
+        .then(respond({ chore })).named("updated"),
+    );
+});
+
 const ClearFormerResidentPreferences = reaction(({ household, person }) =>
   when(HouseholdManaging.removeResident({}).responds({ household, person }))
     .where(no(residentExists(household, person)))
@@ -340,13 +409,16 @@ export const householdHttpErrors = {
   CATEGORY_NAME_CONFLICT: "CONFLICT",
   PREFERENCE_LEVEL_INVALID: "INVALID_REQUEST",
   CATEGORY_IN_USE: "CONFLICT",
+  CHORE_NAME_INVALID: "INVALID_REQUEST",
+  CHORE_NAME_CONFLICT: "CONFLICT",
+  CHORE_DIFFICULTY_INVALID: "INVALID_REQUEST",
   HOUSEHOLD_IN_USE: "CONFLICT",
 } as const;
 
 export const composition = {
   CanManageHousehold, CanReadHousehold, CanRemoveResident, CanEditPreference, CanReadPreferences, PreferenceTargetExists, HouseholdDetails,
-  PersonHouseholds, HouseholdResidents, HouseholdCategories, ResidentPreferences,
+  PersonHouseholds, HouseholdResidents, HouseholdCategories, HouseholdChores, ResidentPreferences,
   CreateHousehold, AddResident, RemoveResident, RenameHousehold, SetOverseer, AddCategory, RenameCategory,
   ClearFormerResidentPreferences, ClearRemovedChorePreferences, ClearRemovedHouseholdPreferences, ClearOrphanPreference,
-  RemoveCategory, RemoveChore, SetPreference, MyHouseholds, GetHousehold, GetResidents, GetCategories, GetPreferences, RemoveHousehold,
+  RemoveCategory, RemoveChore, GetChores, CreateChore, UpdateChore, SetPreference, MyHouseholds, GetHousehold, GetResidents, GetCategories, GetPreferences, RemoveHousehold,
 };

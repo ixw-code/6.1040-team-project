@@ -6,6 +6,8 @@ import { useSession } from "./composables/useSession.ts";
 import SignIn from "./views/auth/SignIn.vue";
 import OverseerWorkspace from "./views/completion/OverseerWorkspace.vue";
 import ResidentApp from "./views/ResidentApp.vue";
+import HouseholdWorkspace from "./views/chores/HouseholdWorkspace.vue";
+import { useHouseholdWorkspace } from "./router/householdWorkspace.ts";
 
 const { me, checked, load, signOut } = useSession();
 onMounted(load);
@@ -13,6 +15,7 @@ onMounted(load);
 const role = ref<"overseer" | "resident">("resident");
 const workspace = useOverseerWorkspace(role);
 const { setRole } = workspace;
+const householdWorkspace = useHouseholdWorkspace();
 </script>
 
 <template>
@@ -21,6 +24,8 @@ const { setRole } = workspace;
   <SignIn v-else-if="!me" lead="Sign in to see your chores.">
     <PasswordForm />
   </SignIn>
+
+  <HouseholdWorkspace v-else-if="householdWorkspace.current.value" :tab="householdWorkspace.current.value" />
 
   <template v-else>
     <header class="site-header">

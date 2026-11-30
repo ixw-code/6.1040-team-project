@@ -4,8 +4,12 @@ import PhotoBox from "../../components/completion/PhotoBox.vue";
 import type { useOverseerWorkspace } from "../../composables/useOverseerWorkspace.ts";
 import type { ReviewStatus } from "../../types/review.ts";
 import { statusOf } from "./reviewStatus.ts";
+import { useHouseholdWorkspace } from "../../router/householdWorkspace.ts";
+import { useSession } from "../../composables/useSession.ts";
 
 const { workspace } = defineProps<{ workspace: ReturnType<typeof useOverseerWorkspace> }>();
+const householdWorkspace = useHouseholdWorkspace();
+const { me } = useSession();
 const {
   household, homes, householdName, memberId, createHousehold, addMember,
   busy, saving, problem, announcement,
@@ -37,6 +41,10 @@ const dateTime = new Intl.DateTimeFormat("en-US", {
         <p class="page-description">
           Compare resident photos with the baseline before making a decision.
         </p>
+        <nav v-if="homes.some(home => home.household === household && home.overseer === me?.user)" class="household-shortcuts" aria-label="Household workspace">
+          <button type="button" class="button button-primary" @click="householdWorkspace.open('catalog')">Manage Chores</button>
+          <button type="button" class="button button-secondary" @click="householdWorkspace.open('calendar')">Manage Calendar</button>
+        </nav>
       </div>
     </div>
 
