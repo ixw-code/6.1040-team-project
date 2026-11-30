@@ -1,15 +1,14 @@
 <script setup lang="ts">
 import ConfirmDialog from "../../components/ui/ConfirmDialog.vue";
-import { computed, onMounted, ref, shallowRef } from "vue";
+import { computed, onMounted, ref, shallowRef, watch } from "vue";
 import { api } from "../../api/client.ts";
-import { readCompletion, taskBaselineImage } from "../../api/completion.ts";
+import { readCompletion } from "../../api/completion.ts";
 import { createScheduledTask, taskManagement, type ScheduledTask } from "../../api/taskManagement.ts";
 import QuietAction from "../../components/ui/QuietAction.vue";
 import TrashIcon from "../../components/ui/TrashIcon.vue";
 import { useSession } from "../../composables/useSession.ts";
 import type { CatalogChore, Category } from "../../api/choreCatalog.ts";
 import ChoreDetails from "../chores/ChoreDetails.vue";
-import PhotoPreviewScreen from "../completion/PhotoPreviewScreen.vue";
 import {
   assignmentWarning,
   canSubmitTaskPhoto,
@@ -17,7 +16,6 @@ import {
   coversInterval,
   planTaskEdit,
   readTaskTiming,
-  sameInterval,
   toLocalInput,
   type TaskTiming,
 } from "./taskTiming.ts";
@@ -26,6 +24,7 @@ import "../../assets/chore-workspace.css";
 const props = defineProps<{
   mode: "create" | "edit" | "readonly";
   household: string;
+  canEdit?: boolean;
   chores: CatalogChore[];
   categories: Category[];
   initialChore?: string;
@@ -36,10 +35,11 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: [];
   cancel: [];
+  edit: [];
   saved: [id: string];
   removed: [id: string];
   changed: [id: string];
-  submitted: [id: string];
+  submitProof: [id: string];
 }>();
 
 const { me } = useSession();
@@ -60,7 +60,6 @@ const confirmation = ref<InstanceType<typeof ConfirmDialog>>();
 const error = ref("");
 const partial = ref("");
 const completion = shallowRef<Awaited<ReturnType<typeof readCompletion>>>();
-const photo = shallowRef<File>();
 const dialog = ref<HTMLElement>();
 
 const readOnly = computed(
@@ -83,6 +82,34 @@ const editableTiming = computed(() => {
     return null;
   }
 });
+const availabilityWarning = ref("");
+watch(
+  [
+    () => props.household,
+    readOnly,
+    person,
+    () => editableTiming.value?.interval?.start,
+    () => editableTiming.value?.interval?.end,
+  ],
+  async ([household, readonly, assignee, start, end], _, onCleanup) => {
+    availabilityWarning.value = "";
+    if (readonly || !assignee || !start || !end) return;
+
+    let current = true;
+    onCleanup(() => {
+      current = false;
+    });
+    try {
+      const windows = await taskManagement.availability(household, assignee);
+      if (current && !coversInterval(windows, { start, end })) {
+        availabilityWarning.value = "Person's availability for this task's timeslot is not found.";
+      }
+    } catch {
+      if (current) availabilityWarning.value = "Could not check this person's availability.";
+    }
+  },
+  { immediate: true },
+);
 const dirty = computed(
   () =>
     !readOnly.value &&
@@ -128,7 +155,7 @@ function message(reason: unknown) {
 async function dismiss(destination: "close" | "cancel") {
   if (
     busy.value ||
-    !(await confirmDiscard(dirty.value || Boolean(photo.value), async (message) =>
+    !(await confirmDiscard(dirty.value, async (message) =>
       Boolean(
         await confirmation.value?.ask({
           title: "Discard changes?",
@@ -144,11 +171,6 @@ async function dismiss(destination: "close" | "cancel") {
   else emit("close");
 }
 
-async function available(personId: string, timing: TaskTiming) {
-  if (!timing.interval || !people.value.some((member) => member.person === personId)) return false;
-  return coversInterval(await taskManagement.availability(props.household, personId), timing.interval);
-}
-
 async function save() {
   if (busy.value || readOnly.value) return;
   busy.value = true;
@@ -160,14 +182,8 @@ async function save() {
     const timing = readTaskTiming(start.value, end.value, deadline.value, savedTiming.value);
     let requested = person.value;
     const previousAssignee = savedAssignee.value;
-    const intervalChanged = !sameInterval(savedTiming.value.interval, timing.interval);
-    const invalidated = Boolean(
-      previousAssignee && intervalChanged && !(await available(previousAssignee, timing)),
-    );
-    if (invalidated && requested === previousAssignee) requested = "";
-    if (requested && requested !== previousAssignee && !(await available(requested, timing))) {
-      throw new Error("The selected resident must be eligible and available for the entire interval.");
-    }
+    const invalidated = Boolean(previousAssignee && !timing.interval);
+    if (invalidated) requested = "";
     const warning = assignmentWarning(previousAssignee, requested, invalidated);
     if (
       warning &&
@@ -182,8 +198,7 @@ async function save() {
         requested,
       );
       taskId.value = result.task;
-      // TaskScheduling uses the interval end as the deadline when creation omits one.
-      savedTiming.value = { ...timing, deadline: timing.deadline ?? timing.interval?.end ?? null };
+      savedTiming.value = timing;
       if (result.assignmentError) {
         deadline.value = toLocalInput(savedTiming.value.deadline);
         partial.value = `Task created without an assignment. Assignment failed (${result.assignmentError}). Choose a resident and retry, or close this dialog.`;
@@ -252,16 +267,6 @@ async function remove() {
   }
 }
 
-function selectPhoto(event: Event) {
-  photo.value = (event.target as HTMLInputElement).files?.[0];
-}
-
-function submitted() {
-  photo.value = undefined;
-  emit("submitted", taskId.value);
-  void loadCompletion();
-}
-
 function displayTime(value?: string | null) {
   return value ? new Date(value).toLocaleString() : "None";
 }
@@ -314,20 +319,6 @@ function displayTime(value?: string | null) {
               "Unassigned"
             }}
           </p>
-          <label v-if="eligibleForPhoto && !photo"
-            >Submit completion
-            <input type="file" accept="image/*" capture="environment" @change="selectPhoto"
-          /></label>
-          <PhotoPreviewScreen
-            v-if="photo && completion && taskId"
-            embedded
-            :task-id="taskId"
-            :file="photo"
-            :baseline="completion.task.baseline ? taskBaselineImage(taskId) : null"
-            :criteria="completion.task.criteria"
-            @busy="busy = $event"
-            @submitted="submitted"
-          />
         </template>
         <template v-else>
           <fieldset :disabled="busy">
@@ -352,8 +343,20 @@ function displayTime(value?: string | null) {
               </option>
             </select>
           </label>
+          <p v-if="availabilityWarning" class="assignment-disclaimer" role="status">
+            {{ availabilityWarning }}
+          </p>
           <p v-if="!editableTiming?.interval">Enter a valid interval to assign a resident.</p>
         </template>
+        <button
+          v-if="eligibleForPhoto && !dirty"
+          type="button"
+          class="cw-green-action"
+          :disabled="busy"
+          @click="emit('submitProof', taskId)"
+        >
+          Submit proof of completion
+        </button>
         <p v-if="partial" class="cw-error" role="status">{{ partial }}</p>
         <p v-if="error" class="cw-error" role="alert">{{ error }}</p>
       </form>
@@ -378,11 +381,17 @@ function displayTime(value?: string | null) {
           {{ taskId ? "Save" : "Create" }}
         </button>
       </footer>
+      <footer v-else-if="canEdit">
+        <QuietAction label="Edit" icon="edit" :disabled="busy" @click="emit('edit')" />
+      </footer>
     </section>
   </div>
 </template>
 
 <style scoped>
+.assignment-disclaimer {
+  color: #a3312b;
+}
 .task-chore-details summary {
   cursor: pointer;
 }

@@ -5,8 +5,7 @@ import { useNav } from "../../router/residentNavigation.ts";
 import { submitPhoto, uploadPhoto } from "../../api/resident.ts";
 import { prepareSubmissionPhoto } from "../../api/submissionPhoto.ts";
 
-const props = defineProps<{ taskId: string; file: File; baseline: string | null; criteria: string; embedded?: boolean }>();
-const emit = defineEmits<{ submitted: []; busy: [value: boolean] }>();
+const props = defineProps<{ taskId: string; file: File; baseline: string | null; criteria: string }>();
 const nav = useNav();
 const file = shallowRef(props.file);
 const preparedPhoto = shallowRef<File>();
@@ -55,18 +54,15 @@ async function submit() {
   if (!preparedPhoto.value || busy.value) return;
   const screen = nav.current.value;
   busy.value = true;
-  emit("busy", true);
   error.value = "";
   try {
     uploadedPhoto.value ??= await uploadPhoto(preparedPhoto.value);
     await submitPhoto(props.taskId, uploadedPhoto.value);
-    if (props.embedded) emit("submitted");
-    else if (nav.current.value === screen) nav.back();
+    if (nav.current.value === screen) nav.back();
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : "Couldn't submit the photo. Try again.";
   } finally {
     busy.value = false;
-    emit("busy", false);
   }
 }
 </script>
@@ -74,7 +70,7 @@ async function submit() {
 <template>
   <section class="preview">
     <header>
-      <BackLink v-if="!embedded" light :disabled="busy" />
+      <BackLink light :disabled="busy" />
       <h1 class="rs-heading">Compare your photo</h1>
     </header>
     <div class="comparison">

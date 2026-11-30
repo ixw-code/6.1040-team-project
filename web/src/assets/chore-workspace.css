@@ -12,26 +12,28 @@
   width: min(100% - 3rem, 73.5rem);
   margin-inline: auto;
 }
-/* Put the page heading on a sheet of paper. */
-.cw-header {
-  padding: 18px 22px;
+.calendar-workspace .cw-shell {
+  max-width: 1440px;
+  width: min(100% - 3rem, 1440px);
+}
+/* Reuse the paper and pin on headings and calendar panels. */
+.cw-pin-paper {
+  position: relative;
   border: 1px solid #d2b994;
   background: #fffaf0;
   box-shadow: 0 7px 14px #26180c55;
-  transform: rotate(-0.45deg);
+  transform: rotate(var(--paper-angle, -0.45deg));
 }
-.cw-header,
-.cw-categories {
-  position: relative;
+.cw-header {
+  padding: 14px 20px;
 }
-/* Draw a pin above each paper panel. */
-.cw-header::before,
+.cw-pin-paper::before,
 .cw-categories::before {
   content: "";
   position: absolute;
   z-index: 1;
   top: -8px;
-  left: calc(50% - 9px);
+  left: calc(50% - 9px + var(--pin-offset, 0px));
   width: 18px;
   height: 18px;
   border-radius: 50%;
@@ -67,14 +69,14 @@
 }
 
 .cw-household {
-  margin-top: 20px;
+  margin-top: 12px;
   color: #66533e;
-  font-size: 1.1rem;
+  font-size: 1rem;
 }
 .cw-title {
   margin-top: 2px;
   font-family: "Patrick Hand", cursive;
-  font-size: clamp(2.8rem, 5vw, 4rem);
+  font-size: clamp(2rem, 3.5vw, 3rem);
   letter-spacing: 0;
 }
 /* Keep the category filters and search field above the chore list. */
@@ -83,6 +85,7 @@
   padding: 18px 0 90px;
 }
 .cw-categories {
+  position: relative;
   padding: 18px 20px;
   border: 1px solid #d2b994;
   border-radius: 3px;
@@ -434,5 +437,11 @@
   }
   .cw-dialog footer {
     flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 540px) {
+  .calendar-workspace .cw-shell {
+    width: calc(100% - 28px);
   }
 }

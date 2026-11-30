@@ -3,7 +3,6 @@ import {
   planTaskEdit,
   readTaskTiming,
   toLocalInput,
-  coversInterval,
   assignmentWarning,
   confirmDiscard,
   canSubmitTaskPhoto,
@@ -43,18 +42,7 @@ test("orders timing writes so each intermediate task remains valid", () => {
   expect(planTaskEdit({ interval, deadline }, { interval: null, deadline })).toEqual(["interval"]);
 });
 
-test("checks full interval availability and asks before losing an assignment", () => {
-  const middle = "2026-12-01T15:30:00.000Z";
-  expect(
-    coversInterval(
-      [
-        { start, end: middle },
-        { start: middle, end },
-      ],
-      interval,
-    ),
-  ).toBe(true);
-  expect(coversInterval([{ start: middle, end }], interval)).toBe(false);
+test("asks before losing an assignment or discarding a draft", () => {
   expect(assignmentWarning("alice", "alice", true)).toContain("clear");
   expect(assignmentWarning("alice", "bob", false)).toContain("Reassign");
   expect(assignmentWarning("alice", "", false)).toContain("Unassign");

@@ -100,9 +100,18 @@ export function startOfDay(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
+function displayHash(id: string): number {
+  let hash = 0;
+  for (const letter of id) hash = (hash * 31 + letter.charCodeAt(0)) | 0;
+  return Math.abs(hash);
+}
+
 /** A stable small tilt per note so the board looks hand-pinned. */
 export function tilt(id: string): string {
-  let h = 0;
-  for (const c of id) h = (h * 31 + c.charCodeAt(0)) | 0;
-  return `${((Math.abs(h) % 7) - 3) * 0.6}deg`;
+  return `${((displayHash(id) % 7) - 3) * 0.6}deg`;
+}
+
+/** Move the pin up to 12 px to either side of the center. */
+export function pinOffset(id: string): string {
+  return `${displayHash(id) % 25 - 12}px`;
 }

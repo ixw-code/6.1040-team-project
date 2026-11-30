@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import { useId } from "vue";
+import { pinOffset } from "../resident/display.ts";
+
+const fallbackPinKey = useId();
+
 // A pinned post-it. Renders as a <button> when clickable so it's keyboard reachable.
 withDefaults(defineProps<{
   color: string;
@@ -7,6 +12,7 @@ withDefaults(defineProps<{
   square?: boolean;
   clickable?: boolean;
   pin?: boolean;
+  pinKey?: string;
   label?: string;
 }>(), { tilt: "0deg", square: false, clickable: false, pin: true, label: undefined });
 
@@ -19,7 +25,7 @@ defineEmits<{ open: [] }>();
     :type="clickable ? 'button' : undefined"
     class="note rs-hand"
     :class="{ square, clickable }"
-    :style="{ background: color, transform: `rotate(${tilt})` }"
+    :style="{ background: color, transform: `rotate(${tilt})`, '--pin-offset': pinOffset(pinKey ?? fallbackPinKey) }"
     :aria-label="label"
     @click="clickable && $emit('open')"
   >
@@ -50,5 +56,5 @@ defineEmits<{ open: [] }>();
 .square { aspect-ratio: 1; }
 .clickable { cursor: pointer; }
 .clickable:hover { box-shadow: 0 9px 14px rgba(0, 0, 0, .35); }
-.pin { position: absolute; top: -6px; left: 50%; margin-left: -9px; }
+.pin { position: absolute; top: -6px; left: calc(50% + var(--pin-offset)); margin-left: -9px; }
 </style>

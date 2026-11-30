@@ -58,20 +58,19 @@ export function planTaskEdit(before: TaskTiming, after: TaskTiming): ("interval"
 }
 
 export function coversInterval(windows: Interval[], interval: Interval): boolean {
-  let covered = Date.parse(interval.start);
+  let coveredUntil = Date.parse(interval.start);
+  const end = Date.parse(interval.end);
+
   for (const window of [...windows].sort((a, b) => Date.parse(a.start) - Date.parse(b.start))) {
-    if (Date.parse(window.start) > covered) break;
-    covered = Math.max(covered, Date.parse(window.end));
-    if (covered >= Date.parse(interval.end)) return true;
+    if (Date.parse(window.start) > coveredUntil) break;
+    coveredUntil = Math.max(coveredUntil, Date.parse(window.end));
+    if (coveredUntil >= end) return true;
   }
   return false;
 }
 
 export function assignmentWarning(current: string, requested: string, invalidated: boolean): string {
-  if (invalidated)
-    return requested && requested !== current
-      ? "The current assignee is unavailable for this interval. Clear their assignment and assign the selected person?"
-      : "The current assignment cannot be kept for this interval. Continue and clear it?";
+  if (invalidated) return "Removing the interval will clear the current assignment. Continue?";
   if (current && requested !== current) return requested ? "Reassign this task?" : "Unassign this task?";
   return "";
 }

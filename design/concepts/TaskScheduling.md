@@ -12,9 +12,9 @@ Allie, Caleb, and Millie join a household's schedule. Allie is available Monday 
 
 The week's jobs are added: Monday's sink (weight 1), Tuesday's bathroom (weight 3), and Saturday's trash (weight 1). Auto-scheduling puts Allie on Monday's sink because she is available and prefers it. Allie also gets Tuesday's bathroom because Caleb avoids it and Millie is unavailable. Millie gets Saturday's trash because she is the only one available. Next week, Caleb has done the least, so he gets the bathroom even though he would rather avoid it.
 
-The planner tries to set Saturday's trash to Caleb, but it is refused because Caleb is not available on weekends. Instead, the planner takes the schedule, moves Tuesday's bathroom from Allie to Caleb, and sets it again. Auto-scheduling once more only fills empty jobs, so Caleb keeps the bathroom.
+The planner moves Tuesday's bathroom from Allie to Caleb. The planner checks availability before a manual assignment. Auto-scheduling once more only fills empty jobs, so Caleb keeps the bathroom.
 
-Later, Millie removes her Saturday availability. The trash goes back to being unscheduled, so it never stays with someone who can't do it. If Caleb is available on Saturday, the planner can assign him the trash task. When new residents are added to the household, the auto-scheduler will assign tasks for subsequent weeks accordingly.
+Later, Millie removes her Saturday availability. TaskScheduling clears the automatic assignment for the trash. If Caleb is available on Saturday, the planner can assign him the trash task. When new residents are added to the household, the auto-scheduler will assign tasks for subsequent weeks accordingly.
 
 The task scheduler records tasks and their status, whether a task is still pending or if it has been completed and by whom and when.
 
@@ -91,7 +91,8 @@ Rule: a task has an assignee exactly when it has a source
 Rule: a task with an assignee must have a scheduled interval
 Rule: a task must have either a deadline or a scheduled interval
 Rule: a person is 'available' for a task when their availability intervals in the group completely cover the task's scheduled interval 
-Rule: all pending tasks' assignees must be available for the task's scheduled interval
+Rule: all incomplete tasks with automatic assignments must have an assignee who is available for the scheduled interval
+Rule: manual assignments do not require availability coverage
 
 Rule: a task must have completedBy set exactly when it has completedAt set
 Rule: a task is completed when it has both completedBy and completedAt
@@ -114,8 +115,6 @@ add(group: Group, item: Item, category: Category, weight: Number, deadline?: Dat
     refuses TASK_INTERVAL_INVALID "Provide a deadline or a valid interval that ends by the deadline when both are given."
   where either deadline or interval are given and valid
   then
-    if deadline is not given,
-      sets deadline as interval's end date
     create a new task with group, item, category, weight,
       deadline, interval, no assignee, no source,
       no completedBy, and no completedAt
@@ -165,7 +164,7 @@ updateInterval(task: Task, interval?: Interval): returns (task: Task)
   where interval is valid
   then
     update task interval
-    if current assignee is unavailable for the new interval, then clears task's assignee and source to None
+    if the assignment source is AUTO and the current assignee is unavailable for the new interval, then clears task's assignee and source to None
     returns task
 
 addAvailability(group: Group, person: Person, start: DateTime, end: DateTime): returns (availability: Availability)
@@ -184,7 +183,7 @@ removeAvailability(availability: Availability): returns (freed: TaskSet)
   where availability exists
   then
     remove availability
-    clear person and source from every task not already completed and previously assigned to person in group that they are no longer available for
+    clear person and source from every incomplete task in group with source AUTO that was assigned to person and that they are no longer available for
     returns freed
 
 removePerson(group: Group, person: Person): returns (freed: TaskSet)
@@ -232,7 +231,7 @@ setSchedule(group: Group, entries: ScheduleEntrySet): returns (entries: Schedule
   where entries specify different assignees for the same task, including assignment versus unassignment
   then
     refuses SCHEDULE_ENTRIES_INVALID "A task cannot have conflicting assignments in one batch."
-  where some entry's person is given and is not available for its job
+  where availability enforcement is enabled and a requested assignee is unavailable (reserved for future use)
   then
     refuses PERSON_NOT_AVAILABLE "An assignee is not available for this task."
   where the batch passes all preceding checks

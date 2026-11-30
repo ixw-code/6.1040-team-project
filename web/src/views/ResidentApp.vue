@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // Entry point for the resident side. App.vue renders this when the role switch is on "Resident view".
 import "../assets/resident.css";
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, provide, ref } from "vue";
 import TabBar from "../components/navigation/TabBar.vue";
-import { useNav } from "../router/residentNavigation.ts";
+import { calendarProofNav, residentNavigationKey, useNav } from "../router/residentNavigation.ts";
 import AttemptScreen from "./completion/AttemptScreen.vue";
 import AvailabilityFormScreen from "./availability/AvailabilityFormScreen.vue";
 import AvailabilityScreen from "./availability/AvailabilityScreen.vue";
@@ -19,6 +19,9 @@ import TaskDetailScreen from "./tasks/TaskDetailScreen.vue";
 import { useSession } from "../composables/useSession.ts";
 import { api } from "../api/client.ts";
 
+const props = defineProps<{ calendarProof?: boolean }>();
+if (props.calendarProof) provide(residentNavigationKey, calendarProofNav);
+
 const { household } = useSession();
 
 // Wait for the household list before deciding to show the Welcome screen, so it doesn't flash.
@@ -30,7 +33,7 @@ onMounted(async () => {
   loaded.value = true;
 });
 
-const nav = useNav();
+const nav = props.calendarProof ? calendarProofNav : useNav();
 const screen = computed(() => nav.current.value);
 /** Key that changes on every navigation, so screens remount and reload their data. */
 const screenKey = computed(() => `${nav.tab.value}:${JSON.stringify(screen.value, (k, v) => (k === "file" ? undefined : v))}`);

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pinOffset } from "../../components/resident/display.ts";
 import ConfirmDialog from "../../components/ui/ConfirmDialog.vue";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { choreCatalog, type CatalogChore, type Category, type ChoreFields } from "../../api/choreCatalog.ts";
@@ -9,6 +10,7 @@ import ChoreNote from "./ChoreNote.vue";
 import TrashIcon from "../../components/ui/TrashIcon.vue";
 import ChoreDialog from "./ChoreDialog.vue";
 import TaskDialog from "../tasks/TaskDialog.vue";
+import WeeklyCalendar from "../schedule/WeeklyCalendar.vue";
 import "../../assets/chore-workspace.css";
 
 defineProps<{ tab: WorkspaceTab }>();
@@ -341,10 +343,10 @@ async function removeCategory(category: Category) {
 </script>
 
 <template>
-  <main class="chore-workspace rs-cork">
+  <main class="chore-workspace rs-cork" :class="{ 'calendar-workspace': tab === 'calendar' }">
     <ConfirmDialog ref="confirmation" />
     <div class="cw-shell">
-      <header class="cw-header">
+      <header class="cw-header cw-pin-paper" :style="{ '--pin-offset': pinOffset(`heading-${tab}`) }">
         <button type="button" class="cw-back" @click="route.close()">← Back to dashboard</button>
         <p class="cw-household">{{ name || "Household" }}</p>
         <div class="cw-heading-row">
@@ -374,12 +376,9 @@ async function removeCategory(category: Category) {
         </button>
       </div>
       <p v-if="error" class="cw-error" role="alert">{{ error }}</p>
-      <section v-if="tab === 'calendar'" class="cw-empty cw-calendar-empty">
-        <h2>Weekly calendar is coming next</h2>
-        <p>Scheduling will be added in the next feature commit.</p>
-      </section>
+      <WeeklyCalendar v-if="tab === 'calendar'" :can-manage="canManage" />
       <section v-else class="cw-catalog">
-        <div class="cw-categories">
+        <div class="cw-categories" :style="{ '--pin-offset': pinOffset('catalog-categories') }">
           <div class="cw-panel-heading">
             <h2>Categories</h2>
             <button v-if="canManage" type="button" @click="categoryPanel = true">⚙ Manage categories</button>

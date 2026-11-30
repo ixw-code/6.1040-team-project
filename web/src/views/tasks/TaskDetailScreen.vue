@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from "vue";
 import { useSession } from "../../composables/useSession.ts";
 import BackLink from "../../components/navigation/BackLink.vue";
 import PhotoBox from "../../components/completion/PhotoBox.vue";
-import { ATTEMPT_BORDER, ATTEMPT_LABEL, formatDate, formatDateTime, isOpen, noteColor, statusText } from "../../components/resident/display.ts";
+import { ATTEMPT_BORDER, ATTEMPT_LABEL, formatDate, formatDateTime, isOpen, noteColor, pinOffset, statusText } from "../../components/resident/display.ts";
 import { useNav } from "../../router/residentNavigation.ts";
 import { getPeople, getTask } from "../../api/resident.ts";
 import type { Person, TaskDetail } from "../../types/resident.ts";
@@ -54,7 +54,7 @@ function onPhoto(event: Event) {
     <p v-else-if="failed" role="alert" class="rs-status-line rs-hand rs-error">Couldn't load this task. Try again.</p>
     <p v-else-if="!task" class="rs-status-line rs-hand rs-error">This task is no longer available.</p>
 
-    <article v-else class="card" :style="{ background: color }">
+    <article v-else class="card" :style="{ background: color, '--pin-offset': pinOffset(taskId) }">
       <svg class="pin" width="22" height="22" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="var(--rs-pin)" /><circle cx="7" cy="7" r="2.4" fill="#f3a093" /></svg>
 
       <dl class="facts">
@@ -134,7 +134,7 @@ function onPhoto(event: Event) {
 
 <style scoped>
 .card { position: relative; max-width: 640px; padding: 26px 20px 24px; display: flex; flex-direction: column; gap: 16px; color: var(--rs-ink); box-shadow: 0 8px 16px rgba(0, 0, 0, .3); }
-.pin { position: absolute; top: -8px; left: 50%; margin-left: -11px; }
+.pin { position: absolute; top: -8px; left: calc(50% + var(--pin-offset)); margin-left: -11px; }
 .facts { margin: 0; display: grid; grid-template-columns: max-content 1fr; column-gap: 12px; row-gap: 6px; align-items: baseline; }
 .facts dt { font-size: 19px; }
 .facts dd { margin: 0; font-size: 21px; line-height: 1.15; }

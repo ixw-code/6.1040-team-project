@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { choreCatalog, type CatalogChore } from "../../api/choreCatalog.ts";
-import { tilt } from "../../components/resident/display.ts";
+import { pinOffset, tilt } from "../../components/resident/display.ts";
 
 defineProps<{
   chore: CatalogChore;
@@ -18,7 +18,7 @@ defineEmits<{ activate: []; details: [] }>();
   <article
     class="cw-card"
     :class="[`cw-color-${colorIndex}`, { 'cw-selected': canManage && selected }]"
-    :style="{ '--note-tilt': tilt(chore.chore) }"
+    :style="{ '--note-tilt': tilt(chore.chore), '--pin-offset': pinOffset(chore.chore) }"
   >
     <button
       type="button"
@@ -66,7 +66,7 @@ defineEmits<{ activate: []; details: [] }>();
   position: absolute;
   z-index: 3;
   top: -7px;
-  left: calc(50% - 9px);
+  left: calc(50% - 9px + var(--pin-offset));
   width: 18px;
   height: 18px;
   border-radius: 50%;
