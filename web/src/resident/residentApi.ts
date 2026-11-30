@@ -8,7 +8,7 @@
 // These changes are currently in-progress.
 import * as mock from "./mockData.ts";
 import type {
-  Attempt, AvailabilityBlock, AvailabilityChange, Person, Preference, SwapOverview, SwapRequest, Task, TaskDetail, TaskStatus,
+  Attempt, AvailabilityBlock, AvailabilityChange, Person, CategoryPreference, PreferenceLevel, SwapOverview, SwapRequest, Task, TaskDetail, TaskStatus,
 } from "./types.ts";
 import { api } from "../api.ts";
 import { useSession } from "../session.ts";
@@ -213,20 +213,52 @@ export async function removeAvailability(change: AvailabilityChange): Promise<vo
   }
 }
 
-/** Chores with the resident's 1–10 rating (or null) and the household average. */
-export async function getPreferences(): Promise<Preference[]> {
-  // TODO(backend): ChoreCataloguing._chores(household) + the resident's preference per chore + an
-  // average across residents. Note HouseholdManaging.setPreference rates *categories*; the screen rates
-  // chores (team decision: keep per chore).
-  await delay();
-  return clone(mock.preferences);
+/** Pairs each category with the resident's level, alphabetically. A category with no row counts as neutral. */
+export function joinPreferences(
+  categories: { category: string; name: string }[],
+  rows: { category: string; preferenceLevel: string }[],
+): CategoryPreference[] {
+  const levels = new Map(rows.map((row) => [row.category, row.preferenceLevel]));
+  return categories
+    .map(({ category, name }) => {
+      const level = levels.get(category);
+      return { category, name, level: level === "PREFER" || level === "AVOID" ? level : "NEUTRAL" } as CategoryPreference;
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export async function setPreference(choreId: string, rating: number | null): Promise<void> {
-  // TODO(backend): ChoreCataloguing.setPreference(chore, me, weight). Null = clear the rating.
-  await delay();
-  const pref = mock.preferences.find((p) => p.choreId === choreId);
-  if (pref) pref.rating = rating;
+function preferenceError(error: string): never {
+  if (error === "UNAUTHORIZED") {
+    useSession().sessionEnded();
+    throw new Error("Your session ended. Sign in again.");
+  }
+  throw new Error("Couldn't load preferences. Try again.");
+}
+
+/** The household's categories with a resident's preference. Defaults to the signed-in user. */
+export async function getPreferences(person?: string): Promise<CategoryPreference[]> {
+  const { me, household } = useSession();
+  const [categories, preferences] = await Promise.all([
+    api.households.categories({ household: household.value }),
+    api.households.preferences({ household: household.value, person: person ?? me.value?.user ?? "" }),
+  ]);
+  if ("error" in categories) preferenceError(categories.error);
+  if ("error" in preferences) preferenceError(preferences.error);
+  return joinPreferences(categories.categories, preferences.preferences);
+}
+
+/** Records the signed-in resident's preference. Future auto-scheduling runs use it; existing assignments stay. */
+export async function setPreference(category: string, level: PreferenceLevel): Promise<void> {
+  const { me, household } = useSession();
+  const result = await api.households.preferences.set({
+    household: household.value, person: me.value?.user ?? "", category, preferenceLevel: level,
+  });
+  if (!("error" in result)) return;
+  if (result.error === "UNAUTHORIZED") {
+    useSession().sessionEnded();
+    throw new Error("Your session ended. Sign in again.");
+  }
+  throw new Error("Couldn't save that preference. Try again.");
 }
 
 /** Pending requests to and from the resident, plus resolved ones. */

@@ -69,6 +69,15 @@ export interface Preference {
   average: number;
 }
 
+export type PreferenceLevel = "PREFER" | "NEUTRAL" | "AVOID";
+
+/** How a resident feels about one of the household's chore categories. */
+export interface CategoryPreference {
+  category: string;
+  name: string;
+  level: PreferenceLevel;
+}
+
 /** Enough of a task to draw it on a swap card. */
 export interface TaskSummary {
   id: string;

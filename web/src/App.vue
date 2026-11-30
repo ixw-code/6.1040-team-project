@@ -6,6 +6,7 @@ import { statusOf, type Attempt, type Chore, type Decision, type Photo, type Rev
 import { api } from "./api.ts";
 import { completionRequest, submissionBaselineImage, submissionImage } from "./completion-api.ts";
 import PasswordForm from "./PasswordForm.vue";
+import PreferencesOverview from "./PreferencesOverview.vue";
 import SignIn from "./SignIn.vue";
 import { useSession } from "./session.ts";
 
@@ -26,6 +27,17 @@ const busy = ref(false);
 const saving = ref(false);
 const householdName = ref("");
 const memberId = ref("");
+const categoryName = ref("");
+const categoriesVersion = ref(0);
+const isOverseer = ref(false);
+
+// The category form is only for the selected household's overseer; the backend refuses anyone else too.
+watch([household, me], async ([home, user]) => {
+  isOverseer.value = false;
+  if (!home || !user) return;
+  const result = await api.households.get({ household: home });
+  if (household.value === home && !("error" in result)) isOverseer.value = result.household.overseer === user.user;
+}, { immediate: true });
 const problem = ref("");
 type Completion = { completion: {
   task: { task: string; title: string; assignee: string; criteria: string };
@@ -113,6 +125,22 @@ async function addMember() {
   }
   announcement.value = "Added them to the household.";
   memberId.value = "";
+}
+
+async function addCategory() {
+  saving.value = true;
+  problem.value = "";
+  const name = categoryName.value.trim();
+  const result = await api.households.categories.add({ household: household.value, name });
+  saving.value = false;
+  if ("error" in result) {
+    problem.value = result.error === "CONFLICT" ? "That category already exists." : result.error === "FORBIDDEN"
+      ? "Only this household's overseer can add categories." : "Couldn't add the category. Try again.";
+    return;
+  }
+  announcement.value = `Added the ${name} category.`;
+  categoryName.value = "";
+  categoriesVersion.value++;
 }
 
 watch([household, role], () => {
@@ -233,6 +261,11 @@ async function saveReview(decision: Decision) {
         <label>Add member by ID <input v-model="memberId" autocomplete="off" required /></label>
         <button type="submit" :disabled="busy || saving">Add member</button>
       </form>
+      <form v-if="household && isOverseer" @submit.prevent="addCategory">
+        <label>New chore category <input v-model="categoryName" autocomplete="off" required /></label>
+        <button type="submit" :disabled="busy || saving">Add category</button>
+      </form>
+      <PreferencesOverview v-if="household" :key="`${household}:${categoriesVersion}`" />
       <p v-if="problem" role="alert">{{ problem }}</p>
       <p v-if="busy" role="status">Loading…</p>
       <div v-else-if="role === 'overseer'" class="review-layout">
