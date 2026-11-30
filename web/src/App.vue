@@ -25,8 +25,6 @@ const householdWorkspace = useHouseholdWorkspace();
     <PasswordForm />
   </SignIn>
 
-  <HouseholdWorkspace v-else-if="householdWorkspace.current.value" :tab="householdWorkspace.current.value" />
-
   <template v-else>
     <header class="site-header">
       <div class="topbar">
@@ -36,19 +34,20 @@ const householdWorkspace = useHouseholdWorkspace();
         </div>
 
         <nav class="role-switch" aria-label="View">
-          <button type="button" :aria-pressed="role === 'overseer'" @click="setRole('overseer')">Overseer view</button>
-          <button type="button" :aria-pressed="role === 'resident'" @click="setRole('resident')">Resident view</button>
+          <button type="button" :disabled="Boolean(householdWorkspace.current.value)" :aria-pressed="householdWorkspace.current.value ? undefined : role === 'overseer'" @click="setRole('overseer')">Overseer view</button>
+          <button type="button" :disabled="Boolean(householdWorkspace.current.value)" :aria-pressed="householdWorkspace.current.value ? undefined : role === 'resident'" @click="setRole('resident')">Resident view</button>
         </nav>
 
         <div class="profile">
           <div class="profile-name">{{ me.username }}</div>
           <span class="avatar profile-avatar" aria-hidden="true">{{ me.username.slice(0, 2).toUpperCase() }}</span>
-          <button type="button" class="button button-secondary" @click="signOut">Sign out</button>
+          <button type="button" class="button button-secondary" :disabled="Boolean(householdWorkspace.current.value)" @click="signOut">Sign out</button>
         </div>
       </div>
     </header>
 
-    <OverseerWorkspace v-if="role === 'overseer'" :workspace="workspace" />
+    <HouseholdWorkspace v-if="householdWorkspace.current.value" :tab="householdWorkspace.current.value" />
+    <OverseerWorkspace v-else-if="role === 'overseer'" :workspace="workspace" />
     <ResidentApp v-else />
   </template>
 </template>

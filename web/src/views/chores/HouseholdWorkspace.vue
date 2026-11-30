@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConfirmDialog from "../../components/ui/ConfirmDialog.vue";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { choreCatalog, type CatalogChore, type Category, type ChoreFields } from "../../api/choreCatalog.ts";
 import { useHouseholdWorkspace, type WorkspaceTab } from "../../router/householdWorkspace.ts";
@@ -7,6 +8,7 @@ import { api } from "../../api/client.ts";
 import ChoreNote from "./ChoreNote.vue";
 import TrashIcon from "../../components/ui/TrashIcon.vue";
 import ChoreDialog from "./ChoreDialog.vue";
+import TaskDialog from "../tasks/TaskDialog.vue";
 import "../../assets/chore-workspace.css";
 
 defineProps<{ tab: WorkspaceTab }>();
@@ -19,13 +21,40 @@ const categories = ref<Category[]>([]);
 const enabled = ref<string[]>([]);
 const search = ref("");
 const selected = ref<string | null>(null);
+const taskChore = ref<string>();
+const taskOrigin = ref<CatalogChore>();
+const selectedChore = computed(() => chores.value.find(({ chore }) => chore === selected.value));
 const active = ref<CatalogChore | null>(null);
 const mode = ref<"details" | "create" | "edit" | null>(null);
 const categoryPanel = ref(false);
 const saving = ref(false);
 const error = ref("");
-const notice = ref<{ message: string; tone: "success" | "deleted" } | null>(null);
+const confirmation = ref<InstanceType<typeof ConfirmDialog>>();
+const confirmDiscard = () =>
+  confirmation.value?.ask({
+    title: "Discard changes?",
+    message: "Your unsaved chore changes will be lost.",
+    action: "Discard",
+    destructive: true,
+  });
+const notice = ref<{ message: string; tone: "success" | "deleted" | "partial" } | null>(null);
+
+function showNotice(message: string, tone: "success" | "deleted" | "partial" = "success") {
+  notice.value = { message, tone };
+}
 const form = ref<ChoreFields>(emptyForm());
+const removedPhotos = ref<string[]>([]);
+const draftFields = computed(() => ({
+  ...form.value,
+  references: form.value.references.filter((photo) => !removedPhotos.value.includes(photo)),
+}));
+
+function togglePhotoRemoval(photo: string) {
+  if (saving.value) return;
+  removedPhotos.value = removedPhotos.value.includes(photo)
+    ? removedPhotos.value.filter((id) => id !== photo)
+    : [...removedPhotos.value, photo];
+}
 const original = ref("");
 const categoryName = ref("");
 const renames = ref<Record<string, string>>({});
@@ -41,7 +70,9 @@ const filtered = computed(() =>
   ),
 );
 const dirty = computed(() =>
-  mode.value === "create" || mode.value === "edit" ? JSON.stringify(form.value) !== original.value : false,
+  mode.value === "create" || mode.value === "edit"
+    ? JSON.stringify(draftFields.value) !== original.value
+    : false,
 );
 const categoryNameFor = (id: string) =>
   categories.value.find((item) => item.category === id)?.name ?? "Uncategorized";
@@ -94,8 +125,34 @@ watch(household, () => {
   categories.value = [];
   enabled.value = [];
   selected.value = null;
+  taskChore.value = undefined;
+  taskOrigin.value = undefined;
   void load();
 });
+
+async function openTask(chore: CatalogChore | null | undefined, fromDetails = false) {
+  if (!canManage.value || !chore) return;
+  await close();
+  if (mode.value) return;
+  taskOrigin.value = fromDetails ? chore : undefined;
+  taskChore.value = chore.chore;
+}
+
+function closeTask() {
+  taskChore.value = undefined;
+  taskOrigin.value = undefined;
+}
+
+function cancelTask() {
+  const origin = taskOrigin.value;
+  closeTask();
+  if (origin) details(origin);
+}
+
+function taskSaved() {
+  closeTask();
+  showNotice("Task created.");
+}
 
 function toggle(category: string) {
   enabled.value = enabled.value.includes(category)
@@ -124,6 +181,7 @@ function edit() {
     requirements: [...active.value.requirements],
     references: [...active.value.references],
   };
+  removedPhotos.value = [];
   original.value = JSON.stringify(form.value);
   mode.value = "edit";
 }
@@ -131,14 +189,24 @@ function create() {
   if (!canManage.value) return;
   active.value = null;
   form.value = { ...emptyForm(), category: categories.value[0]?.category ?? "" };
+  removedPhotos.value = [];
   original.value = JSON.stringify(form.value);
   mode.value = "create";
   error.value = "";
 }
-function close() {
-  if (dirty.value && !window.confirm("Discard your unsaved changes?")) return;
+async function cancelChore() {
+  if (mode.value !== "edit" || !active.value) {
+    close();
+    return;
+  }
+  if (dirty.value && !(await confirmDiscard())) return;
+  details(active.value);
+}
+async function close() {
+  if (dirty.value && !(await confirmDiscard())) return;
   mode.value = null;
   active.value = null;
+  taskOrigin.value = undefined;
   error.value = "";
 }
 function setRequirements(event: Event) {
@@ -174,15 +242,25 @@ async function save() {
     error.value = "Enter a name, category, and difficulty from 1 to 10.";
     return;
   }
+  if (
+    (mode.value === "edit" || removedPhotos.value.length) &&
+    !(await confirmation.value?.ask({
+      title: "Save changes?",
+      message: "Apply these changes to the chore and its reference photos?",
+      action: "Save",
+    }))
+  )
+    return;
+  const fields = draftFields.value;
   saving.value = true;
   try {
     if (mode.value === "edit" && active.value)
-      await choreCatalog.update(household.value, active.value.chore, form.value);
-    else await choreCatalog.create(household.value, form.value);
+      await choreCatalog.update(household.value, active.value.chore, fields);
+    else await choreCatalog.create(household.value, fields);
     mode.value = null;
     active.value = null;
     await load();
-    notice.value = { message: "Chore saved.", tone: "success" };
+    showNotice("Chore saved.");
   } catch (cause) {
     error.value = `Could not save chore: ${String(cause)}`;
   } finally {
@@ -193,7 +271,12 @@ async function remove() {
   if (
     !canManage.value ||
     !active.value ||
-    !window.confirm(`Delete ${active.value.name}? Existing tasks keep their details.`)
+    !(await confirmation.value?.ask({
+      title: "Delete chore?",
+      message: `Delete ${active.value.name}? Existing tasks keep their details.`,
+      action: "Delete",
+      destructive: true,
+    }))
   )
     return;
   saving.value = true;
@@ -204,7 +287,7 @@ async function remove() {
     active.value = null;
     selected.value = null;
     await load();
-    notice.value = { message: "Chore deleted.", tone: "deleted" };
+    showNotice("Chore deleted.", "deleted");
   } catch (cause) {
     error.value = `Could not delete chore: ${String(cause)}`;
   } finally {
@@ -217,7 +300,7 @@ async function addCategory() {
     await choreCatalog.addCategory(household.value, categoryName.value.trim());
     categoryName.value = "";
     await load();
-    notice.value = { message: "Category added.", tone: "success" };
+    showNotice("Category added.");
   } catch (cause) {
     error.value = `Could not add category: ${String(cause)}`;
   }
@@ -231,17 +314,26 @@ async function renameCategory(category: Category) {
       renames.value[category.category]!.trim(),
     );
     await load();
-    notice.value = { message: "Category renamed.", tone: "success" };
+    showNotice("Category renamed.");
   } catch (cause) {
     error.value = `Could not rename category: ${String(cause)}`;
   }
 }
 async function removeCategory(category: Category) {
-  if (!canManage.value || !window.confirm(`Delete category ${category.name}?`)) return;
+  if (
+    !canManage.value ||
+    !(await confirmation.value?.ask({
+      title: "Delete category?",
+      message: `Delete ${category.name}?`,
+      action: "Delete",
+      destructive: true,
+    }))
+  )
+    return;
   try {
     await choreCatalog.removeCategory(household.value, category.category);
     await load();
-    notice.value = { message: "Category deleted.", tone: "deleted" };
+    showNotice("Category deleted.", "deleted");
   } catch (cause) {
     error.value = `Could not delete category: ${String(cause)}`;
   }
@@ -250,20 +342,36 @@ async function removeCategory(category: Category) {
 
 <template>
   <main class="chore-workspace rs-cork">
+    <ConfirmDialog ref="confirmation" />
     <div class="cw-shell">
       <header class="cw-header">
         <button type="button" class="cw-back" @click="route.close()">← Back to dashboard</button>
         <p class="cw-household">{{ name || "Household" }}</p>
-        <h1 class="cw-title">{{ tab === "catalog" ? "Chore Catalog" : "Weekly Calendar" }}</h1>
+        <div class="cw-heading-row">
+          <h1 class="cw-title">{{ tab === "catalog" ? "Chore Catalog" : "Weekly Calendar" }}</h1>
+          <button
+            v-if="tab === 'catalog'"
+            type="button"
+            class="cw-green-action"
+            @click="route.open('calendar')"
+          >
+            View task calendar
+          </button>
+        </div>
       </header>
       <div
         v-if="notice"
         class="cw-notice"
-        :class="{ 'cw-notice-deleted': notice.tone === 'deleted' }"
+        :class="{ 'cw-notice-deleted': notice.tone !== 'success' }"
         role="status"
       >
-        <span>{{ notice.message }}</span
-        ><button type="button" aria-label="Dismiss notification" @click="notice = null">×</button>
+        <span>{{ notice.message }}</span><button
+          type="button"
+          aria-label="Dismiss notification"
+          @click="notice = null"
+        >
+          ×
+        </button>
       </div>
       <p v-if="error" class="cw-error" role="alert">{{ error }}</p>
       <section v-if="tab === 'calendar'" class="cw-empty cw-calendar-empty">
@@ -318,11 +426,11 @@ async function removeCategory(category: Category) {
           <button
             type="button"
             class="cw-task-create"
-            disabled
-            title="Task creation is coming next"
-            :aria-label="selected ? 'Create task is coming next' : 'Select a chore to create a task'"
+            :disabled="!selectedChore"
+            :title="selectedChore ? 'Create a task' : 'Select a chore to create a task'"
+            @click="openTask(selectedChore)"
           >
-            Create task
+            Create a task
           </button>
           <button
             type="button"
@@ -336,6 +444,24 @@ async function removeCategory(category: Category) {
         </div>
       </section>
     </div>
+    <TaskDialog
+      v-if="taskChore"
+      mode="create"
+      :household="household"
+      :chores="chores"
+      :categories="categories"
+      :initial-chore="taskChore"
+      @close="closeTask"
+      @cancel="cancelTask"
+      @saved="taskSaved"
+      @changed="
+        showNotice('The task exists. Its assignment or other changes need attention.', 'partial')
+      "
+      @removed="
+        closeTask();
+        showNotice('Task deleted.', 'deleted');
+      "
+    />
     <ChoreDialog
       v-if="mode"
       v-model="form"
@@ -347,13 +473,17 @@ async function removeCategory(category: Category) {
       :can-manage="canManage"
       :saving="saving"
       :dirty="dirty"
+      :removed-photos="removedPhotos"
       :error="error"
       @close="close"
+      @cancel="cancelChore"
       @edit="edit"
+      @create-task="openTask(active, true)"
       @save="save"
       @remove="remove"
       @set-requirements="setRequirements"
       @add-photo="addPhoto"
+      @toggle-photo-removal="togglePhotoRemoval"
     />
     <div v-if="categoryPanel" class="cw-overlay" @click.self="categoryPanel = false">
       <section

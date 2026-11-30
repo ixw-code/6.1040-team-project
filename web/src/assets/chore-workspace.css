@@ -1,6 +1,6 @@
-/* Use the full viewport for the bulletin board. */
+/* Extend the bulletin board below the site header. */
 .chore-workspace {
-  min-height: 100dvh;
+  min-height: calc(100dvh - 74px);
   padding: 2.35rem 0 70px;
   color: #211c16;
   font-family: "Fira Sans Condensed", "Avenir Next", sans-serif;
@@ -46,6 +46,26 @@
   color: #184b38;
   font-weight: 700;
 }
+.cw-heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 20px;
+}
+
+.cw-green-action {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: #126644;
+  font-weight: 700;
+}
+
+.cw-green-action:hover {
+  text-decoration: underline;
+}
+
 .cw-household {
   margin-top: 20px;
   color: #66533e;
@@ -155,10 +175,9 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 22px;
 }
-.cw-pending {
+.cw-dialog .cw-details-edit {
   margin-right: auto;
-  color: #443423;
-  font-style: italic;
+  color: #535b55;
 }
 /* Keep the task and chore buttons visible when the page scrolls. */
 .cw-floating-actions {
@@ -174,13 +193,13 @@
 .cw-task-create {
   height: calc(var(--action-height) - 8px);
   padding: 0 18px;
-  border: 1px solid #777;
+  border: 1px solid #175f43;
   border-radius: 999px;
-  background: #d0d0ca;
-  color: #444;
+  background: #126644;
+  color: white;
   box-shadow: 0 4px 10px #0004;
   font-weight: 700;
-  cursor: not-allowed;
+  cursor: pointer;
 }
 .cw-create {
   width: var(--action-height);
@@ -314,10 +333,11 @@
   color: white;
   font-weight: 700;
 }
-.cw-primary:disabled {
-  border-color: #b8b8b2;
-  background: #deded9;
-  color: #71716c;
+/* Gray out the button and its contents when the button is disabled. */
+.chore-workspace button:disabled,
+.cw-dialog button:disabled {
+  filter: grayscale(1);
+  opacity: 0.55;
   cursor: not-allowed;
 }
 .cw-danger-icon {
@@ -330,9 +350,6 @@
 }
 .cw-danger-icon:hover:enabled {
   color: #761e1a;
-}
-.cw-danger-icon:disabled {
-  color: #71716c;
 }
 .cw-footer-delete {
   margin-right: auto;
@@ -363,15 +380,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-}
-.cw-previews img {
-  width: 120px;
-  height: 85px;
-  object-fit: cover;
-  border-radius: 5px;
-}
-.cw-previews > div {
-  display: grid;
 }
 /* Put the category name and its controls in one row. */
 .cw-category-dialog form,

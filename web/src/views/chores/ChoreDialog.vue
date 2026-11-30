@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import ReferencePhoto from "./ReferencePhoto.vue";
 import { choreCatalog, type CatalogChore, type Category, type ChoreFields } from "../../api/choreCatalog.ts";
+import ChoreDetails from "./ChoreDetails.vue";
 import QuietAction from "../../components/ui/QuietAction.vue";
 import TrashIcon from "../../components/ui/TrashIcon.vue";
 
@@ -12,17 +14,21 @@ defineProps<{
   canManage: boolean;
   saving: boolean;
   dirty: boolean;
+  removedPhotos: string[];
   error: string;
 }>();
 
 const form = defineModel<ChoreFields>({ required: true });
 defineEmits<{
   close: [];
+  cancel: [];
   edit: [];
+  createTask: [];
   save: [];
   remove: [];
   setRequirements: [event: Event];
   addPhoto: [event: Event];
+  togglePhotoRemoval: [photo: string];
 }>();
 </script>
 
@@ -40,24 +46,7 @@ defineEmits<{
         <button type="button" aria-label="Close" @click="$emit('close')">×</button>
       </header>
       <div v-if="mode === 'details' && active" class="cw-dialog-body">
-        <p><b>Category:</b> {{ categoryName }}</p>
-        <p><b>Difficulty:</b> {{ active.difficulty }}/10</p>
-        <p>{{ active.description || "No description." }}</p>
-        <h3>Requirements</h3>
-        <ul>
-          <li v-for="item in active.requirements" :key="item">{{ item }}</li>
-        </ul>
-        <p v-if="!active.requirements.length">None listed.</p>
-        <h3>Reference photos</h3>
-        <div class="cw-previews">
-          <img
-            v-for="photo in active.references"
-            :key="photo"
-            :src="choreCatalog.photoUrl(household, active.chore, photo)"
-            alt="Chore reference photo"
-          />
-        </div>
-        <p v-if="!active.references.length">No reference photos.</p>
+        <ChoreDetails :chore="active" :household="household" :category-name="categoryName" />
       </div>
       <form v-else class="cw-dialog-body cw-form" id="cw-chore-form" @submit.prevent="$emit('save')">
         <label>Name <input v-model="form.name" required maxlength="150" /></label>
@@ -92,28 +81,28 @@ defineEmits<{
             @change="$emit('addPhoto', $event)"
         /></label>
         <div class="cw-previews">
-          <div v-for="photo in form.references" :key="photo">
-            <img
-              :src="
-                active?.references.includes(photo)
-                  ? choreCatalog.photoUrl(household, active.chore, photo)
-                  : `/api/photos/${encodeURIComponent(photo)}`
-              "
-              alt="Chore reference photo"
-            /><button
-              type="button"
-              :aria-label="`Remove reference photo ${photo}`"
-              @click="form.references = form.references.filter((id) => id !== photo)"
-            >
-              Remove
-            </button>
-          </div>
+          <ReferencePhoto
+            v-for="photo in form.references"
+            :key="photo"
+            removable
+            :removed="removedPhotos.includes(photo)"
+            :disabled="saving"
+            :src="
+              active?.references.includes(photo)
+                ? choreCatalog.photoUrl(household, active.chore, photo)
+                : `/api/photos/${encodeURIComponent(photo)}`
+            "
+            @remove="$emit('togglePhotoRemoval', photo)"
+            @undo="$emit('togglePhotoRemoval', photo)"
+          />
         </div>
       </form>
       <p v-if="error" class="cw-error" role="alert">{{ error }}</p>
       <footer v-if="mode !== 'details' || canManage">
-        <span v-if="mode === 'details'" class="cw-pending">Create Task: next update</span>
-        <QuietAction v-if="mode === 'details'" label="Edit" icon="edit" @click="$emit('edit')" />
+        <template v-if="mode === 'details'">
+          <QuietAction class="cw-details-edit" label="Edit" icon="edit" @click="$emit('edit')" />
+          <button type="button" class="cw-green-action" @click="$emit('createTask')">Create a task</button>
+        </template>
         <template v-else>
           <button
             v-if="mode === 'edit'"
@@ -125,7 +114,7 @@ defineEmits<{
           >
             <TrashIcon />
           </button>
-          <QuietAction label="Cancel" @click="$emit('close')" />
+          <QuietAction label="Cancel" @click="$emit('cancel')" />
           <button
             type="submit"
             class="cw-primary"

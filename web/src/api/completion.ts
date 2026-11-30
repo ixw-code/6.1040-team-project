@@ -38,7 +38,7 @@ export type ReviewStatus = "PENDING" | "APPROVED" | "REJECTED";
 type Completion = {
   task: {
     task: string; household: string; title: string; assignee: string; photoInstructions: string;
-    criteria: string; baseline: string; dueAt: string; completed: boolean;
+    criteria: string; baseline: string; dueAt: string; active: boolean; completed: boolean;
   };
   current: { status: ReviewStatus }[];
   history: {
