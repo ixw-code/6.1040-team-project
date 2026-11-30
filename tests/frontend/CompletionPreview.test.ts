@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
-  createPreviewAttempts, residentChore, reviewAttempt, statusOf, submitPhoto,
-} from "../../web/src/review-preview.ts";
+  createPreviewAttempts, residentChore, reviewAttempt, submitPhoto,
+} from "./helpers/reviewPreview.ts";
+import { statusOf } from "../../web/src/views/completion/reviewStatus.ts";
 
 describe("manual review preview", () => {
   test("requires rejection feedback and preserves the recorded decision", () => {
