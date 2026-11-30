@@ -69,6 +69,46 @@ export function layoutWeek(tasks: TimedTask[], days: Date[]): Segment[][] {
   });
 }
 
+export function layoutBanners<T extends { id: string; interval: { start: string; end: string } | null }>(
+  tasks: T[],
+  days: Date[],
+) {
+  const candidates = tasks.flatMap((task) => {
+    if (!task.interval) return [];
+    const start = Date.parse(task.interval.start);
+    const end = Date.parse(task.interval.end);
+    const occupied = days
+      .slice(0, 7)
+      .map((day, index) => ({ index, start: +day, end: +days[index + 1] }))
+      .filter((day) => start < day.end && end > day.start);
+    if (occupied.length < 2) return [];
+    const firstDay = occupied[0];
+    const lastDay = occupied.at(-1);
+    if (!firstDay || !lastDay) return [];
+    return [{
+      task,
+      start,
+      end,
+      startDay: firstDay.index,
+      endDay: lastDay.index + 1,
+      lane: 0,
+    }];
+  }).sort((a, b) =>
+    a.startDay - b.startDay ||
+    a.start - b.start ||
+    a.task.id.localeCompare(b.task.id)
+  );
+
+  const laneEnds: number[] = [];
+  for (const banner of candidates) {
+    let lane = laneEnds.findIndex((end) => end <= banner.startDay);
+    if (lane < 0) lane = laneEnds.length;
+    laneEnds[lane] = banner.endDay;
+    banner.lane = lane;
+  }
+  return candidates;
+}
+
 export function deadlinesForWeek<
   T extends { id: string; deadline: string | null; interval?: TimedTask["interval"] },
 >(tasks: T[], days: Date[]) {
@@ -150,4 +190,21 @@ export function proposeInterval(
 
 export function sameInterval(a: { start: string; end: string }, b: { start: string; end: string }) {
   return Date.parse(a.start) === Date.parse(b.start) && Date.parse(a.end) === Date.parse(b.end);
+}
+
+export function dragThresholdPassed(startX: number, startY: number, x: number, y: number, threshold = 6) {
+  return Math.hypot(x - startX, y - startY) >= threshold;
+}
+
+export function resizeInterval(
+  original: { start: string; end: string },
+  edge: "start" | "end",
+  snappedTime: number,
+) {
+  const start = Date.parse(original.start);
+  const end = Date.parse(original.end);
+  const minimumDuration = 15 * 60_000;
+  return edge === "start"
+    ? { start: new Date(Math.min(snappedTime, end - minimumDuration)).toISOString(), end: original.end }
+    : { start: original.start, end: new Date(Math.max(snappedTime, start + minimumDuration)).toISOString() };
 }

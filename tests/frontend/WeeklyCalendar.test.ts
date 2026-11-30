@@ -5,12 +5,18 @@ import {
   calendarStatus,
   dayFraction,
   deadlinesForWeek,
+  dragThresholdPassed,
+  layoutBanners,
   layoutWeek,
   localDays,
   scopedTasks,
   startOfWeek,
   todayIndex,
   scrollNearNow,
+  proposeInterval,
+  resizeInterval,
+  snapToQuarterHour,
+  sameInterval,
 } from "../../web/src/views/schedule/weekLayout.ts";
 
 const date = (day: number, hour = 0, minute = 0) => new Date(2027, 0, day, hour, minute);
@@ -110,7 +116,6 @@ test("short notes merge remaining fields into the last visible row", () => {
   expect(compactNoteLines(fields, 1)).toEqual(["Dishes, 8–9 AM, Lee, Pending"]);
 });
 
-import { proposeInterval, snapToQuarterHour, sameInterval } from "../../web/src/views/schedule/weekLayout.ts";
 
 test("snaps drag targets to 15 minutes and preserves task duration", () => {
   const start = date(4, 8, 7);
@@ -130,6 +135,54 @@ test("drag targets cross midnight and preserve local DST day boundaries", () => 
     const proposed = proposeInterval(original, date(15), target);
     expect(proposed.start).toBe(date(15, 23, 45).toISOString());
     expect(Date.parse(proposed.end) - Date.parse(proposed.start)).toBe(60 * 60_000);
+  } finally {
+    if (prior === undefined) delete process.env.TZ;
+    else process.env.TZ = prior;
+  }
+});
+
+test("drag threshold distinguishes a click from a pointer drag", () => {
+  expect(dragThresholdPassed(10, 10, 15, 13)).toBe(false);
+  expect(dragThresholdPassed(10, 10, 16, 10)).toBe(true);
+});
+
+test("resizing changes only the selected edge and keeps a 15-minute minimum", () => {
+  const original = { start: date(4, 8).toISOString(), end: date(4, 9).toISOString() };
+  expect(resizeInterval(original, "start", date(4, 8, 45).getTime())).toEqual({
+    start: date(4, 8, 45).toISOString(),
+    end: original.end,
+  });
+  expect(resizeInterval(original, "start", date(4, 10).getTime())).toEqual({
+    start: date(4, 8, 45).toISOString(),
+    end: original.end,
+  });
+  expect(resizeInterval(original, "end", date(4, 8, 5).getTime())).toEqual({
+    start: original.start,
+    end: date(4, 8, 15).toISOString(),
+  });
+});
+
+test("multi-day banners use local day spans and deterministic overlap lanes", () => {
+  const rows = [
+    task("cross-midnight", new Date(+days[0] + 23 * 3_600_000), new Date(+days[1] + 2 * 3_600_000)),
+    task("next-day", new Date(+days[1] + 8 * 3_600_000), new Date(+days[2] + 8 * 3_600_000)),
+    task("overlap", new Date(+days[0] + 22 * 3_600_000), new Date(+days[1] + 1 * 3_600_000)),
+  ];
+  expect(layoutBanners(rows, days).map(({ task, startDay, endDay, lane }) => [task.id, startDay, endDay, lane])).toEqual([
+    ["overlap", 0, 2, 0],
+    ["cross-midnight", 0, 2, 1],
+    ["next-day", 1, 3, 2],
+  ]);
+});
+
+test("multi-day banner boundaries use local days across daylight saving time", () => {
+  const prior = process.env.TZ;
+  process.env.TZ = "America/New_York";
+  try {
+    const week = localDays(new Date(2027, 2, 14));
+    const rows = [task("dst-span", new Date(2027, 2, 14, 23), new Date(2027, 2, 15, 1))];
+    expect(layoutBanners(rows, week).map(({ task, startDay, endDay, lane }) => [task.id, startDay, endDay, lane]))
+      .toEqual([["dst-span", 0, 2, 0]]);
   } finally {
     if (prior === undefined) delete process.env.TZ;
     else process.env.TZ = prior;

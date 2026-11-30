@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, ref } from "vue";
 import { pinOffset, tilt } from "../../components/resident/display.ts";
 import StickyNote from "../../components/ui/StickyNote.vue";
 import {
@@ -9,10 +9,13 @@ import {
   compactNoteLines,
   deadlinesForWeek,
   layoutWeek,
+  layoutBanners,
   scrollNearNow,
   todayIndex,
   proposeInterval,
   snapToQuarterHour,
+  dragThresholdPassed,
+  resizeInterval,
 } from "./weekLayout.ts";
 
 type Row = {
@@ -41,41 +44,24 @@ const date = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric"
 const due = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
 const today = computed(() => todayIndex(props.days, props.now));
 const segments = computed(() => layoutWeek(props.rows, props.days));
-const banners = computed(() => {
-  const candidates = props.rows.flatMap((row) => {
-    if (!row.interval) return [];
-    const start = Date.parse(row.interval.start);
-    const end = Date.parse(row.interval.end);
-    const occupiedDays = props.days.slice(0, 7)
-      .map((day, index) => ({ index, start: +day, end: +props.days[index + 1] }))
-      .filter((day) => start < day.end && end > day.start);
-    if (occupiedDays.length < 2) return [];
-    const startIndex = occupiedDays[0].index;
-    const endIndex = occupiedDays.at(-1)!.index + 1;
-    if (startIndex >= 7 || endIndex <= 0 || endIndex <= startIndex) return [];
-    return [{
-      id: row.id,
-      name: row.name,
-      start,
-      end,
-      startDay: startIndex,
-      endDay: endIndex,
-      color: row.color,
-      state: row.state,
-      status: prominentStatus(row.state, false),
-      assigneeName: row.assigneeName,
-      label: [row.name, timeLabel(start, end), row.assigneeName, row.state.label].join(", "),
-      tilt: calendarTilt(`${row.id}:${row.interval.start}`),
-    }];
-  }).sort((a, b) => a.startDay - b.startDay || a.start - b.start || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
-  const laneEnds: number[] = [];
-  return candidates.map((banner) => {
-    let lane = laneEnds.findIndex((end) => end <= banner.startDay);
-    if (lane < 0) lane = laneEnds.length;
-    laneEnds[lane] = banner.endDay;
-    return { ...banner, lane };
-  });
-});
+const banners = computed(() =>
+  layoutBanners(props.rows, props.days).map(({ task, start, end, startDay, endDay, lane }) => ({
+    id: task.id,
+    name: task.name,
+    start,
+    end,
+    startDay,
+    endDay,
+    lane,
+    color: task.color,
+    state: task.state,
+    status: prominentStatus(task.state, false),
+    assigneeName: task.assigneeName,
+    label: [task.name, timeLabel(start, end), task.assigneeName, task.state.label].join(", "),
+    tilt: calendarTilt(task.id + ":" + (task.interval?.start ?? start)),
+  })),
+);
+const bannerIds = computed(() => new Set(banners.value.map(({ id }) => id)));
 const bannerLanes = computed(() => Math.max(1, ...banners.value.map(({ lane }) => lane + 1)));
 const pins = computed(() => deadlinesForWeek(props.rows, props.days));
 const pinsByDay = computed(() =>
@@ -91,7 +77,7 @@ function prominentStatus(state: Row["state"], showSymbol = true) {
 const notesByDay = computed(() =>
   segments.value.map((daySegments, day) =>
     daySegments.flatMap((segment, index) => {
-      if (banners.value.some((banner) => banner.id === segment.id)) return [];
+      if (bannerIds.value.has(segment.id)) return [];
       const row = rowsById.value.get(segment.id);
       if (!row) return [];
       return [
@@ -180,6 +166,7 @@ function timeLabel(start: number, end: number) {
 
 function startDrag(event: PointerEvent, note: (typeof notesByDay.value)[number][number]) {
   if (event.pointerType !== "mouse" || event.button !== 0 || !note.editable) return;
+  removeDragListeners();
   const task = rowsById.value.get(note.id);
   if (!task?.interval) return;
   const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect();
@@ -197,14 +184,15 @@ function startDrag(event: PointerEvent, note: (typeof notesByDay.value)[number][
     moved: false,
   };
   window.addEventListener("pointermove", moveDrag);
-  window.addEventListener("pointerup", endDrag, { once: true });
-  window.addEventListener("pointercancel", cancelDrag, { once: true });
+  window.addEventListener("pointerup", endDrag);
+  window.addEventListener("pointercancel", cancelDrag);
+  window.addEventListener("blur", cancelDrag);
 }
 
 function moveDrag(event: PointerEvent) {
   const active = drag.value;
   if (!active || event.pointerId !== active.pointerId) return;
-  if (!active.moved && Math.hypot(event.clientX - active.x, event.clientY - active.y) < dragThreshold) return;
+  if (!active.moved && !dragThresholdPassed(active.x, active.y, event.clientX, event.clientY, dragThreshold)) return;
   active.moved = true;
   const tracks = [...(timeline.value?.querySelectorAll<HTMLElement>(".day-track") ?? [])];
   const targetDay = active.mode === "move"
@@ -214,26 +202,37 @@ function moveDrag(event: PointerEvent) {
       })
     : active.sourceDay;
   if (targetDay < 0) return;
-  const rect = tracks[targetDay].getBoundingClientRect();
+  const targetTrack = tracks[targetDay];
+  const targetDayStart = props.days[targetDay];
+  const targetDayEnd = props.days[targetDay + 1];
+  if (!targetTrack || !targetDayStart || !targetDayEnd) return;
+  const rect = targetTrack.getBoundingClientRect();
   const ratio = Math.max(0, Math.min(0.999, (event.clientY - rect.top) / rect.height));
-  const dayStart = +props.days[targetDay];
-  const dayDuration = +props.days[targetDay + 1] - dayStart;
+  const dayStart = +targetDayStart;
+  const dayDuration = +targetDayEnd - dayStart;
   const pointerTime = dayStart + ratio * dayDuration;
   const target = snapToQuarterHour(active.mode === "move" ? pointerTime - active.grabOffset : pointerTime);
-  const task = rowsById.value.get(active.id)!;
+  const task = rowsById.value.get(active.id);
+  if (!task?.interval) {
+    cancelDrag();
+    return;
+  }
   active.proposed = active.mode === "move"
-    ? proposeInterval(task.interval!, props.days[targetDay], target)
-    : active.mode === "resize-start"
-      ? { start: new Date(Math.min(target, active.end - 15 * 60_000)).toISOString(), end: new Date(active.end).toISOString() }
-      : { start: new Date(active.start).toISOString(), end: new Date(Math.max(target, active.start + 15 * 60_000)).toISOString() };
+    ? proposeInterval(task.interval, targetDayStart, target)
+    : resizeInterval(
+        { start: new Date(active.start).toISOString(), end: new Date(active.end).toISOString() },
+        active.mode === "resize-start" ? "start" : "end",
+        target,
+      );
   active.day = targetDay;
 }
 
 function endDrag(event: PointerEvent) {
-  window.removeEventListener("pointermove", moveDrag);
   const active = drag.value;
+  if (!active || event.pointerId !== active.pointerId) return;
+  removeDragListeners();
   drag.value = undefined;
-  if (!active || event.pointerId !== active.pointerId || !active.moved || !active.proposed) return;
+  if (!active.moved || !active.proposed) return;
   suppressClick = true;
   setTimeout(() => { suppressClick = false; }, 0);
   emit("reschedule", active.id, active.proposed);
@@ -244,10 +243,24 @@ function openNote(id: string) {
   emit("open", id);
 }
 
-function cancelDrag() {
-  window.removeEventListener("pointermove", moveDrag);
+function cancelDrag(event?: Event) {
+  const active = drag.value;
+  if (event && "pointerId" in event && active && event.pointerId !== active.pointerId) return;
+  removeDragListeners();
   drag.value = undefined;
 }
+
+function removeDragListeners() {
+  window.removeEventListener("pointermove", moveDrag);
+  window.removeEventListener("pointerup", endDrag);
+  window.removeEventListener("pointercancel", cancelDrag);
+  window.removeEventListener("blur", cancelDrag);
+}
+
+onBeforeUnmount(() => {
+  removeDragListeners();
+  drag.value = undefined;
+});
 
 function scrollToNow() {
   if (!timeline.value || today.value < 0) return;

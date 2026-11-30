@@ -3,14 +3,13 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { choreCatalog, type CatalogChore, type Category } from "../../api/choreCatalog.ts";
 import { api } from "../../api/client.ts";
 import type { ReviewStatus } from "../../api/completion.ts";
-import type { ScheduledTask } from "../../api/taskManagement.ts";
+import { taskManagement, type ScheduledTask } from "../../api/taskManagement.ts";
 import { readCalendarReviews, readWeek } from "../../api/weeklyCalendar.ts";
 import { pinOffset } from "../../components/resident/display.ts";
 import ScopeToggle from "../../components/ui/ScopeToggle.vue";
 import ConfirmDialog from "../../components/ui/ConfirmDialog.vue";
 import QuietAction from "../../components/ui/QuietAction.vue";
 import { useSession } from "../../composables/useSession.ts";
-import { taskManagement } from "../../api/taskManagement.ts";
 import { coversInterval } from "../tasks/taskTiming.ts";
 import { calendarProofNav } from "../../router/residentNavigation.ts";
 import TaskDialog from "../tasks/TaskDialog.vue";
@@ -37,8 +36,12 @@ const metaReady = ref(false);
 const notice = ref<{ message: string; warning?: boolean }>();
 const editor = ref<{ mode: "create" } | { mode: "edit" | "readonly"; task: ScheduledTask }>();
 const confirmation = ref<InstanceType<typeof ConfirmDialog>>();
-const dragProposal = ref<{ task: ScheduledTask; interval: { start: string; end: string }; unavailable: boolean }>();
-const availability = ref<{ keep: boolean; clear: boolean }>();
+const dragProposal = ref<{
+  household: string;
+  task: ScheduledTask;
+  interval: { start: string; end: string };
+  unavailable: boolean;
+}>();
 const dragError = ref("");
 const weekFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
 let refreshVersion = 0;
@@ -47,13 +50,14 @@ let metadataVersion = 0;
 let timer: ReturnType<typeof setInterval> | undefined;
 
 const shown = computed(() => scopedTasks(tasks.value, onlyMine.value, me.value?.user));
+const choresById = computed(() => new Map(chores.value.map((chore) => [chore.chore, chore])));
 const people = computed(
   () => new Map(residents.value.map(({ person, username }) => [person, username || person])),
 );
 const visibleRows = computed(() =>
   shown.value.map((task) => ({
     id: task.task,
-    name: task.chore?.name ?? chores.value.find((chore) => chore.chore === task.item)?.name ?? "Chore",
+    name: task.chore?.name ?? choresById.value.get(task.item)?.name ?? "Chore",
     assigneeName: task.assignee ? (people.value.get(task.assignee) ?? task.assignee) : "Unassigned",
     interval: task.interval,
     deadline: task.deadline,
@@ -110,7 +114,13 @@ async function refresh() {
   ++reviewVersion;
   const home = household.value;
   const [from, until] = [days.value[0], days.value[7]];
-  if (!home) return;
+  if (!home) {
+    loading.value = false;
+    error.value = "";
+    tasks.value = [];
+    reviews.value = {};
+    return;
+  }
   loading.value = true;
   error.value = "";
   try {
@@ -150,6 +160,7 @@ watch(household, () => {
   tasks.value = [];
   reviews.value = {};
   editor.value = undefined;
+  dragProposal.value = undefined;
   notice.value = undefined;
   void loadMetadata();
   void refresh();
@@ -255,21 +266,22 @@ function formatInterval(interval: { start: string; end: string }) {
 }
 
 async function requestReschedule(id: string, interval: { start: string; end: string }) {
+  const targetHousehold = household.value;
   const task = tasks.value.find((row) => row.task === id);
-  if (!task?.interval || !canEdit(task) || !props.canManage) return;
+  if (!targetHousehold || !task?.interval || !canEdit(task) || !props.canManage) return;
   if (Date.parse(interval.end) <= Date.parse(interval.start)) return;
   if (Date.parse(interval.start) === Date.parse(task.interval.start) && Date.parse(interval.end) === Date.parse(task.interval.end)) return;
   let unavailable = false;
   if (task.assignee) {
     try {
-      unavailable = !coversInterval(await taskManagement.availability(household.value, task.assignee), interval);
+      unavailable = !coversInterval(await taskManagement.availability(targetHousehold, task.assignee), interval);
     } catch {
       dragError.value = "Could not check assignee availability.";
       return;
     }
   }
-  dragProposal.value = { task, interval, unavailable };
-  availability.value = undefined;
+  if (household.value !== targetHousehold || !tasks.value.some((row) => row.task === id)) return;
+  dragProposal.value = { household: targetHousehold, task, interval, unavailable };
   if (unavailable) {
     return;
   }
@@ -289,15 +301,14 @@ async function saveDragProposal(clearAssignee = false) {
   const { task, interval } = proposal;
   let timingSaved = false;
   try {
-    await taskManagement.writeTiming(household.value, task.task, "interval", { interval, deadline: task.deadline });
+    await taskManagement.writeTiming(proposal.household, task.task, "interval", { interval, deadline: task.deadline });
     timingSaved = true;
-    if (clearAssignee && task.assignee) await taskManagement.assign(household.value, task.task, "");
+    if (clearAssignee && task.assignee) await taskManagement.assign(proposal.household, task.task, "");
     notice.value = { message: "Task rescheduled." };
   } catch (reason) {
     notice.value = { message: timingSaved ? `Time changed, but assignment clearing failed: ${reason instanceof Error ? reason.message : String(reason)}` : `Could not reschedule task: ${reason instanceof Error ? reason.message : String(reason)}`, warning: true };
   } finally {
     dragProposal.value = undefined;
-    availability.value = undefined;
     await refresh();
     await nextTick();
     if (scroll) board.value?.restoreScroll(scroll);
@@ -356,7 +367,7 @@ watch(calendarProofNav.isTabScreen, (atCalendar) => {
         <header><h2 id="availability-title">Resident may be unavailable</h2></header>
         <div class="cw-dialog-body">
           <p>{{ dragProposal.task.chore?.name ?? "Task" }}</p>
-          <p>Original: {{ formatInterval(dragProposal.task.interval!) }}</p>
+          <p>Original: {{ formatInterval(dragProposal.task.interval ?? dragProposal.interval) }}</p>
           <p>Proposed: {{ formatInterval(dragProposal.interval) }}</p>
           <p class="cw-error">Availability does not cover this time. Choose how to continue.</p>
         </div>
