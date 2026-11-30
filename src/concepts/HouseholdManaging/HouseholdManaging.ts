@@ -8,17 +8,13 @@ export class HouseholdOverseerConflict extends Error {}
 export class CategoryNameInvalid extends Error {}
 export class CategoryNameConflict extends Error {}
 export class CategoryNotFound extends Error {}
-export class PreferenceLevelInvalid extends Error {}
 
 type HouseholdRef = { household: string };
 type PersonRef = { person: string };
 type CategoryRef = { category: string };
-type PreferenceLevel = "PREFER" | "NEUTRAL" | "AVOID";
-type PreferenceRow = CategoryRef & { preferenceLevel: PreferenceLevel };
 type Category = CategoryRef & { name: string };
 type Resident = PersonRef & {
   residency: string;
-  preferences: Record<string, { preference: string; preferenceLevel: PreferenceLevel }>;
 };
 type Household = {
   _id: string;
@@ -28,10 +24,6 @@ type Household = {
   categories: Category[];
   residents: Resident[];
 };
-
-function neutralPreference(): Resident["preferences"][string] {
-  return { preference: crypto.randomUUID(), preferenceLevel: "NEUTRAL" };
-}
 
 function compareNames(first: string, second: string): number {
   return first.localeCompare(second, "en");
@@ -53,12 +45,11 @@ export class HouseholdManagingConcept {
   async #update<Result>(
     household: string,
     change: (state: Household) => Result,
-    missingHousehold = () => new HouseholdNotFound("This household does not exist."),
   ): Promise<Result> {
     const households = this.#households();
     while (true) {
       const state = await households.findOne({ _id: household });
-      if (!state) throw missingHousehold();
+      if (!state) throw new HouseholdNotFound("This household does not exist.");
       const { version } = state;
       const result = change(state);
       state.version += 1;
@@ -76,7 +67,7 @@ export class HouseholdManagingConcept {
       name,
       overseer,
       categories: [],
-      residents: [{ person: overseer, residency: crypto.randomUUID(), preferences: {} }],
+      residents: [{ person: overseer, residency: crypto.randomUUID() }],
     });
     return { household };
   }
@@ -95,10 +86,7 @@ export class HouseholdManagingConcept {
         throw new HouseholdResidentConflict("This person is already a resident.");
       }
       const residency = crypto.randomUUID();
-      const preferences = Object.fromEntries(
-        state.categories.map(({ category }) => [category, neutralPreference()]),
-      );
-      state.residents.push({ person, residency, preferences });
+      state.residents.push({ person, residency });
       return { residency };
     });
   }
@@ -133,9 +121,6 @@ export class HouseholdManagingConcept {
       }
       const category = crypto.randomUUID();
       state.categories.push({ category, name });
-      for (const resident of state.residents) {
-        resident.preferences[category] = neutralPreference();
-      }
       return { category };
     });
   }
@@ -158,35 +143,8 @@ export class HouseholdManagingConcept {
       const index = state.categories.findIndex((entry) => entry.category === category);
       if (index === -1) throw new CategoryNotFound("This category does not belong to the household.");
       state.categories.splice(index, 1);
-      for (const resident of state.residents) {
-        delete resident.preferences[category];
-      }
       return { category };
     });
-  }
-
-  async setPreference({
-    household, person, category, preferenceLevel,
-  }: HouseholdRef & PersonRef & PreferenceRow): Promise<{ preference: string }> {
-    return this.#update(household, (state) => {
-      const resident = state.residents.find((entry) => entry.person === person);
-      if (!resident) throw new HouseholdResidentNotFound("This person is not a resident.");
-      if (!state.categories.some((entry) => entry.category === category)) {
-        throw new CategoryNotFound("This category does not belong to the household.");
-      } 
-      if (
-        preferenceLevel !== "PREFER" &&
-        preferenceLevel !== "NEUTRAL" &&
-        preferenceLevel !== "AVOID"
-      ) {
-        throw new PreferenceLevelInvalid(
-          "Preference level must be PREFER, NEUTRAL, or AVOID.",
-        );
-      }
-      const preference = resident.preferences[category];
-      preference.preferenceLevel = preferenceLevel;
-      return { preference: preference.preference };
-    }, () => new HouseholdResidentNotFound("This person is not a resident."));
   }
 
   async remove({ household }: HouseholdRef): Promise<HouseholdRef> {
@@ -226,33 +184,19 @@ export class HouseholdManagingConcept {
     return state?.residents.map(({ person }) => ({ person })) ?? [];
   }
 
-  async _schedulingInputs({ household }: HouseholdRef): Promise<{
-    people: PersonRef[];
-    preferences: (PersonRef & PreferenceRow)[];
-  }> {
-    const state = await this.#households().findOne({ _id: household });
-    if (!state) return { people: [], preferences: [] };
-    return {
-      people: state.residents.map(({ person }) => ({ person })),
-      preferences: state.residents.flatMap(({ person, preferences }) =>
-        state.categories.map(({ category }) => ({
-          person, category, preferenceLevel: preferences[category].preferenceLevel,
-        }))),
-    };
+  async _eligiblePeople({ household }: HouseholdRef): Promise<{ people: PersonRef[] }> {
+    return { people: await this._residents({ household }) };
+  }
+
+  async _isResident({ household, person }: HouseholdRef & PersonRef): Promise<{ resident: boolean }> {
+    const found = await this.#households().findOne(
+      { _id: household, "residents.person": person }, { projection: { _id: 1 } },
+    );
+    return { resident: found !== null };
   }
 
   async _allResidents({ household, people }: HouseholdRef & { people: string[] }): Promise<{ all: boolean }> {
     const residents = new Set((await this._residents({ household })).map(({ person }) => person));
     return { all: people.every((person) => residents.has(person)) };
-  }
-
-  async _preferences({ household, person }: HouseholdRef & PersonRef): Promise<PreferenceRow[]> {
-    const state = await this.#households().findOne({ _id: household });
-    const resident = state?.residents.find((entry) => entry.person === person);
-    if (!state || !resident) return [];
-    return state.categories.sort(byCategoryName).map(({ category }) => ({
-      category,
-      preferenceLevel: resident.preferences[category].preferenceLevel,
-    }));
   }
 }

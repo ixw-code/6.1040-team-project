@@ -8,7 +8,7 @@ Let people also be automatically assigned for work such that everyone does an eq
 *Prevents*: people are unsure of task responsibilities and assigned work gets forgotten or mistaken for completed work; manual changes get disregarded; people are scheduled for times they are unavailable; work is distributed unfairly with regards to effort. 
 
 ## Principle
-Allie, Caleb, and Millie join a household's schedule. Allie is available Monday through Thursday, Caleb on weekdays, and Millie only on weekends. Allie prefers kitchen work and Caleb wants to avoid bathrooms.
+Allie, Caleb, and Millie join a household's schedule. Allie is available Monday through Thursday, Caleb on weekdays, and Millie only on weekends. Allie prefers to clean the sink and Caleb wants to avoid cleaning the bathroom.
 
 The week's jobs are added: Monday's sink (weight 1), Tuesday's bathroom (weight 3), and Saturday's trash (weight 1). Auto-scheduling puts Allie on Monday's sink because she is available and prefers it. Allie also gets Tuesday's bathroom because Caleb avoids it and Millie is unavailable. Millie gets Saturday's trash because she is the only one available. Next week, Caleb has done the least, so he gets the bathroom even though he would rather avoid it.
 
@@ -36,7 +36,7 @@ opaque Interval
   A half-open time interval with a start DateTime and an end DateTime.
 
 PreferenceLevel is PREFER or NEUTRAL or AVOID
-  How a person feels about a category of work. A missing preference is NEUTRAL.
+  How a person feels about a reusable work item. A missing preference is NEUTRAL.
 
 Source is AUTO or MANUAL
   Whether a job's assignment was set automatically or by hand.
@@ -51,7 +51,7 @@ opaque PersonSet
   A set of rows, each with a person: Person.
 
 opaque PreferenceSet
-  A set of rows, each with person: Person, preferenceLevel: PreferenceLevel, and category: Category.
+  A set of rows, each with person: Person, preferenceLevel: PreferenceLevel, and item: Item.
 
 opaque TaskSet
   A set of rows, each with a task: Task.
@@ -199,7 +199,7 @@ autoSchedule(group: Group, from: DateTime, until: DateTime, people: PersonSet, p
   where from or until is invalid or from is not before until
   then
     refuses SCHEDULE_WINDOW_INVALID "The period must end after it starts."
-  where a preference has an invalid level, references a person not in people, or conflicts with another level for the same person and category
+  where a preference has an invalid level, references a person not in people, or conflicts with another level for the same person and item
   then
     refuses PREFERENCES_INVALID "The supplied preferences are invalid."
   where [from, until) is a valid interval
@@ -212,7 +212,7 @@ autoSchedule(group: Group, from: DateTime, until: DateTime, people: PersonSet, p
         skip rescheduling for this task 
       otherwise
       among people from the supplied set available for the job, choose the one with the lowest
-        cost = their total + the job's weight × (0.5 if prefer, 1 if neutral, 2 if avoid),
+        cost = their total + the job's weight × (0.5 if prefer, 1 if neutral, 2 if avoid), using the job's item,
         breaking remaining ties at random
       if someone was chosen, set the job's assignee to them and its source to AUTO, and include the task's weight in their workload before considering the next task
       otherwise leave the task unassigned

@@ -1,8 +1,10 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { assembleApplication } from "../../src/assembly.ts";
 import { createGateway } from "@mit-sdg/sync-engine/boundary";
 import { createHttpHandler } from "@mit-sdg/sync-engine-http/handler";
 import { policy } from "../../src/http.ts";
+import { ChoreCataloguingConcept } from "../../src/concepts/ChoreCataloguing/ChoreCataloguing.ts";
+import { ChorePreferringConcept } from "../../src/concepts/ChorePreferring/ChorePreferring.ts";
 import { useMongoTestDb } from "../helpers/mongo.ts";
 
 const database = useMongoTestDb("household_management");
@@ -33,7 +35,7 @@ function setup() {
 
 describe("HouseholdManagement HTTP", () => {
   test("uses signed-in identity, checks authority, and serves household and preference reads", async () => {
-    const { post, register, invoke } = setup();
+    const { application, post, register, invoke } = setup();
     const alice = await register();
     const bob = await register();
     const login = await post("/user/login", { username: alice.username, password });
@@ -75,20 +77,47 @@ describe("HouseholdManagement HTTP", () => {
     expect(await post("/households/rename", { household, name: "Our Home" }, alice.cookie))
       .toMatchObject({ status: 200 });
     const key = { household, person: bob.person };
-    expect(await post("/households/preferences", key, alice.cookie)).toMatchObject({
-      status: 200, body: { preferences: [{ category, preferenceLevel: "NEUTRAL" }] },
-    });
-    expect(await post("/households/preferences/set", { ...key, category, preferenceLevel: "PREFER" }, alice.cookie))
+    const { ChoreCataloguing, ChorePreferring } = application.concepts;
+    const definition = { category, name: "Dishes", description: "", difficulty: 3, requirements: [], references: [] };
+    const local = await ChoreCataloguing.create({ ...definition, group: household });
+    const foreign = await ChoreCataloguing.create({ ...definition, group: "other-household" });
+    if ("error" in local || "error" in foreign) throw Error("Expected catalogue fixtures");
+    const choice = { ...key, chore: local.chore };
+    const setPreference = (input: object, cookie?: string) => post("/households/preferences/set", input, cookie);
+    const outsider = await register();
+    expect(await setPreference({ ...choice, preferenceLevel: "PREFER" })).toMatchObject({ status: 401 });
+    expect(await setPreference({ ...choice, person: outsider.person, preferenceLevel: "PREFER" }, outsider.cookie))
+      .toMatchObject({ status: 403 });
+    expect(await setPreference({ ...choice, person: outsider.person, preferenceLevel: "PREFER" }, alice.cookie))
+      .toMatchObject({ status: 404 });
+    expect(await post("/households/preferences", key, alice.cookie))
+      .toMatchObject({ status: 200, body: { preferences: [] } });
+    expect(await setPreference({ ...choice, preferenceLevel: "PREFER" }, alice.cookie))
       .toMatchObject({ status: 403, body: { error: "FORBIDDEN" } });
-    expect(await invoke("/households/preferences/set", { ...key, category, preferenceLevel: "INVALID" }, bob.cookie))
+    expect(await setPreference({ ...key, chore: foreign.chore, preferenceLevel: "PREFER" }, bob.cookie))
+      .toMatchObject({ status: 404 });
+    expect(await setPreference({ ...key, category, preferenceLevel: "PREFER" }, bob.cookie))
+      .toMatchObject({ status: 400 });
+    expect(await invoke("/households/preferences/set", { ...choice, preferenceLevel: "INVALID" }, bob.cookie))
       .toMatchObject({ ok: false, error: { kind: "domain", value: "PREFERENCE_LEVEL_INVALID" } });
-    expect(await post("/households/preferences/set", { ...key, category, preferenceLevel: "PREFER" }, bob.cookie))
-      .toMatchObject({ status: 200 });
+    expect(await setPreference({ ...choice, preferenceLevel: "PREFER" }, bob.cookie))
+      .toMatchObject({ status: 200, body: { chore: local.chore } });
     expect(await post("/households/preferences", { household, person: alice.person }, bob.cookie))
       .toMatchObject({ status: 403, body: { error: "FORBIDDEN" } });
     expect(await post("/households/preferences", key, bob.cookie)).toMatchObject({
-      status: 200, body: { preferences: [{ category, preferenceLevel: "PREFER" }] },
+      status: 200, body: { preferences: [{ chore: local.chore, preferenceLevel: "PREFER" }] },
     });
+    expect(await setPreference({ ...choice, preferenceLevel: "NEUTRAL" }, bob.cookie)).toMatchObject({ status: 200 });
+    expect(await post("/households/preferences", key, bob.cookie))
+      .toMatchObject({ status: 200, body: { preferences: [] } });
+    expect(await setPreference({ ...choice, preferenceLevel: "AVOID" }, bob.cookie)).toMatchObject({ status: 200 });
+    expect(await post("/households/chores/remove", { household, chore: foreign.chore }, alice.cookie)).toMatchObject({ status: 404 });
+    expect(await post("/households/chores/remove", { household, chore: local.chore }, bob.cookie)).toMatchObject({ status: 403 });
+    expect(await post("/households/chores/remove", { household, chore: local.chore }, alice.cookie)).toMatchObject({
+      status: 200, body: { chore: local.chore },
+    });
+    await application.whenIdle();
+    expect(await ChorePreferring._preferences({ group: household })).toEqual([]);
     const details = { household, name: "Our Home", overseer: alice.person, residents: [
       { person: alice.person }, { person: bob.person },
     ], categories: [{ category, name: "Cook" }] };
@@ -107,6 +136,39 @@ describe("HouseholdManagement HTTP", () => {
     await post("/user/logout", {}, bob.cookie);
     expect(await post("/households/mine", {}, bob.cookie))
       .toMatchObject({ status: 401, body: { error: "UNAUTHORIZED" } });
+  });
+
+  test("clears a choice when its chore disappears between authorization and the write", async () => {
+    const set = ChorePreferringConcept.prototype.set;
+    let removeChore: () => Promise<unknown>;
+    const race = spyOn(ChorePreferringConcept.prototype, "set").mockImplementationOnce(async function (
+      this: ChorePreferringConcept, input: Parameters<typeof set>[0],
+    ) {
+      await removeChore();
+      return set.call(this, input);
+    });
+    try {
+      const { application, post, register } = setup();
+      const owner = await register();
+      const { body: { household } } = await post("/households/create", { name: "Home" }, owner.cookie);
+      const { body: { category } } = await post("/households/categories/add", { household, name: "Kitchen" }, owner.cookie);
+      const { ChoreCataloguing, ChorePreferring } = application.concepts;
+      const result = await ChoreCataloguing.create({
+        group: household, category, name: "Dishes", description: "", difficulty: 3, requirements: [], references: [],
+      });
+      if ("error" in result) throw Error(result.error);
+      const { chore } = result;
+      removeChore = () => new ChoreCataloguingConcept(database).remove({ group: household, chore });
+      expect(await post("/households/preferences/set", {
+        household, person: owner.person, chore, preferenceLevel: "PREFER",
+      }, owner.cookie)).toMatchObject({ status: 200 });
+      await application.whenIdle();
+      expect(race).toHaveBeenCalledTimes(1);
+      expect(await ChoreCataloguing._get({ chore })).toEqual([]);
+      expect(await ChorePreferring._preferences({ group: household })).toEqual([]);
+    } finally {
+      race.mockRestore();
+    }
   });
 
   test("returns each resident's username with their user ID", async () => {
@@ -165,6 +227,11 @@ describe("HouseholdManagement HTTP", () => {
     expect(await removeCategory()).toMatchObject({ status: 404, body: { error: "NOT_FOUND" } });
     expect(await removeHousehold()).toMatchObject({ status: 409, body: { error: "CONFLICT" } });
     await TaskScheduling.removeAvailability({ availability });
+    // Simulate preference state left by interrupted chore cleanup.
+    await new ChorePreferringConcept(database).set({ group: household, person: owner.person, item: chore, preferenceLevel: "PREFER" });
+    expect(await application.concepts.ChorePreferring._preferences({ group: household })).toHaveLength(1);
     expect(await removeHousehold()).toMatchObject({ status: 200, body: { household } });
+    await application.whenIdle();
+    expect(await application.concepts.ChorePreferring._preferences({ group: household })).toEqual([]);
   });
 });

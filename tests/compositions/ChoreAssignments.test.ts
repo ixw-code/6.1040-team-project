@@ -4,6 +4,7 @@ import { createHttpHandler } from "@mit-sdg/sync-engine-http/handler";
 import { assembleApplication } from "../../src/assembly.ts";
 import { policy } from "../../src/http.ts";
 import { TaskSchedulingConcept } from "../../src/concepts/TaskScheduling/TaskScheduling.ts";
+import { ChorePreferringConcept } from "../../src/concepts/ChorePreferring/ChorePreferring.ts";
 import { useMongoTestDb } from "../helpers/mongo.ts";
 
 const database = useMongoTestDb("chore_assignments");
@@ -146,23 +147,42 @@ describe("ChoreAssignments", () => {
   });
 
   test("runs the Alpha household-to-cleanup workflow using the signed-in session", async () => {
-    const { post, request, createTask, owner, resident, household, category, application } = await setup();
+    const { post, request, createTask, owner, resident, outsider, household, category, chore, application } = await setup();
     const target = { person: resident.person };
     const window = { from: at(1), until: at(8) };
     expect((await post("/households/preferences/set", {
-      household, ...target, category, preferenceLevel: "PREFER",
+      household, ...target, chore, preferenceLevel: "PREFER",
     }, resident.cookie)).status).toBe(200);
     expect((await post("/households/preferences/set", {
-      household, person: owner.person, category, preferenceLevel: "AVOID",
+      household, person: owner.person, chore, preferenceLevel: "AVOID",
     }, owner.cookie)).status).toBe(200);
     for (const { person, cookie } of [owner, resident]) {
       expect((await request("availability/add", { person, ...interval(1, 8) }, cookie)).status).toBe(200);
     }
 
     const task = await createTask({ interval: interval(2, 3) });
-    expect(await request("auto-schedule", { ...window, onlyUnassigned: true }, owner.cookie)).toMatchObject({
-      status: 200, body: { scheduled: [{ task, ...target }] },
+    const secondChore = await application.concepts.ChoreCataloguing.create({
+      group: household, category, name: "Sweep", description: "", difficulty: 3, requirements: [], references: [],
     });
+    if ("error" in secondChore) throw Error(secondChore.error);
+    expect((await post("/households/preferences/set", {
+      household, person: owner.person, chore: secondChore.chore, preferenceLevel: "PREFER",
+    }, owner.cookie)).status).toBe(200);
+    await new ChorePreferringConcept(database).set({
+      group: household, person: outsider.person, item: chore, preferenceLevel: "PREFER",
+    });
+    const second = await request("tasks/create", { chore: secondChore.chore, interval: interval(3, 4) }, owner.cookie);
+    expect(second.status).toBe(200);
+    expect(await request("auto-schedule", { ...window, onlyUnassigned: true }, owner.cookie)).toMatchObject({
+      status: 200, body: { scheduled: [{ task, ...target }, { task: second.body.task, person: owner.person }] },
+    });
+    expect(await request("overview", {}, owner.cookie)).toMatchObject({
+      status: 200, body: { residents: [
+        { person: owner.person, preferences: expect.arrayContaining([{ chore: secondChore.chore, preferenceLevel: "PREFER" }]) },
+        { person: resident.person, preferences: [{ chore, preferenceLevel: "PREFER" }] },
+      ] },
+    });
+    expect((await request("tasks/remove", { task: second.body.task }, owner.cookie)).status).toBe(200);
     expect((await request("set", { entries: [{ task, assignee: owner.person }] }, owner.cookie)).status).toBe(200);
     expect(await request("schedule", window, resident.cookie)).toMatchObject({
       status: 200, body: { tasks: [{ task, assignee: owner.person, source: "MANUAL" }] },
@@ -172,6 +192,8 @@ describe("ChoreAssignments", () => {
 
     expect((await post("/households/residents/remove", { household, ...target }, owner.cookie)).status).toBe(200);
     await application.whenIdle();
+    expect(await application.concepts.ChorePreferring._get({ group: household, person: resident.person, item: chore }))
+      .toEqual({ preferenceLevel: "NEUTRAL" });
     expect(await request("schedule", window, owner.cookie)).toMatchObject({
       status: 200, body: { tasks: [{ task, assignee: null, source: null }] },
     });
@@ -243,9 +265,17 @@ describe("ChoreAssignments", () => {
     expect((await application.concepts.TaskScheduling._get({ task: done }))[0])
       .toMatchObject({ assignee: resident.person, completedBy: resident.person });
     // Simulate state left by an interrupted cleanup, then retry through the authorized endpoint.
+    const { item } = (await application.concepts.TaskScheduling._get({ task: done }))[0];
+    await new ChorePreferringConcept(database).set({
+      group: household, person: resident.person, item, preferenceLevel: "AVOID",
+    });
     await application.concepts.TaskScheduling.addAvailability({ group: household, person: resident.person, start: new Date(at(1)), end: new Date(at(8)) });
     expect((await request("residents/cleanup", { person: resident.person }, resident.cookie)).status).toBe(403);
+    expect(await application.concepts.ChorePreferring._get({ group: household, person: resident.person, item }))
+      .toEqual({ preferenceLevel: "AVOID" });
     expect((await request("residents/cleanup", { person: resident.person }, owner.cookie)).status).toBe(200);
+    expect(await application.concepts.ChorePreferring._get({ group: household, person: resident.person, item }))
+      .toEqual({ preferenceLevel: "NEUTRAL" });
     expect(await request("residents/cleanup", { person: resident.person }, owner.cookie)).toMatchObject({ status: 200, body: { freed: [] } });
     expect(await application.concepts.TaskScheduling._availability({ group: household, person: resident.person })).toEqual([]);
   });

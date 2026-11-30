@@ -6,11 +6,12 @@ import { authenticating } from "./concepts/Authenticating/registry.ts";
 import { sessioning } from "./concepts/Sessioning/registry.ts";
 import { householdManaging } from "./concepts/HouseholdManaging/registry.ts";
 import { choreCataloguing } from "./concepts/ChoreCataloguing/registry.ts";
+import { chorePreferring } from "./concepts/ChorePreferring/registry.ts";
 import { taskScheduling } from "./concepts/TaskScheduling/registry.ts";
 
 import {
     assignmentDate, assignmentInterval,
-    assignmentPeople, matchesPersonalTask,
+    assignmentPeople, matchesPersonalTask, activeChorePreferences,
 } from "./helpers/assignments.ts";
 
 import { evidenceInstructions } from "./helpers/evidenceInstructions.ts";
@@ -19,6 +20,7 @@ export const applicationConceptSet = conceptSet({
     HouseholdManaging: householdManaging,
     ChoreCataloguing: choreCataloguing,
     TaskScheduling: taskScheduling,
+    ChorePreferring: chorePreferring,
     Ranking: ranking,
     PhotoChecking: photoChecking, 
     Registering: registering, 
@@ -27,6 +29,6 @@ export const applicationConceptSet = conceptSet({
 }, {
     evidenceInstructions,
     assignmentDate, assignmentInterval,
-    assignmentPeople, matchesPersonalTask,
+    assignmentPeople, matchesPersonalTask, activeChorePreferences,
 });
 export const { concepts, computations } = applicationConceptSet;

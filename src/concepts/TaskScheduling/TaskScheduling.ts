@@ -21,7 +21,7 @@ type PersonRef = { person: string };
 type AvailabilityRef = { availability: string };
 type Window = { from: Date; until: Date };
 type ScheduleEntry = TaskRef & { assignee?: string };
-type Preference = PersonRef & { category: string; preferenceLevel: PreferenceLevel };
+type Preference = PersonRef & { item: string; preferenceLevel: PreferenceLevel };
 type Completion = { completedBy: string; completedAt: Date };
 type TaskDefinition = {
   item: string;
@@ -289,14 +289,14 @@ export class TaskSchedulingConcept {
     const window = { from, until };
     requireWindow(window);
     const candidates = new Map(people.map(({ person }) => [person, new Map<string, PreferenceLevel>()]));
-    for (const { person, category, preferenceLevel } of preferences) {
+    for (const { person, item, preferenceLevel } of preferences) {
       const levels = candidates.get(person);
-      const previous = levels?.get(category);
+      const previous = levels?.get(item);
       if (!levels || !Object.hasOwn(costMultiplier, preferenceLevel)
         || (previous !== undefined && previous !== preferenceLevel)) {
         throw new PreferencesInvalid("The supplied preferences are invalid.");
       }
-      levels.set(category, preferenceLevel);
+      levels.set(item, preferenceLevel);
     }
 
     return this.#update(group, (state) => {
@@ -313,7 +313,7 @@ export class TaskSchedulingConcept {
         let tied: string[] = [];
         for (const [person, levels] of candidates) {
           if (!availableFor(state, person, task.interval!)) continue;
-          const multiplier = costMultiplier[levels.get(task.category) ?? "NEUTRAL"];
+          const multiplier = costMultiplier[levels.get(task.item) ?? "NEUTRAL"];
           const cost = (workloads.get(person) ?? 0) + task.weight * multiplier;
           if (cost < lowestCost) {
             lowestCost = cost;

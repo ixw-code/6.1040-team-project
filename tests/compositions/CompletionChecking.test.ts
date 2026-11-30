@@ -282,9 +282,6 @@ describe("Production completion", () => {
     await call("/households/residents/add", { household, person: resident.user }, owner.cookie);
     await call("/households/residents/add", { household, person: neighbor.user }, owner.cookie);
     const { category } = await call("/households/categories/add", { household, name: "Kitchen" }, owner.cookie);
-    await call("/households/preferences/set", {
-      household, person: resident.user, category, preferenceLevel: "PREFER",
-    }, resident.cookie);
     const photos = createPhotoStore(database());
     const photoHandler = createPhotoHandler(photos, Sessioning);
     const baselineUpload = await photoHandler(new Request(url + "/api/photos", {
@@ -298,6 +295,9 @@ describe("Production completion", () => {
     });
     if ("error" in createdChore) throw new Error(createdChore.error);
     const { chore } = createdChore;
+    await call("/households/preferences/set", {
+      household, person: resident.user, chore, preferenceLevel: "PREFER",
+    }, resident.cookie);
     const start = new Date(Date.now() - 60_000).toISOString();
     const end = new Date(Date.now() + 60_000).toISOString();
     const { task } = await call("/assignments/tasks/create", { household, chore, interval: { start, end } }, owner.cookie);

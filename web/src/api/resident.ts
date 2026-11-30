@@ -198,15 +198,13 @@ export async function removeAvailability(change: AvailabilityChange): Promise<vo
 
 /** Chores with the resident's 1–10 rating (or null) and the household average. */
 export async function getPreferences(): Promise<Preference[]> {
-  // TODO(backend): ChoreCataloguing._chores(household) + the resident's preference per chore + an
-  // average across residents. Note HouseholdManaging.setPreference rates *categories*; the screen rates
-  // chores (team decision: keep per chore).
+  // The sample screen uses numeric ratings and averages. The backend exposes per-chore levels.
   await delay();
   return clone(mock.preferences);
 }
 
 export async function setPreference(choreId: string, rating: number | null): Promise<void> {
-  // TODO(backend): ChoreCataloguing.setPreference(chore, me, weight). Null = clear the rating.
+  // The sample screen uses null to clear a rating. The preference endpoint uses NEUTRAL.
   await delay();
   const pref = mock.preferences.find((p) => p.choreId === choreId);
   if (pref) pref.rating = rating;
