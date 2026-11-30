@@ -49,6 +49,7 @@ defineEmits<{ activate: []; details: [] }>();
 /* Set the angle and shadow of the chore note. */
 .cw-card {
   position: relative;
+  z-index: 1;
   min-width: 0;
   border-radius: 1px;
   color: #1f1a14;
@@ -64,7 +65,7 @@ defineEmits<{ activate: []; details: [] }>();
 .cw-card::before {
   content: "";
   position: absolute;
-  z-index: 3;
+  z-index: 20;
   top: -7px;
   left: calc(50% - 9px + var(--pin-offset));
   width: 18px;

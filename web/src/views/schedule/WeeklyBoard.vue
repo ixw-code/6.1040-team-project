@@ -11,6 +11,8 @@ import {
   layoutWeek,
   scrollNearNow,
   todayIndex,
+  proposeInterval,
+  snapToQuarterHour,
 } from "./weekLayout.ts";
 
 type Row = {
@@ -21,13 +23,17 @@ type Row = {
   deadline: string | null;
   color: string;
   state: { label: string; icon: string; muted: boolean; overdue: boolean };
+  editable: boolean;
 };
 
 const props = defineProps<{ days: Date[]; now: Date; rows: Row[] }>();
-const emit = defineEmits<{ open: [id: string] }>();
+const emit = defineEmits<{ open: [id: string]; reschedule: [id: string, interval: { start: string; end: string }] }>();
 const timeline = ref<HTMLElement>();
 const hourHeight = 48;
 const height = 24 * hourHeight;
+const drag = ref<{ id: string; pointerId: number; x: number; y: number; start: number; end: number; grabOffset: number; mode: "move" | "resize-start" | "resize-end"; sourceDay: number; day: number; moved: boolean; proposed?: { start: string; end: string } }>();
+const dragThreshold = 6;
+let suppressClick = false;
 const hour = new Intl.DateTimeFormat(undefined, { hour: "numeric" });
 const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short" });
@@ -35,14 +41,57 @@ const date = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric"
 const due = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
 const today = computed(() => todayIndex(props.days, props.now));
 const segments = computed(() => layoutWeek(props.rows, props.days));
+const banners = computed(() => {
+  const candidates = props.rows.flatMap((row) => {
+    if (!row.interval) return [];
+    const start = Date.parse(row.interval.start);
+    const end = Date.parse(row.interval.end);
+    const occupiedDays = props.days.slice(0, 7)
+      .map((day, index) => ({ index, start: +day, end: +props.days[index + 1] }))
+      .filter((day) => start < day.end && end > day.start);
+    if (occupiedDays.length < 2) return [];
+    const startIndex = occupiedDays[0].index;
+    const endIndex = occupiedDays.at(-1)!.index + 1;
+    if (startIndex >= 7 || endIndex <= 0 || endIndex <= startIndex) return [];
+    return [{
+      id: row.id,
+      name: row.name,
+      start,
+      end,
+      startDay: startIndex,
+      endDay: endIndex,
+      color: row.color,
+      state: row.state,
+      status: prominentStatus(row.state, false),
+      assigneeName: row.assigneeName,
+      label: [row.name, timeLabel(start, end), row.assigneeName, row.state.label].join(", "),
+      tilt: calendarTilt(`${row.id}:${row.interval.start}`),
+    }];
+  }).sort((a, b) => a.startDay - b.startDay || a.start - b.start || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  const laneEnds: number[] = [];
+  return candidates.map((banner) => {
+    let lane = laneEnds.findIndex((end) => end <= banner.startDay);
+    if (lane < 0) lane = laneEnds.length;
+    laneEnds[lane] = banner.endDay;
+    return { ...banner, lane };
+  });
+});
+const bannerLanes = computed(() => Math.max(1, ...banners.value.map(({ lane }) => lane + 1)));
 const pins = computed(() => deadlinesForWeek(props.rows, props.days));
 const pinsByDay = computed(() =>
   props.days.slice(0, 7).map((_, day) => pins.value.filter((pin) => pin.day === day)),
 );
 const rowsById = computed(() => new Map(props.rows.map((row) => [row.id, row])));
+function prominentStatus(state: Row["state"], showSymbol = true) {
+  if (state.icon === "✓") return { label: "Completed", symbol: showSymbol ? "✓" : "", kind: "complete" };
+  if (state.icon === "◷") return { label: "Awaiting approval", symbol: showSymbol ? "◷" : "", kind: "awaiting" };
+  if (state.icon === "↻") return { label: "Rejected / Redo", symbol: showSymbol ? "↻" : "", kind: "rejected" };
+  return undefined;
+}
 const notesByDay = computed(() =>
   segments.value.map((daySegments, day) =>
     daySegments.flatMap((segment, index) => {
+      if (banners.value.some((banner) => banner.id === segment.id)) return [];
       const row = rowsById.value.get(segment.id);
       if (!row) return [];
       return [
@@ -50,8 +99,13 @@ const notesByDay = computed(() =>
           id: segment.id,
           color: row.color,
           state: row.state,
+          status: prominentStatus(
+            row.state,
+            (fraction(segment.end, day) - fraction(segment.start, day)) * height >= 54,
+          ),
+          editable: row.editable,
           style: noteStyle(segment, day, index),
-          tilt: calendarTilt(segment.id),
+          tilt: calendarTilt(`${segment.id}:${row.interval?.start ?? segment.start}`),
           label: [
             segment.name,
             timeLabel(segment.start, segment.end),
@@ -98,7 +152,7 @@ function noteStyle(segment: (typeof segments.value)[number][number], day: number
 }
 
 function calendarTilt(id: string) {
-  return `${(Number.parseFloat(tilt(id)) || 0.6) * 2.5}deg`;
+  return `${(Number.parseFloat(tilt(id)) || 0.5) * 2}deg`;
 }
 
 function noteLines(segment: (typeof segments.value)[number][number], day: number, row: Row) {
@@ -124,6 +178,77 @@ function timeLabel(start: number, end: number) {
   return time.formatRange(start, end);
 }
 
+function startDrag(event: PointerEvent, note: (typeof notesByDay.value)[number][number]) {
+  if (event.pointerType !== "mouse" || event.button !== 0 || !note.editable) return;
+  const task = rowsById.value.get(note.id);
+  if (!task?.interval) return;
+  const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  const track = (event.currentTarget as HTMLElement).closest(".day-track") as HTMLElement;
+  const trackBounds = track.getBoundingClientRect();
+  const day = Number(track.dataset.day);
+  const fractionAtPointer = (event.clientY - trackBounds.top) / trackBounds.height;
+  const pointerTime = +props.days[day] + fractionAtPointer * (+props.days[day + 1] - +props.days[day]);
+  const edge = event.clientY - bounds.top;
+  const mode = edge < 10 ? "resize-start" : edge > bounds.height - 10 ? "resize-end" : "move";
+  drag.value = {
+    id: note.id, pointerId: event.pointerId, x: event.clientX, y: event.clientY,
+    start: Date.parse(task.interval.start), end: Date.parse(task.interval.end),
+    grabOffset: pointerTime - Date.parse(task.interval.start), mode, sourceDay: day, day,
+    moved: false,
+  };
+  window.addEventListener("pointermove", moveDrag);
+  window.addEventListener("pointerup", endDrag, { once: true });
+  window.addEventListener("pointercancel", cancelDrag, { once: true });
+}
+
+function moveDrag(event: PointerEvent) {
+  const active = drag.value;
+  if (!active || event.pointerId !== active.pointerId) return;
+  if (!active.moved && Math.hypot(event.clientX - active.x, event.clientY - active.y) < dragThreshold) return;
+  active.moved = true;
+  const tracks = [...(timeline.value?.querySelectorAll<HTMLElement>(".day-track") ?? [])];
+  const targetDay = active.mode === "move"
+    ? tracks.findIndex((track) => {
+        const rect = track.getBoundingClientRect();
+        return event.clientX >= rect.left && event.clientX < rect.right;
+      })
+    : active.sourceDay;
+  if (targetDay < 0) return;
+  const rect = tracks[targetDay].getBoundingClientRect();
+  const ratio = Math.max(0, Math.min(0.999, (event.clientY - rect.top) / rect.height));
+  const dayStart = +props.days[targetDay];
+  const dayDuration = +props.days[targetDay + 1] - dayStart;
+  const pointerTime = dayStart + ratio * dayDuration;
+  const target = snapToQuarterHour(active.mode === "move" ? pointerTime - active.grabOffset : pointerTime);
+  const task = rowsById.value.get(active.id)!;
+  active.proposed = active.mode === "move"
+    ? proposeInterval(task.interval!, props.days[targetDay], target)
+    : active.mode === "resize-start"
+      ? { start: new Date(Math.min(target, active.end - 15 * 60_000)).toISOString(), end: new Date(active.end).toISOString() }
+      : { start: new Date(active.start).toISOString(), end: new Date(Math.max(target, active.start + 15 * 60_000)).toISOString() };
+  active.day = targetDay;
+}
+
+function endDrag(event: PointerEvent) {
+  window.removeEventListener("pointermove", moveDrag);
+  const active = drag.value;
+  drag.value = undefined;
+  if (!active || event.pointerId !== active.pointerId || !active.moved || !active.proposed) return;
+  suppressClick = true;
+  setTimeout(() => { suppressClick = false; }, 0);
+  emit("reschedule", active.id, active.proposed);
+}
+
+function openNote(id: string) {
+  if (suppressClick) return;
+  emit("open", id);
+}
+
+function cancelDrag() {
+  window.removeEventListener("pointermove", moveDrag);
+  drag.value = undefined;
+}
+
 function scrollToNow() {
   if (!timeline.value || today.value < 0) return;
   const day = today.value;
@@ -135,7 +260,17 @@ function scrollToTop() {
   if (timeline.value) timeline.value.scrollTop = 0;
 }
 
-defineExpose({ scrollToNow, scrollToTop });
+function scrollPosition() {
+  return timeline.value ? { left: timeline.value.scrollLeft, top: timeline.value.scrollTop } : { left: 0, top: 0 };
+}
+
+function restoreScroll(position: { left: number; top: number }) {
+  if (!timeline.value) return;
+  timeline.value.scrollLeft = position.left;
+  timeline.value.scrollTop = position.top;
+}
+
+defineExpose({ scrollToNow, scrollToTop, scrollPosition, restoreScroll });
 </script>
 
 <template>
@@ -154,6 +289,34 @@ defineExpose({ scrollToNow, scrollToTop });
           <strong>{{ weekday.format(day) }}</strong>
           <span>{{ date.format(day) }}</span>
         </div>
+        <div class="banner-spacer" aria-hidden="true"></div>
+        <div class="banner-area" :style="{ '--banner-lanes': bannerLanes }">
+          <StickyNote
+            v-for="banner in banners"
+            :key="banner.id"
+            clickable
+            class="week-banner"
+            :color="banner.color"
+            :tilt="banner.tilt"
+            :pin-key="banner.id"
+            :label="banner.label"
+            :class="[
+              { muted: banner.state.muted, overdue: banner.state.overdue },
+              banner.status ? `status-${banner.status.kind} status-dim` : undefined,
+            ]"
+            :style="{
+              gridColumn: `${banner.startDay + 1} / ${banner.endDay + 1}`,
+              top: `${banner.lane * 40 + 8}px`,
+            }"
+            @open="openNote(banner.id)"
+          >
+            <span class="banner-fields">{{ banner.label }}</span>
+            <span v-if="banner.status" class="status-overlay" aria-hidden="true">
+              <span>{{ banner.status.label }}</span>
+            </span>
+            <span v-else class="status-mark" aria-hidden="true">{{ banner.state.icon }}</span>
+          </StickyNote>
+        </div>
         <div class="hour-rail" aria-hidden="true">
           <div v-for="label in hours" :key="label">{{ label }}</div>
         </div>
@@ -161,6 +324,7 @@ defineExpose({ scrollToNow, scrollToTop });
           v-for="(day, index) in days.slice(0, 7)"
           :key="`timeline-${day.getTime()}`"
           class="day-track"
+          :data-day="index"
           :class="{ today: index === today, 'dst-day': ticksByDay[index].length }"
         >
           <span
@@ -172,18 +336,26 @@ defineExpose({ scrollToNow, scrollToTop });
             >{{ tick.label }}</span
           >
           <div class="day-notes">
-            <div v-for="note in notesByDay[index]" :key="note.id" class="note-slot" :style="note.style">
+            <div v-for="note in notesByDay[index]" :key="note.id" class="note-slot" :style="note.style" :class="{ dragging: drag?.id === note.id, resizable: note.editable }" @pointerdown="startDrag($event, note)">
               <StickyNote
                 clickable
                 :color="note.color"
                 class="week-note"
                 :tilt="note.tilt"
                 :pin-key="note.id"
-                :class="{ muted: note.state.muted, overdue: note.state.overdue }"
+                :class="[
+                  { muted: note.state.muted, overdue: note.state.overdue },
+                  note.status ? `status-${note.status.kind} status-dim` : undefined,
+                ]"
                 :label="note.label"
-                @open="emit('open', note.id)"
+                :style="drag?.id === note.id ? { opacity: 0.45 } : undefined"
+                @open="openNote(note.id)"
               >
-                <span class="status-mark" aria-hidden="true">{{ note.state.icon }}</span>
+                <span v-if="note.status" class="status-overlay" aria-hidden="true">
+                  <span>{{ note.status.label }}</span>
+                  <strong v-if="note.status.symbol">{{ note.status.symbol }}</strong>
+                </span>
+                <span v-else class="status-mark" aria-hidden="true">{{ note.state.icon }}</span>
                 <span
                   v-for="(line, lineIndex) in note.lines"
                   :key="lineIndex"
@@ -194,6 +366,15 @@ defineExpose({ scrollToNow, scrollToTop });
               </StickyNote>
             </div>
           </div>
+          <div
+            v-if="drag?.proposed && drag.day === index"
+            class="drag-preview"
+            :style="{
+              top: `${fraction(new Date(drag.proposed.start), index) * 100}%`,
+              height: `${(Date.parse(drag.proposed.end) - Date.parse(drag.proposed.start)) / (+props.days[index + 1] - +props.days[index]) * 100}%`,
+            }"
+            aria-live="polite"
+          >{{ due.format(new Date(drag.proposed.start)) }}–{{ due.format(new Date(drag.proposed.end)) }}</div>
           <button
             v-for="pin in pinsByDay[index]"
             :key="pin.task.id"
@@ -262,8 +443,53 @@ defineExpose({ scrollToNow, scrollToTop });
 .week-grid {
   display: grid;
   grid-template-columns: 52px repeat(7, minmax(104px, 1fr));
-  grid-template-rows: 52px var(--day-height);
+  grid-template-rows: 52px auto var(--day-height);
   min-width: 780px;
+}
+.banner-spacer {
+  grid-column: 1;
+  background: #fff4df;
+}
+.banner-area {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(104px, 1fr));
+  grid-column: 2 / -1;
+  height: calc(var(--banner-lanes) * 40px);
+  min-height: 40px;
+  border-bottom: 1px solid #dbc8aa;
+  background: #fff8e9a6;
+}
+.week-banner {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  height: 30px;
+  min-height: 30px;
+  margin: 0;
+  padding: 3px 9px;
+  box-sizing: border-box;
+  font-size: 0.8rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+.week-banner :deep(.pin) {
+  top: -5px;
+  width: 11px;
+  height: 11px;
+  margin-left: -5.5px;
+}
+.banner-fields {
+  display: block;
+  position: relative;
+  z-index: 2;
+  overflow: hidden;
+  padding-right: 14px;
+  text-overflow: clip;
+  white-space: nowrap;
 }
 .time-heading,
 .day-heading {
@@ -336,6 +562,42 @@ defineExpose({ scrollToNow, scrollToTop });
 .note-slot:focus-within {
   z-index: 2000 !important;
 }
+.note-slot.resizable:hover {
+  cursor: grab;
+}
+.note-slot.resizable .week-note {
+  cursor: grab;
+}
+.note-slot.resizable:hover::before,
+.note-slot.resizable:hover::after {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  left: 0;
+  height: 10px;
+  content: "";
+  cursor: ns-resize;
+}
+.note-slot.resizable:hover::before { top: 0; }
+.note-slot.resizable:hover::after { bottom: 0; }
+.note-slot.dragging .week-note { cursor: grabbing; }
+.drag-preview {
+  position: absolute;
+  z-index: 2100;
+  right: 7px;
+  left: 7px;
+  overflow: hidden;
+  border: 2px dashed #315f48;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 12%);
+  color: #163b2a;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+  pointer-events: none;
+}
 .week-note {
   --rs-pin: #b34233;
   height: 100%;
@@ -353,6 +615,8 @@ defineExpose({ scrollToNow, scrollToTop });
   height: 11px;
 }
 .note-line {
+  position: relative;
+  z-index: 2;
   display: block;
   align-self: stretch;
   flex: none;
@@ -369,10 +633,51 @@ defineExpose({ scrollToNow, scrollToTop });
   right: 4px;
   font-weight: 700;
 }
-.week-note.muted {
+.week-note.status-dim::before,
+.week-banner.status-dim::before {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  background: rgb(12 10 8 / 42%);
+  content: "";
+  pointer-events: none;
+}
+.status-overlay {
+  position: absolute;
+  z-index: 4;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  max-width: calc(100% - 12px);
+  color: #fff;
+  font-size: clamp(0.82rem, 1vw, 1rem);
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  text-shadow: 0 1px 3px #000;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.status-overlay strong {
+  font-size: clamp(2.4rem, 3vw, 3rem);
+  line-height: 0.9;
+}
+.status-complete .status-overlay { color: #79f5a2; }
+.status-awaiting .status-overlay { color: #fff; }
+.status-rejected .status-overlay { color: #ff625c; }
+.status-complete .status-overlay strong { color: #79f5a2; }
+.status-awaiting .status-overlay strong { color: #fff; }
+.status-rejected .status-overlay strong { color: #ff625c; }
+.week-note.muted,
+.week-banner.muted {
   filter: saturate(0.62);
 }
-.week-note.overdue {
+.week-note.overdue,
+.week-banner.overdue {
   box-shadow:
     inset 3px 0 #9a3f38,
     0 3px 7px #0005;

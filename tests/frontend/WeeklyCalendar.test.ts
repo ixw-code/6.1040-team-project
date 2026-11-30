@@ -109,3 +109,29 @@ test("short notes merge remaining fields into the last visible row", () => {
   expect(compactNoteLines(fields, 2)).toEqual(["Dishes", "8–9 AM, Lee, Pending"]);
   expect(compactNoteLines(fields, 1)).toEqual(["Dishes, 8–9 AM, Lee, Pending"]);
 });
+
+import { proposeInterval, snapToQuarterHour, sameInterval } from "../../web/src/views/schedule/weekLayout.ts";
+
+test("snaps drag targets to 15 minutes and preserves task duration", () => {
+  const start = date(4, 8, 7);
+  const end = date(4, 9, 7);
+  const target = snapToQuarterHour(date(5, 10, 8).getTime());
+  const proposed = proposeInterval({ start: start.toISOString(), end: end.toISOString() }, date(5), target);
+  expect(proposed).toEqual({ start: date(5, 10, 15).toISOString(), end: date(5, 11, 15).toISOString() });
+  expect(sameInterval(proposed, { start: start.toISOString(), end: end.toISOString() })).toBe(false);
+});
+
+test("drag targets cross midnight and preserve local DST day boundaries", () => {
+  const prior = process.env.TZ;
+  process.env.TZ = "America/New_York";
+  try {
+    const original = { start: date(14, 23, 30).toISOString(), end: date(15, 0, 30).toISOString() };
+    const target = snapToQuarterHour(date(15, 23, 50).getTime());
+    const proposed = proposeInterval(original, date(15), target);
+    expect(proposed.start).toBe(date(15, 23, 45).toISOString());
+    expect(Date.parse(proposed.end) - Date.parse(proposed.start)).toBe(60 * 60_000);
+  } finally {
+    if (prior === undefined) delete process.env.TZ;
+    else process.env.TZ = prior;
+  }
+});

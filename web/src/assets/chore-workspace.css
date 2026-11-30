@@ -5,6 +5,10 @@
   color: #211c16;
   font-family: "Fira Sans Condensed", "Avenir Next", sans-serif;
 }
+/* Keep a narrow strip of cork below the taller calendar board. */
+.chore-workspace.calendar-workspace {
+  padding-bottom: 28px;
+}
 .chore-workspace * {
   box-sizing: border-box;
 }
@@ -19,6 +23,7 @@
 /* Reuse the paper and pin on headings and calendar panels. */
 .cw-pin-paper {
   position: relative;
+  z-index: 1;
   border: 1px solid #d2b994;
   background: #fffaf0;
   box-shadow: 0 7px 14px #26180c55;
@@ -31,7 +36,7 @@
 .cw-categories::before {
   content: "";
   position: absolute;
-  z-index: 1;
+  z-index: 20;
   top: -8px;
   left: calc(50% - 9px + var(--pin-offset, 0px));
   width: 18px;

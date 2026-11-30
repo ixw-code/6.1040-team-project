@@ -126,3 +126,28 @@ export function compactNoteLines(fields: readonly string[], availableLines: numb
   if (fields.length <= count) return [...fields];
   return [...fields.slice(0, count - 1), fields.slice(count - 1).join(", ")];
 }
+
+
+export function snapToQuarterHour(timestamp: number) {
+  const step = 15 * 60_000;
+  return Math.round(timestamp / step) * step;
+}
+
+export function proposeInterval(
+  original: { start: string; end: string },
+  targetDay: Date,
+  snappedStart: number,
+) {
+  const duration = Date.parse(original.end) - Date.parse(original.start);
+  const dayStart = new Date(targetDay.getFullYear(), targetDay.getMonth(), targetDay.getDate());
+  const dayEnd = new Date(targetDay.getFullYear(), targetDay.getMonth(), targetDay.getDate() + 1);
+  const start = Math.min(Math.max(snappedStart, +dayStart), +dayEnd - 15 * 60_000);
+  return {
+    start: new Date(start).toISOString(),
+    end: new Date(start + duration).toISOString(),
+  };
+}
+
+export function sameInterval(a: { start: string; end: string }, b: { start: string; end: string }) {
+  return Date.parse(a.start) === Date.parse(b.start) && Date.parse(a.end) === Date.parse(b.end);
+}

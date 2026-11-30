@@ -108,7 +108,7 @@ function displayHash(id: string): number {
 
 /** A stable small tilt per note so the board looks hand-pinned. */
 export function tilt(id: string): string {
-  return `${((displayHash(id) % 7) - 3) * 0.6}deg`;
+  return `${((displayHash(id) % 7) - 3) * 0.5}deg`;
 }
 
 /** Move the pin up to 12 px to either side of the center. */

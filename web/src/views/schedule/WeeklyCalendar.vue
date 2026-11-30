@@ -7,7 +7,11 @@ import type { ScheduledTask } from "../../api/taskManagement.ts";
 import { readCalendarReviews, readWeek } from "../../api/weeklyCalendar.ts";
 import { pinOffset } from "../../components/resident/display.ts";
 import ScopeToggle from "../../components/ui/ScopeToggle.vue";
+import ConfirmDialog from "../../components/ui/ConfirmDialog.vue";
+import QuietAction from "../../components/ui/QuietAction.vue";
 import { useSession } from "../../composables/useSession.ts";
+import { taskManagement } from "../../api/taskManagement.ts";
+import { coversInterval } from "../tasks/taskTiming.ts";
 import { calendarProofNav } from "../../router/residentNavigation.ts";
 import TaskDialog from "../tasks/TaskDialog.vue";
 import WeeklyBoard from "./WeeklyBoard.vue";
@@ -32,6 +36,10 @@ const metadataError = ref("");
 const metaReady = ref(false);
 const notice = ref<{ message: string; warning?: boolean }>();
 const editor = ref<{ mode: "create" } | { mode: "edit" | "readonly"; task: ScheduledTask }>();
+const confirmation = ref<InstanceType<typeof ConfirmDialog>>();
+const dragProposal = ref<{ task: ScheduledTask; interval: { start: string; end: string }; unavailable: boolean }>();
+const availability = ref<{ keep: boolean; clear: boolean }>();
+const dragError = ref("");
 const weekFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
 let refreshVersion = 0;
 let reviewVersion = 0;
@@ -51,6 +59,7 @@ const visibleRows = computed(() =>
     deadline: task.deadline,
     color: calendarColor(onlyMine.value ? task.category : task.assignee),
     state: calendarStatus(task.status, reviews.value[task.task]),
+    editable: canEdit(task) && Boolean(task.interval),
   })),
 );
 
@@ -240,6 +249,61 @@ function submitProof(taskId: string) {
   calendarProofNav.go({ name: "task", taskId });
 }
 
+function formatInterval(interval: { start: string; end: string }) {
+  const format = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  return `${format.format(new Date(interval.start))} – ${format.format(new Date(interval.end))}`;
+}
+
+async function requestReschedule(id: string, interval: { start: string; end: string }) {
+  const task = tasks.value.find((row) => row.task === id);
+  if (!task?.interval || !canEdit(task) || !props.canManage) return;
+  if (Date.parse(interval.end) <= Date.parse(interval.start)) return;
+  if (Date.parse(interval.start) === Date.parse(task.interval.start) && Date.parse(interval.end) === Date.parse(task.interval.end)) return;
+  let unavailable = false;
+  if (task.assignee) {
+    try {
+      unavailable = !coversInterval(await taskManagement.availability(household.value, task.assignee), interval);
+    } catch {
+      dragError.value = "Could not check assignee availability.";
+      return;
+    }
+  }
+  dragProposal.value = { task, interval, unavailable };
+  availability.value = undefined;
+  if (unavailable) {
+    return;
+  }
+  const choice = await confirmation.value?.ask({
+      title: "Reschedule task?",
+      message: `${task.chore?.name ?? "Task"}\nOriginal: ${formatInterval(task.interval)}\nProposed: ${formatInterval(interval)}`,
+      action: "Save time",
+    });
+  if (!choice) { dragProposal.value = undefined; return; }
+  await saveDragProposal();
+}
+
+async function saveDragProposal(clearAssignee = false) {
+  const proposal = dragProposal.value;
+  if (!proposal) return;
+  const scroll = board.value?.scrollPosition();
+  const { task, interval } = proposal;
+  let timingSaved = false;
+  try {
+    await taskManagement.writeTiming(household.value, task.task, "interval", { interval, deadline: task.deadline });
+    timingSaved = true;
+    if (clearAssignee && task.assignee) await taskManagement.assign(household.value, task.task, "");
+    notice.value = { message: "Task rescheduled." };
+  } catch (reason) {
+    notice.value = { message: timingSaved ? `Time changed, but assignment clearing failed: ${reason instanceof Error ? reason.message : String(reason)}` : `Could not reschedule task: ${reason instanceof Error ? reason.message : String(reason)}`, warning: true };
+  } finally {
+    dragProposal.value = undefined;
+    availability.value = undefined;
+    await refresh();
+    await nextTick();
+    if (scroll) board.value?.restoreScroll(scroll);
+  }
+}
+
 watch(calendarProofNav.isTabScreen, (atCalendar) => {
   if (atCalendar) void refresh();
 });
@@ -284,7 +348,25 @@ watch(calendarProofNav.isTabScreen, (atCalendar) => {
       {{ error }} <button class="cw-green-action" type="button" @click="refresh">Retry</button>
     </p>
     <p v-if="!household" class="week-loading" role="status">Select a household to see its schedule.</p>
-    <WeeklyBoard v-else ref="board" :days="days" :now="now" :rows="visibleRows" @open="openTask" />
+    <WeeklyBoard v-else ref="board" :days="days" :now="now" :rows="visibleRows" @open="openTask" @reschedule="requestReschedule" />
+    <p v-if="dragError" class="cw-error" role="alert">{{ dragError }} <button type="button" @click="dragError = ''">Dismiss</button></p>
+    <ConfirmDialog ref="confirmation" />
+    <div v-if="dragProposal?.unavailable" class="drag-choice-backdrop" role="presentation" @click.self="dragProposal = undefined">
+      <section class="drag-choice cw-dialog" role="alertdialog" aria-labelledby="availability-title" aria-modal="true">
+        <header><h2 id="availability-title">Resident may be unavailable</h2></header>
+        <div class="cw-dialog-body">
+          <p>{{ dragProposal.task.chore?.name ?? "Task" }}</p>
+          <p>Original: {{ formatInterval(dragProposal.task.interval!) }}</p>
+          <p>Proposed: {{ formatInterval(dragProposal.interval) }}</p>
+          <p class="cw-error">Availability does not cover this time. Choose how to continue.</p>
+        </div>
+        <footer>
+          <QuietAction label="Cancel" @click="dragProposal = undefined" />
+          <button type="button" class="cw-green-action" @click="saveDragProposal(true)">Clear assignment</button>
+          <button type="button" class="cw-primary" @click="saveDragProposal()">Keep assignee</button>
+        </footer>
+      </section>
+    </div>
     <p v-if="loading" class="week-loading" role="status">Loading schedule…</p>
     <TaskDialog
       v-if="editor"
@@ -327,6 +409,17 @@ watch(calendarProofNav.isTabScreen, (atCalendar) => {
   --paper-angle: -0.2deg;
   padding: 10px;
 }
+.drag-choice-backdrop {
+  position: fixed;
+  z-index: 5000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 14px;
+  background: rgb(29 23 16 / 55%);
+}
+.drag-choice { width: min(100%, 440px); }
+.drag-choice :deep(footer) { gap: 18px; }
 .week-range {
   display: grid;
   place-items: center;
