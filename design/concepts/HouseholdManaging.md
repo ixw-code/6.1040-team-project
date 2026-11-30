@@ -1,14 +1,12 @@
 # HouseholdManaging
 
 ## Purpose
-Let people establish and maintain shared households, and manage its residents, overseer, and keep track of household work categories and resident preferences.
+Let people establish and maintain shared households, and manage its residents, overseer, and keep track of household work categories.
 
 *Prevents*: uncertainty about who belongs to a household, who oversees a household, and the categories available for organizing housework. 
 
 ## Principle 
 Alice creates a household for "Apartment 2B" as its resident overseer. She can add Bob and Charlie as fellow residents, and set categories of work like "Kitchen", "Bathroom", and "Living Room". 
-
-Each resident can identify their preferences for whether they prefer to do a certain category of work, are neutral towards it, or dislike doing it. 
 
 As overseer, Alice can update the household and category details or transfer oversight to another resident. Residents will be removed from the household after leaving, and changes propagate throughout the system.
 
@@ -17,17 +15,11 @@ As overseer, Alice can update the household and category details or transfer ove
 external Person
   A user who can join a household.
 
-PreferenceLevel is PREFER or NEUTRAL or AVOID
-  How a person feels about a household work category.
+opaque ResidentRows
+  A list of rows, each with person: Person.
 
 opaque PersonSet
   A set of people.
-
-opaque ResidentRows
-  A set of rows, each with person: Person.
-
-opaque SchedulingPreferences
-  A set of rows, each with person: Person, category: Category, and preferenceLevel: PreferenceLevel.
 
 opaque CategorySet
   A set of categories.
@@ -49,12 +41,6 @@ a set of Residencies with
 a set of Categories with 
   a name String
 
-a set of Preferences with
-  a residency Residency
-  a category Category
-  a preferenceLevel PreferenceLevel
-  unique residency and category
-
 Rule: household and category names contain at least one non-whitespace character
 Rule: category names are compared exactly, including case and surrounding whitespace
 Rule: a household overseer must also be a resident of that household
@@ -62,8 +48,6 @@ Rule: a person can belong to multiple households
 Rule: a person can be an overseer for multiple households
 Rule: a category belongs to only one household
 Rule: categories have unique names within a household
-Rule: a preference's category must belong to its residency's household
-Rule: every residency has exactly one preference for each category in its household
 ```
 
 ## Actions 
@@ -100,7 +84,6 @@ addResident(household: Household, person: Person) : returns (residency: Residenc
   where household exists and person is not a resident
   then
     add a new residency with household and person
-    create a neutral preference for the residency and each household category
     returns residency
 
 removeResident(household: Household, person: Person) : returns (residency: Residency, household: Household, person: Person)
@@ -115,7 +98,7 @@ removeResident(household: Household, person: Person) : returns (residency: Resid
     refuses HOUSEHOLD_OVERSEER_CONFLICT "Household oversight must be transferred before removal."
   where person is a resident and is not the overseer
   then
-    remove the residency and associated preferences
+    remove the residency
     returns residency, household, person
 
 setOverseer(household: Household, person: Person) : returns (household: Household)
@@ -143,7 +126,6 @@ addCategory(household: Household, name: String) : returns (category: Category)
   where household exists, name is nonempty, and name is unused
   then
     create category with name and add category to household's categories
-    create a neutral preference for each household residency and the category
     returns category
 
 renameCategory(household: Household, category: Category, name: String) : returns (category: Category)
@@ -173,24 +155,8 @@ removeCategory(household: Household, category: Category) : returns (category: Ca
     refuses CATEGORY_NOT_FOUND "This category does not belong to the household."
   where category belongs to household
   then
-    remove all preferences associated with category
     remove category from household's categories and from set  Categories
     returns category
-
-setPreference(household: Household, person: Person, category: Category, preferenceLevel: PreferenceLevel): returns (preference: Preference)
-  where person is not a resident of household
-  then
-    refuses HOUSEHOLD_RESIDENT_NOT_FOUND "This person is not a resident."
-  where category does not belong to household
-  then
-    refuses CATEGORY_NOT_FOUND "This category does not belong to the household."
-  where preferenceLevel is invalid
-  then
-    refuses PREFERENCE_LEVEL_INVALID "Preference level must be PREFER, NEUTRAL, or AVOID."
-  where person is a resident, category belongs to household, and preferenceLevel is valid
-  then
-    update the residency's preference level for category
-    returns preference
 
 remove(household: Household) : returns (household: Household)
   where household does not exist
@@ -198,7 +164,6 @@ remove(household: Household) : returns (household: Household)
     refuses HOUSEHOLD_NOT_FOUND "This household does not exist."
   where household exists
   then
-    remove all preferences associated with household's residencies
     remove all residencies associated with household
     remove all categories belonging to household from Categories
     remove the household
@@ -219,12 +184,12 @@ _categories(household: Household) : many (category: Category, name: String)
 _residents(household: Household) : many (person: Person)
   Returns the residents belonging to the household in the order they joined, or no rows if the household is unknown.
 
-_schedulingInputs(household: Household) : one (people: ResidentRows, preferences: SchedulingPreferences)
-  Returns the residents and their category preferences from the same household state, or two empty sets if the household does not exist.
+_eligiblePeople(household: Household) : one (people: ResidentRows)
+  Returns the same residents as _residents in a single record. The list is empty for an unknown household.
+
+_isResident(household: Household, person: Person) : one (resident: Flag)
+  Returns true if the person is a current resident. Returns false for a missing household or resident.
 
 _allResidents(household: Household, people: PersonSet) : one (all: Flag)
   Returns whether each supplied person is a resident of the household. Returns true for an empty set and false for a nonempty set when the household is unknown.
-
-_preferences(household: Household, person: Person) : many (category: Category, preferenceLevel: PreferenceLevel)
-  Returns the preference levels for each category for a person in the household, ordered as in _categories. Returns no rows if the household or residency is unknown or there are no categories.
 ```

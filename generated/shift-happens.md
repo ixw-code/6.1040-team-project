@@ -26,8 +26,8 @@ Defined in [Authenticating](../design/concepts/Authenticating.md), line 1.
 
 #### Instances
 
-- `Authenticating` — instance of `Authenticating` — [Shift Happens Application Types](../design/types.md), line 39.
-  - `User` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 40.
+- `Authenticating` — instance of `Authenticating` — [Shift Happens Application Types](../design/types.md), line 44.
+  - `User` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 45.
 
 ### ChoreCataloguing
 
@@ -58,6 +58,8 @@ Defined in [ChoreCataloguing](../design/concepts/ChoreCataloguing.md), line 1.
 - `_get(chore: Chore) : optional (group: Group, name: String, category: Category, difficulty: Number, description: String, requirements: RequirementSet, references: PhotoSet)`
 - `_chores(group: Group, sortByDifficulty: Flag) : many (chore: Chore, name: String, description: String, category: Category, difficulty: Number, requirements: RequirementSet, references: PhotoSet)`
 - `_choresByCategory(group: Group, category: Category, sortByDifficulty: Flag) : many (chore: Chore, name: String, description: String, difficulty: Number, requirements: RequirementSet, references: PhotoSet)`
+- `_owns(group: Group, chore: Chore) : one (owns: Flag)`
+- `_items(group: Group) : one (items: ItemSet)`
 
 #### Instances
 
@@ -65,6 +67,32 @@ Defined in [ChoreCataloguing](../design/concepts/ChoreCataloguing.md), line 1.
   - `Category` is `HouseholdManaging.Category` — [Shift Happens Application Types](../design/types.md), line 17.
   - `Group` is `HouseholdManaging.Household` — [Shift Happens Application Types](../design/types.md), line 16.
   - `Photo` is `PhotoReference` — [Shift Happens Application Types](../design/types.md), line 18.
+
+### ChorePreferring
+
+Defined in [ChorePreferring](../design/concepts/ChorePreferring.md), line 1.
+
+#### Actions
+
+- `set(group: Group, person: Person, item: Item, preferenceLevel: PreferenceLevel) : returns (item: Item)`
+  - Refuses `PREFERENCE_LEVEL_INVALID`: Preference level must be PREFER, NEUTRAL, or AVOID.
+- `clear(group: Group, person: Person, item: Item) : returns (item: Item)`
+- `clearPerson(group: Group, person: Person) : returns (group: Group, person: Person)`
+- `clearItem(group: Group, item: Item) : returns (group: Group, item: Item)`
+- `clearGroup(group: Group) : returns (group: Group)`
+
+#### Queries
+
+- `_get(group: Group, person: Person, item: Item) : one (preferenceLevel: PreferenceLevel)`
+- `_preferences(group: Group) : many (person: Person, item: Item, preferenceLevel: PreferenceLevel)`
+- `_savedChoices(group: Group) : one (choices: ChoiceRows)`
+
+#### Instances
+
+- `ChorePreferring` — instance of `ChorePreferring` — [Shift Happens Application Types](../design/types.md), line 26.
+  - `Group` is `HouseholdManaging.Household` — [Shift Happens Application Types](../design/types.md), line 27.
+  - `Item` is `ChoreCataloguing.Chore` — [Shift Happens Application Types](../design/types.md), line 29.
+  - `Person` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 28.
 
 ### HouseholdManaging
 
@@ -99,10 +127,6 @@ Defined in [HouseholdManaging](../design/concepts/HouseholdManaging.md), line 1.
 - `removeCategory(household: Household, category: Category) : returns (category: Category)`
   - Refuses `HOUSEHOLD_NOT_FOUND`: This household does not exist.
   - Refuses `CATEGORY_NOT_FOUND`: This category does not belong to the household.
-- `setPreference(household: Household, person: Person, category: Category, preferenceLevel: PreferenceLevel) : returns (preference: Preference)`
-  - Refuses `HOUSEHOLD_RESIDENT_NOT_FOUND`: This person is not a resident.
-  - Refuses `CATEGORY_NOT_FOUND`: This category does not belong to the household.
-  - Refuses `PREFERENCE_LEVEL_INVALID`: Preference level must be PREFER, NEUTRAL, or AVOID.
 - `remove(household: Household) : returns (household: Household)`
   - Refuses `HOUSEHOLD_NOT_FOUND`: This household does not exist.
 
@@ -112,9 +136,9 @@ Defined in [HouseholdManaging](../design/concepts/HouseholdManaging.md), line 1.
 - `_householdsByPerson(person: Person) : many (household: Household, name: String, overseer: Person, categories: CategorySet)`
 - `_categories(household: Household) : many (category: Category, name: String)`
 - `_residents(household: Household) : many (person: Person)`
-- `_schedulingInputs(household: Household) : one (people: ResidentRows, preferences: SchedulingPreferences)`
+- `_eligiblePeople(household: Household) : one (people: ResidentRows)`
+- `_isResident(household: Household, person: Person) : one (resident: Flag)`
 - `_allResidents(household: Household, people: PersonSet) : one (all: Flag)`
-- `_preferences(household: Household, person: Person) : many (category: Category, preferenceLevel: PreferenceLevel)`
 
 #### Instances
 
@@ -153,11 +177,11 @@ Defined in [PhotoChecking](../design/concepts/PhotoChecking.md), line 1.
 
 #### Instances
 
-- `PhotoChecking` — instance of `PhotoChecking` — [Shift Happens Application Types](../design/types.md), line 31.
-  - `Person` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 32.
-  - `Photo` is `PhotoReference` — [Shift Happens Application Types](../design/types.md), line 34.
-  - `Reviewer` is `ReviewerIdentity` — [Shift Happens Application Types](../design/types.md), line 35.
-  - `Subject` is `TaskScheduling.Task` — [Shift Happens Application Types](../design/types.md), line 33.
+- `PhotoChecking` — instance of `PhotoChecking` — [Shift Happens Application Types](../design/types.md), line 36.
+  - `Person` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 37.
+  - `Photo` is `PhotoReference` — [Shift Happens Application Types](../design/types.md), line 39.
+  - `Reviewer` is `ReviewerIdentity` — [Shift Happens Application Types](../design/types.md), line 40.
+  - `Subject` is `TaskScheduling.Task` — [Shift Happens Application Types](../design/types.md), line 38.
 
 ### Ranking
 
@@ -174,10 +198,10 @@ Defined in [Ranking](../design/concepts/Ranking.md), line 1.
 
 #### Instances
 
-- `Ranking` — instance of `Ranking` — [Shift Happens Application Types](../design/types.md), line 26.
-  - `Contribution` is `TaskScheduling.Task` — [Shift Happens Application Types](../design/types.md), line 29.
-  - `Group` is `HouseholdManaging.Household` — [Shift Happens Application Types](../design/types.md), line 27.
-  - `Person` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 28.
+- `Ranking` — instance of `Ranking` — [Shift Happens Application Types](../design/types.md), line 31.
+  - `Contribution` is `TaskScheduling.Task` — [Shift Happens Application Types](../design/types.md), line 34.
+  - `Group` is `HouseholdManaging.Household` — [Shift Happens Application Types](../design/types.md), line 32.
+  - `Person` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 33.
 
 ### Registering
 
@@ -196,7 +220,7 @@ Defined in [Registering](../design/concepts/Registering.md), line 1.
 
 #### Instances
 
-- `Registering` — instance of `Registering` — [Shift Happens Application Types](../design/types.md), line 37.
+- `Registering` — instance of `Registering` — [Shift Happens Application Types](../design/types.md), line 42.
 
 ### Sessioning
 
@@ -212,8 +236,8 @@ Defined in [Sessioning](../design/concepts/Sessioning.md), line 1.
 
 #### Instances
 
-- `Sessioning` — instance of `Sessioning` — [Shift Happens Application Types](../design/types.md), line 42.
-  - `Subject` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 43.
+- `Sessioning` — instance of `Sessioning` — [Shift Happens Application Types](../design/types.md), line 47.
+  - `Subject` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 48.
 
 ### TaskScheduling
 
@@ -292,6 +316,7 @@ Concrete types:
 
 ## Computations
 
+- `activeChorePreferences(people: ResidentRows, items: ItemSet, choices: ChoiceRows) : PreferenceSet` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 118.
 - `assignmentDate(value: String) : DateTime` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 110.
 - `assignmentInterval(value: IntervalInput) : Interval` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 112.
 - `assignmentPeople(entries: ScheduleEntries) : People` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 114.
@@ -312,6 +337,18 @@ Authored path: `ChoreAssignments.ValidHouseholdChore`.
   where
     ChoreCataloguing._get (chore) has (category, difficulty, group: household)
     HouseholdManaging._categories (household) has (category)
+```
+
+### (person) and (chore) still belong to (household)
+
+Authored path: `HouseholdManagement.PreferenceTargetExists`.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 67.
+
+```view
+(person) and (chore) still belong to (household) — inputs (household, person, chore); outputs (); bindings ()
+  where
+    HouseholdManaging._isResident (household, person) has (resident: true)
+    ChoreCataloguing._owns (chore, group: household) has (owns: true)
 ```
 
 ### (person) can submit (photo) for (task)
@@ -380,7 +417,7 @@ Authored path: `HouseholdManagement.CanRemoveResident`.
 ### (requester) may read preferences for (person) in (household)
 
 Authored path: `HouseholdManagement.CanReadPreferences`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 83.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 93.
 
 ```view
 (requester) may read preferences for (person) in (household) — inputs (requester, person, household); outputs (); bindings ()
@@ -512,7 +549,7 @@ Former "the (mode) tasks of (person) in (household) from (from) until (until) at
 ### the categories of (household)
 
 Authored path: `HouseholdManagement.HouseholdCategories`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 81.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 91.
 
 ```former
 Former "the categories of (household)" — inputs (household); bindings (category, name); promises exactly one record — forms:
@@ -525,7 +562,7 @@ Former "the categories of (household)" — inputs (household); bindings (categor
 ### the details of (household)
 
 Authored path: `HouseholdManagement.HouseholdDetails`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 79.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 89.
 
 ```former
 Former "the details of (household)" — inputs (household); bindings (name, overseer, person, category, categoryName); promises exactly one record — forms:
@@ -546,7 +583,7 @@ Former "the details of (household)" — inputs (household); bindings (name, over
 ### the households of (person)
 
 Authored path: `HouseholdManagement.PersonHouseholds`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 75.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 85.
 
 ```former
 Former "the households of (person)" — inputs (person); bindings (household, name, overseer, categories); promises exactly one record — forms:
@@ -561,20 +598,22 @@ Former "the households of (person)" — inputs (person); bindings (household, na
 ### the preferences of (person) in (household)
 
 Authored path: `HouseholdManagement.ResidentPreferences`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 83.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 93.
 
 ```former
-Former "the preferences of (person) in (household)" — inputs (household, person); bindings (category, preferenceLevel); promises exactly one record — forms:
-  each HouseholdManaging._preferences (household, person) has (category, preferenceLevel)
+Former "the preferences of (person) in (household)" — inputs (household, person); bindings (chore, preferenceLevel); promises exactly one record — forms:
+  each ChorePreferring._preferences (group: household) has (item: chore, person, preferenceLevel)
+    where ChoreCataloguing._get (chore) has (group: household)
     form a record of
-      category
+      chore
       preferenceLevel
 ```
 
 ### the residents of (household)
 
 Authored path: `HouseholdManagement.HouseholdResidents`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 81.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 91.
 
 ```former
 Former "the residents of (household)" — inputs (household); bindings (person, username); promises exactly one record — forms:
@@ -596,19 +635,6 @@ Former "the schedule of (household) from (from) until (until) at (asOf)" — inp
   each TaskScheduling._schedule (from, group: household, until) has (task)
     form a record of
       … former "the display details of (task) in (household) at (asOf)" with (asOf, household, task)
-```
-
-### the scheduling preferences of (person) in (household)
-
-Authored path: `ChoreAssignments.HouseholdPreferences`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
-
-```former
-Former "the scheduling preferences of (person) in (household)" — inputs (household, person); bindings (category, preferenceLevel); promises exactly one record — forms:
-  each HouseholdManaging._preferences (household, person) has (category, preferenceLevel)
-    form a record of
-      category
-      preferenceLevel
 ```
 
 ### the workload of (person) in (household)
@@ -634,7 +660,7 @@ Former "the scheduling overview of (household)" — inputs (household); bindings
     form a record of
       availability: former "availability for (person) in (household)" with (household, person)
       person
-      preferences: former "the scheduling preferences of (person) in (household)" with (household, person)
+      preferences: former "the preferences of (person) in (household)" with (household, person)
       … former "the workload of (person) in (household)" with (household, person)
 ```
 
@@ -788,7 +814,10 @@ where
   view "(requester) oversees (household)" with (household, requester)
   fromDate is assignmentDate (value: from)
   untilDate is assignmentDate (value: until)
-  HouseholdManaging._schedulingInputs (household) has (people, preferences)
+  HouseholdManaging._eligiblePeople (household) has (people)
+  ChoreCataloguing._items (group: household) has (items)
+  ChorePreferring._savedChoices (group: household) has (choices)
+  preferences is activeChorePreferences (choices, items, people)
 then
   TaskScheduling.autoSchedule (from: fromDate, group: household, onlyUnassigned, people, preferences, until: untilDate)
 ```
@@ -1598,7 +1627,7 @@ where
   view "(requester) oversees (household)" with (household, requester)
   no HouseholdManaging._residents (household) has (person)
 then
-  TaskScheduling.removePerson (group: household, person)
+  ChorePreferring.clearPerson (group: household, person)
 ```
 
 ### ChoreAssignments.RetryResidentCleanup:cleaned#3
@@ -1609,7 +1638,20 @@ Authored path: `ChoreAssignments.RetryResidentCleanup`.
 - Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 23.
 
 ```reaction
-when TaskScheduling.removePerson (group: household, person, freed), asked by ChoreAssignments.RetryResidentCleanup:cleaned#2
+when ChorePreferring.clearPerson (group: household, person), asked by ChoreAssignments.RetryResidentCleanup:cleaned#2
+then
+  TaskScheduling.removePerson (group: household, person)
+```
+
+### ChoreAssignments.RetryResidentCleanup:cleaned#4
+
+Authored path: `ChoreAssignments.RetryResidentCleanup`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 13.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 16.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 23.
+
+```reaction
+when TaskScheduling.removePerson (group: household, person, freed), asked by ChoreAssignments.RetryResidentCleanup:cleaned#3
 where
   earlier, RequestBoundary.request (household, path: "/assignments/residents/cleanup", person, requestId, session)
 then
@@ -2027,7 +2069,10 @@ where
   view "(requester) oversees (household)" with (household, requester)
   fromDate is assignmentDate (value: from)
   untilDate is assignmentDate (value: until)
-  HouseholdManaging._schedulingInputs (household) has (people, preferences)
+  HouseholdManaging._eligiblePeople (household) has (people)
+  ChoreCataloguing._items (group: household) has (items)
+  ChorePreferring._savedChoices (group: household) has (choices)
+  preferences is activeChorePreferences (choices, items, people)
 then
   TaskScheduling.autoSchedule (from: fromDate, group: household, onlyUnassigned: true, people, preferences, until: untilDate)
 ```
@@ -2285,6 +2330,54 @@ then
   RequestBoundary.respond (error: "NOT_FOUND", requestId)
 ```
 
+### HouseholdManagement.ClearFormerResidentPreferences
+
+Authored path: `HouseholdManagement.ClearFormerResidentPreferences`.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 23.
+
+```reaction
+when HouseholdManaging.removeResident (household, person)
+where
+  no HouseholdManaging._residents (household) has (person)
+then
+  ChorePreferring.clearPerson (group: household, person)
+```
+
+### HouseholdManagement.ClearOrphanPreference
+
+Authored path: `HouseholdManagement.ClearOrphanPreference`.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 67.
+
+```reaction
+when ChorePreferring.set (group: household, item: chore, person)
+where
+  no view "(person) and (chore) still belong to (household)" with (chore, household, person)
+then
+  ChorePreferring.clear (group: household, item: chore, person)
+```
+
+### HouseholdManagement.ClearRemovedChorePreferences
+
+Authored path: `HouseholdManagement.ClearRemovedChorePreferences`.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 77.
+
+```reaction
+when ChoreCataloguing.remove (chore, group: household)
+then
+  ChorePreferring.clearItem (group: household, item: chore)
+```
+
+### HouseholdManagement.ClearRemovedHouseholdPreferences
+
+Authored path: `HouseholdManagement.ClearRemovedHouseholdPreferences`.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 109.
+
+```reaction
+when HouseholdManaging.remove (household)
+then
+  ChorePreferring.clearGroup (group: household)
+```
+
 ### HouseholdManagement.CreateHousehold
 
 Authored path: `HouseholdManagement.CreateHousehold`.
@@ -2328,8 +2421,8 @@ then
 ### HouseholdManagement.GetCategories
 
 Authored path: `HouseholdManagement.GetCategories`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 81.
 - Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 91.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 101.
 
 ```reaction
 when RequestBoundary.request (household, path: "/households/categories", requestId, session)
@@ -2340,8 +2433,8 @@ then
 ### HouseholdManagement.GetCategories:accessDenied#2
 
 Authored path: `HouseholdManagement.GetCategories`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 81.
 - Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 91.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 101.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.GetCategories
@@ -2356,8 +2449,8 @@ then
 ### HouseholdManagement.GetCategories:categories#2
 
 Authored path: `HouseholdManagement.GetCategories`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 81.
 - Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 91.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 101.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.GetCategories
@@ -2371,8 +2464,8 @@ then
 ### HouseholdManagement.GetCategories:missingHousehold#2
 
 Authored path: `HouseholdManagement.GetCategories`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 81.
 - Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 91.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 101.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.GetCategories
@@ -2386,8 +2479,8 @@ then
 ### HouseholdManagement.GetHousehold
 
 Authored path: `HouseholdManagement.GetHousehold`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 79.
 - Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 89.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 99.
 
 ```reaction
 when RequestBoundary.request (household, path: "/households/get", requestId, session)
@@ -2398,8 +2491,8 @@ then
 ### HouseholdManagement.GetHousehold:accessDenied#2
 
 Authored path: `HouseholdManagement.GetHousehold`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 79.
 - Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 89.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 99.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.GetHousehold
@@ -2414,8 +2507,8 @@ then
 ### HouseholdManagement.GetHousehold:details#2
 
 Authored path: `HouseholdManagement.GetHousehold`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 79.
 - Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 89.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 99.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.GetHousehold
@@ -2429,8 +2522,8 @@ then
 ### HouseholdManagement.GetHousehold:missingHousehold#2
 
 Authored path: `HouseholdManagement.GetHousehold`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 79.
 - Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 89.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 99.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.GetHousehold
@@ -2444,8 +2537,8 @@ then
 ### HouseholdManagement.GetPreferences
 
 Authored path: `HouseholdManagement.GetPreferences`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 83.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 92.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 93.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 102.
 
 ```reaction
 when RequestBoundary.request (household, path: "/households/preferences", person, requestId, session)
@@ -2456,8 +2549,8 @@ then
 ### HouseholdManagement.GetPreferences:accessDenied#2
 
 Authored path: `HouseholdManagement.GetPreferences`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 83.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 92.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 93.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 102.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.GetPreferences
@@ -2472,8 +2565,8 @@ then
 ### HouseholdManagement.GetPreferences:missingHousehold#2
 
 Authored path: `HouseholdManagement.GetPreferences`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 83.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 92.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 93.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 102.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.GetPreferences
@@ -2487,8 +2580,8 @@ then
 ### HouseholdManagement.GetPreferences:missingResident#2
 
 Authored path: `HouseholdManagement.GetPreferences`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 83.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 92.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 93.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 102.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.GetPreferences
@@ -2503,8 +2596,8 @@ then
 ### HouseholdManagement.GetPreferences:preferences#2
 
 Authored path: `HouseholdManagement.GetPreferences`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 83.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 92.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 93.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 102.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.GetPreferences
@@ -2519,8 +2612,8 @@ then
 ### HouseholdManagement.GetResidents
 
 Authored path: `HouseholdManagement.GetResidents`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 81.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 90.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 91.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 100.
 
 ```reaction
 when RequestBoundary.request (household, path: "/households/residents", requestId, session)
@@ -2531,8 +2624,8 @@ then
 ### HouseholdManagement.GetResidents:accessDenied#2
 
 Authored path: `HouseholdManagement.GetResidents`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 81.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 90.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 91.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 100.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.GetResidents
@@ -2547,8 +2640,8 @@ then
 ### HouseholdManagement.GetResidents:missingHousehold#2
 
 Authored path: `HouseholdManagement.GetResidents`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 81.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 90.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 91.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 100.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.GetResidents
@@ -2562,8 +2655,8 @@ then
 ### HouseholdManagement.GetResidents:residents#2
 
 Authored path: `HouseholdManagement.GetResidents`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 81.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 90.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 91.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 100.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.GetResidents
@@ -2577,8 +2670,8 @@ then
 ### HouseholdManagement.MyHouseholds
 
 Authored path: `HouseholdManagement.MyHouseholds`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 75.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 88.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 85.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 98.
 
 ```reaction
 when RequestBoundary.request (path: "/households/mine", requestId, session)
@@ -2589,8 +2682,8 @@ then
 ### HouseholdManagement.MyHouseholds#2
 
 Authored path: `HouseholdManagement.MyHouseholds`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 75.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 88.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 85.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 98.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.MyHouseholds
@@ -2726,11 +2819,100 @@ then
   RequestBoundary.respond (category, requestId)
 ```
 
+### HouseholdManagement.RemoveChore
+
+Authored path: `HouseholdManagement.RemoveChore`.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 77.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 80.
+
+```reaction
+when RequestBoundary.request (chore, household, path: "/households/chores/remove", requestId, session)
+then
+  Sessioning.use (session)
+```
+
+### HouseholdManagement.RemoveChore:accessDenied#2
+
+Authored path: `HouseholdManagement.RemoveChore`.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 77.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 80.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by HouseholdManagement.RemoveChore
+where
+  earlier, RequestBoundary.request (chore, household, path: "/households/chores/remove", requestId, session)
+  HouseholdManaging._household (household)
+  no view "(requester) oversees (household)" with (household, requester)
+then
+  RequestBoundary.respond (error: "ACCESS_DENIED", requestId)
+```
+
+### HouseholdManagement.RemoveChore:missingChore#2
+
+Authored path: `HouseholdManagement.RemoveChore`.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 77.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 80.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by HouseholdManagement.RemoveChore
+where
+  earlier, RequestBoundary.request (chore, household, path: "/households/chores/remove", requestId, session)
+  view "(requester) oversees (household)" with (household, requester)
+  no ChoreCataloguing._get (chore) has (group: household)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
+### HouseholdManagement.RemoveChore:missingHousehold#2
+
+Authored path: `HouseholdManagement.RemoveChore`.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 77.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 80.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by HouseholdManagement.RemoveChore
+where
+  earlier, RequestBoundary.request (chore, household, path: "/households/chores/remove", requestId, session)
+  no HouseholdManaging._household (household)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
+### HouseholdManagement.RemoveChore:removed#2
+
+Authored path: `HouseholdManagement.RemoveChore`.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 77.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 80.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by HouseholdManagement.RemoveChore
+where
+  earlier, RequestBoundary.request (chore, household, path: "/households/chores/remove", requestId, session)
+  view "(requester) oversees (household)" with (household, requester)
+  ChoreCataloguing._get (chore) has (group: household)
+then
+  ChoreCataloguing.remove (chore, group: household)
+```
+
+### HouseholdManagement.RemoveChore:removed#3
+
+Authored path: `HouseholdManagement.RemoveChore`.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 77.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 80.
+
+```reaction
+when ChoreCataloguing.remove (chore, group: household), asked by HouseholdManagement.RemoveChore:removed#2
+where
+  earlier, RequestBoundary.request (chore, household, path: "/households/chores/remove", requestId, session)
+then
+  RequestBoundary.respond (chore, requestId)
+```
+
 ### HouseholdManagement.RemoveHousehold
 
 Authored path: `HouseholdManagement.RemoveHousehold`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 99.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 104.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 109.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 114.
 
 ```reaction
 when RequestBoundary.request (household, path: "/households/remove", requestId, session)
@@ -2741,8 +2923,8 @@ then
 ### HouseholdManagement.RemoveHousehold:accessDenied#2
 
 Authored path: `HouseholdManagement.RemoveHousehold`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 99.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 104.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 109.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 114.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.RemoveHousehold
@@ -2757,8 +2939,8 @@ then
 ### HouseholdManagement.RemoveHousehold:hasAvailability#2
 
 Authored path: `HouseholdManagement.RemoveHousehold`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 99.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 104.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 109.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 114.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.RemoveHousehold
@@ -2775,8 +2957,8 @@ then
 ### HouseholdManagement.RemoveHousehold:hasChores#2
 
 Authored path: `HouseholdManagement.RemoveHousehold`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 99.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 104.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 109.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 114.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.RemoveHousehold
@@ -2791,8 +2973,8 @@ then
 ### HouseholdManagement.RemoveHousehold:hasTasks#2
 
 Authored path: `HouseholdManagement.RemoveHousehold`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 99.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 104.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 109.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 114.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.RemoveHousehold
@@ -2808,8 +2990,8 @@ then
 ### HouseholdManagement.RemoveHousehold:missingHousehold#2
 
 Authored path: `HouseholdManagement.RemoveHousehold`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 99.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 104.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 109.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 114.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.RemoveHousehold
@@ -2823,8 +3005,8 @@ then
 ### HouseholdManagement.RemoveHousehold:removed#2
 
 Authored path: `HouseholdManagement.RemoveHousehold`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 99.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 104.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 109.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 114.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.RemoveHousehold
@@ -2841,8 +3023,8 @@ then
 ### HouseholdManagement.RemoveHousehold:removed#3
 
 Authored path: `HouseholdManagement.RemoveHousehold`.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 99.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 104.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 109.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 114.
 
 ```reaction
 when HouseholdManaging.remove (household), asked by HouseholdManagement.RemoveHousehold:removed#2
@@ -3195,10 +3377,10 @@ then
 
 Authored path: `HouseholdManagement.SetPreference`.
 - Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 65.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 70.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 72.
 
 ```reaction
-when RequestBoundary.request (category, household, path: "/households/preferences/set", person, preferenceLevel, requestId, session)
+when RequestBoundary.request (chore, household, path: "/households/preferences/set", person, preferenceLevel, requestId, session)
 then
   Sessioning.use (session)
 ```
@@ -3207,12 +3389,12 @@ then
 
 Authored path: `HouseholdManagement.SetPreference`.
 - Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 65.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 70.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 72.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.SetPreference
 where
-  earlier, RequestBoundary.request (category, household, path: "/households/preferences/set", person, preferenceLevel, requestId, session)
+  earlier, RequestBoundary.request (chore, household, path: "/households/preferences/set", person, preferenceLevel, requestId, session)
   HouseholdManaging._residents (household) has (person)
   view "(requester) lives in (household)" with (household, requester)
   no view "(requester) may edit preferences for (person) in (household)" with (household, person, requester)
@@ -3224,44 +3406,44 @@ then
 
 Authored path: `HouseholdManagement.SetPreference`.
 - Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 65.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 70.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 72.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.SetPreference
 where
-  earlier, RequestBoundary.request (category, household, path: "/households/preferences/set", person, preferenceLevel, requestId, session)
+  earlier, RequestBoundary.request (chore, household, path: "/households/preferences/set", person, preferenceLevel, requestId, session)
   view "(requester) may edit preferences for (person) in (household)" with (household, person, requester)
-  HouseholdManaging._categories (household) has (category)
+  ChoreCataloguing._get (chore) has (group: household)
 then
-  HouseholdManaging.setPreference (category, household, person, preferenceLevel)
+  ChorePreferring.set (group: household, item: chore, person, preferenceLevel)
 ```
 
 ### HouseholdManagement.SetPreference:edited#3
 
 Authored path: `HouseholdManagement.SetPreference`.
 - Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 65.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 70.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 72.
 
 ```reaction
-when HouseholdManaging.setPreference (category, household, person, preferenceLevel, preference), asked by HouseholdManagement.SetPreference:edited#2
+when ChorePreferring.set (group: household, item: chore, person, preferenceLevel), asked by HouseholdManagement.SetPreference:edited#2
 where
-  earlier, RequestBoundary.request (category, household, path: "/households/preferences/set", person, preferenceLevel, requestId, session)
+  earlier, RequestBoundary.request (chore, household, path: "/households/preferences/set", person, preferenceLevel, requestId, session)
 then
-  RequestBoundary.respond (preference, requestId)
+  RequestBoundary.respond (chore, requestId)
 ```
 
-### HouseholdManagement.SetPreference:missingCategory#2
+### HouseholdManagement.SetPreference:missingChore#2
 
 Authored path: `HouseholdManagement.SetPreference`.
 - Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 65.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 70.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 72.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.SetPreference
 where
-  earlier, RequestBoundary.request (category, household, path: "/households/preferences/set", person, preferenceLevel, requestId, session)
+  earlier, RequestBoundary.request (chore, household, path: "/households/preferences/set", person, preferenceLevel, requestId, session)
   view "(requester) may edit preferences for (person) in (household)" with (household, person, requester)
-  no HouseholdManaging._categories (household) has (category)
+  no ChoreCataloguing._get (chore) has (group: household)
 then
   RequestBoundary.respond (error: "NOT_FOUND", requestId)
 ```
@@ -3270,12 +3452,12 @@ then
 
 Authored path: `HouseholdManagement.SetPreference`.
 - Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 65.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 70.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 72.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.SetPreference
 where
-  earlier, RequestBoundary.request (category, household, path: "/households/preferences/set", person, preferenceLevel, requestId, session)
+  earlier, RequestBoundary.request (chore, household, path: "/households/preferences/set", person, preferenceLevel, requestId, session)
   no HouseholdManaging._household (household)
 then
   RequestBoundary.respond (error: "NOT_FOUND", requestId)
@@ -3285,12 +3467,12 @@ then
 
 Authored path: `HouseholdManagement.SetPreference`.
 - Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 65.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 70.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 72.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.SetPreference
 where
-  earlier, RequestBoundary.request (category, household, path: "/households/preferences/set", person, preferenceLevel, requestId, session)
+  earlier, RequestBoundary.request (chore, household, path: "/households/preferences/set", person, preferenceLevel, requestId, session)
   HouseholdManaging._household (household)
   no HouseholdManaging._residents (household) has (person)
   view "(requester) lives in (household)" with (household, requester)
@@ -3302,12 +3484,12 @@ then
 
 Authored path: `HouseholdManagement.SetPreference`.
 - Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 65.
-- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 70.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 72.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.SetPreference
 where
-  earlier, RequestBoundary.request (category, household, path: "/households/preferences/set", person, preferenceLevel, requestId, session)
+  earlier, RequestBoundary.request (chore, household, path: "/households/preferences/set", person, preferenceLevel, requestId, session)
   HouseholdManaging._household (household)
   no view "(requester) lives in (household)" with (household, requester)
 then
@@ -3517,12 +3699,13 @@ not listed here have no explicit input contract.
 - `/households/categories/add` — requires `household`, `name`, `session`
 - `/households/categories/remove` — requires `category`, `household`, `session`
 - `/households/categories/rename` — requires `category`, `household`, `name`, `session`
+- `/households/chores/remove` — requires `chore`, `household`, `session`
 - `/households/create` — requires `name`, `session`
 - `/households/get` — requires `household`, `session`
 - `/households/mine` — requires `session`
 - `/households/overseer` — requires `household`, `person`, `session`
 - `/households/preferences` — requires `household`, `person`, `session`
-- `/households/preferences/set` — requires `category`, `household`, `person`, `preferenceLevel`, `session`
+- `/households/preferences/set` — requires `chore`, `household`, `person`, `preferenceLevel`, `session`
 - `/households/remove` — requires `household`, `session`
 - `/households/rename` — requires `household`, `name`, `session`
 - `/households/residents` — requires `household`, `session`

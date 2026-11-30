@@ -1,9 +1,10 @@
 import { endpoint, receive, respond } from "@mit-sdg/sync-engine/boundary";
 import { compute, each, former, is, no, now, reaction, view, when, where, whether } from "@mit-sdg/sync-engine/language";
 import { concepts, computations } from "../concepts.ts";
+import { ResidentPreferences } from "./HouseholdManagement.ts";
 
-const { HouseholdManaging, ChoreCataloguing, TaskScheduling, Sessioning } = concepts;
-const { assignmentDate, assignmentInterval, assignmentPeople, matchesPersonalTask } = computations;
+const { HouseholdManaging, ChoreCataloguing, ChorePreferring, TaskScheduling, Sessioning } = concepts;
+const { assignmentDate, assignmentInterval, assignmentPeople, matchesPersonalTask, activeChorePreferences } = computations;
 
 const CanManageSchedule = view("(requester) oversees (household)", ({ requester, household }) =>
   where(HouseholdManaging._household({ household }).is({ overseer: requester })),
@@ -41,13 +42,6 @@ const AssignmentIsModifiable = view(
   ),
 ).holds();
 
-const HouseholdPreferences = former(
-  "the scheduling preferences of (person) in (household)",
-  ({ household, person }, { category, preferenceLevel }) =>
-    each(HouseholdManaging._preferences({ household, person }).is({ category, preferenceLevel }))
-      .form({ category, preferenceLevel }),
-);
-
 const PersonAvailability = former("availability for (person) in (household)", ({ household, person }, { availability, interval }) =>
   each(TaskScheduling._availability({ group: household, person }).is({ availability, interval })).form({ availability, interval }),
 );
@@ -63,7 +57,7 @@ const HouseholdOverview = former(
       .form({
         person,
         availability: PersonAvailability({ household, person }),
-        preferences: HouseholdPreferences({ household, person }),
+        preferences: ResidentPreferences({ household, person }),
       }).splicing(ResidentWorkload({ household, person })),
 );
 
@@ -190,7 +184,8 @@ const RetryResidentCleanup = route("residents/cleanup", { person: text }, ({ ses
   return receive({ session, household, person }).then(Sessioning.use({ session }).responds({ subject: requester })).then(
     missingHousehold(household), denied(household, allowed),
     where(allowed, resident).then(respond({ error: "RESIDENT_STILL_PRESENT" })).named("stillResident"),
-    where(allowed, no(resident)).then(TaskScheduling.removePerson({ group: household, person }).responds({ freed }))
+    where(allowed, no(resident)).then(ChorePreferring.clearPerson({ group: household, person }).responds({ group: household, person }))
+      .then(TaskScheduling.removePerson({ group: household, person }).responds({ freed }))
       .then(respond({ freed })).named("cleaned"),
   );
 });
@@ -243,13 +238,16 @@ const windowReads = (from: symbol, until: symbol, fromDate: symbol, untilDate: s
 
 function automatic(path: string, weekly: boolean) {
   const fields = weekly ? windowFields : { ...windowFields, onlyUnassigned: (value: unknown) => typeof value === "boolean" };
-  return route(path, fields, ({ session, requester, household, from, until, onlyUnassigned, fromDate, untilDate, people, preferences, scheduled, unassigned }) => {
+  return route(path, fields, ({ session, requester, household, from, until, onlyUnassigned, fromDate, untilDate, people, items, choices, preferences, scheduled, unassigned }) => {
     const allowed = CanManageSchedule({ requester, household });
     return receive({ session, household, from, until, ...(!weekly && { onlyUnassigned }) })
       .then(Sessioning.use({ session }).responds({ subject: requester })).then(
         missingHousehold(household), denied(household, allowed),
         where(allowed, ...windowReads(from, until, fromDate, untilDate),
-          HouseholdManaging._schedulingInputs({ household }).is({ people, preferences }))
+          HouseholdManaging._eligiblePeople({ household }).is({ people }),
+          ChoreCataloguing._items({ group: household }).is({ items }),
+          ChorePreferring._savedChoices({ group: household }).is({ choices }),
+          compute(activeChorePreferences, { people, items, choices }, preferences))
           .then(TaskScheduling.autoSchedule({
             group: household, from: fromDate, until: untilDate, onlyUnassigned: weekly ? true : onlyUnassigned,
             people, preferences,
@@ -343,7 +341,7 @@ export const assignmentHttpErrors = {
 
 export const composition = {
   CanManageSchedule, CanReadSchedule, CanEditAvailability, CanReadHouseholdDetails,
-  ValidHouseholdChore, AssignmentIsModifiable, HouseholdPreferences,
+  ValidHouseholdChore, AssignmentIsModifiable,
   PersonAvailability, ResidentWorkload, HouseholdOverview, ChoreDetails, ScheduleTaskDetails, HouseholdSchedule, PersonalTaskMatches, MyTasks,
   ResidentRemoved, RetryResidentCleanup, AddAvailability, RemoveAvailability, CreateTask, RemoveTask,
   UpdateDeadline, UpdateInterval, AutoSchedule, WeeklyAutoSchedule, Reset, SetSchedule,

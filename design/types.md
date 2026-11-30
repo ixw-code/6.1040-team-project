@@ -23,6 +23,11 @@ instantiate TaskScheduling with
   Category is HouseholdManaging.Category
   Item is ChoreCataloguing.Chore
 
+instantiate ChorePreferring with
+  Group is HouseholdManaging.Household
+  Person is Registering.User
+  Item is ChoreCataloguing.Chore
+
 instantiate Ranking with
   Group is HouseholdManaging.Household
   Person is Registering.User

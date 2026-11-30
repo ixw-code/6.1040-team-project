@@ -185,8 +185,8 @@ describe("TaskScheduling automatic scheduling", () => {
     const unavailable = (await concept.add({ group, ...definition, interval: interval(11, 12) })).task;
     await concept.add({ group, ...definition, deadline: at(4) });
     const input = { group, people, from: at(0), until: at(12), preferences: [
-      { person: "alice", category: definition.category, preferenceLevel: "PREFER" as const },
-      { person: "bob", category: definition.category, preferenceLevel: "NEUTRAL" as const },
+      { person: "alice", item: definition.item, preferenceLevel: "PREFER" as const },
+      { person: "bob", item: definition.item, preferenceLevel: "NEUTRAL" as const },
     ] };
     expect(await concept.autoSchedule({ ...input, onlyUnassigned: true })).toEqual({
       scheduled: [{ task: first, person: "bob" }, { task: second, person: "alice" }],
@@ -210,6 +210,30 @@ describe("TaskScheduling automatic scheduling", () => {
       ...input, preferences: [...input.preferences, { ...input.preferences[0], preferenceLevel: "AVOID" }],
       onlyUnassigned: false,
     })).rejects.toBeInstanceOf(PreferencesInvalid);
+  });
+
+  test.each([
+    ["PREFER", 1, "alice"], ["PREFER", 2, "bob"],
+    ["NEUTRAL", 0, "bob"], ["AVOID", 2, "bob"], ["AVOID", 4, "alice"],
+  ] as const)("uses the item-specific %s multiplier at competing workload %d", async (level, workload, winner) => {
+    const concept = new TaskSchedulingConcept(database);
+    const group = crypto.randomUUID();
+    const people = [{ person: "alice" }, { person: "bob" }];
+    for (const { person } of people) await concept.addAvailability({ group, person, ...interval(0, 10) });
+    if (workload) {
+      const { task } = await concept.add({ group, ...definition, weight: workload, interval: interval(0, 1) });
+      await concept.setSchedule({ group, entries: [{ task, assignee: level === "PREFER" ? "alice" : "bob" }] });
+    }
+    const { task } = await concept.add({ group, ...definition, interval: interval(1, 2) });
+    const result = await concept.autoSchedule({
+      group, people, from: at(1), until: at(2), onlyUnassigned: true,
+      preferences: [
+        { person: "alice", item: definition.item, preferenceLevel: level },
+        { person: "bob", item: "another item in the same category", preferenceLevel: "AVOID" },
+        ...(level === "NEUTRAL" ? [{ person: "bob", item: definition.item, preferenceLevel: "PREFER" as const }] : []),
+      ],
+    });
+    expect(result.scheduled).toEqual([{ task, person: winner }]);
   });
 
   test("persists concurrent writes and never leaves an assignment unsupported by availability", async () => {
