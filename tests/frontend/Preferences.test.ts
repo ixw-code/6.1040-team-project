@@ -1,18 +1,20 @@
 import { describe, expect, test } from "bun:test";
-import { joinPreferences } from "../../web/src/resident/residentApi.ts";
+import { joinPreferences } from "../../web/src/api/preferences.ts";
 
 describe("resident preferences", () => {
-  test("pairs categories with levels, sorted by name, defaulting to neutral", () => {
-    const categories = [{ category: "c2", name: "Kitchen" }, { category: "c1", name: "Bathroom" }, { category: "c3", name: "Trash" }];
-    const rows = [{ category: "c1", preferenceLevel: "AVOID" }, { category: "c2", preferenceLevel: "PREFER" }];
-    expect(joinPreferences(categories, rows)).toEqual([
-      { category: "c1", name: "Bathroom", level: "AVOID" },
-      { category: "c2", name: "Kitchen", level: "PREFER" },
-      { category: "c3", name: "Trash", level: "NEUTRAL" },
+  test("pairs chores with levels, sorted by name, with neutral for missing choices", () => {
+    const chores = [{ chore: "c2", name: "Wash dishes" }, { chore: "c1", name: "Clean sink" }, { chore: "c3", name: "Take out trash" }];
+    const choices = [{ chore: "c1", preferenceLevel: "AVOID" }, { chore: "c2", preferenceLevel: "PREFER" }] as const;
+    expect(joinPreferences(chores, choices)).toEqual([
+      { chore: "c1", name: "Clean sink", level: "AVOID" },
+      { chore: "c3", name: "Take out trash", level: "NEUTRAL" },
+      { chore: "c2", name: "Wash dishes", level: "PREFER" },
     ]);
   });
 
-  test("ignores rows for categories the household no longer has", () => {
-    expect(joinPreferences([], [{ category: "gone", preferenceLevel: "PREFER" }])).toEqual([]);
+  test("ignores preferences for chores no longer in the catalog", () => {
+    expect(joinPreferences([{ chore: "c1", name: "Wipe the counter" }], [
+      { chore: "gone", preferenceLevel: "PREFER" },
+    ])).toEqual([{ chore: "c1", name: "Wipe the counter", level: "NEUTRAL" }]);
   });
 });

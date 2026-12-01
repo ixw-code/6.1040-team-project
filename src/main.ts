@@ -3,6 +3,7 @@ import { createHttpHandler } from "@mit-sdg/sync-engine-http/handler";
 import { assembleApplication } from "./assembly.ts";
 import { createCompletionHandler, createCompletionHooks } from "./adapters/completionHttp.ts";
 import { createPhotoHandler, createPhotoStore } from "./adapters/photos.ts";
+import { createChorePhotoHandler } from "./adapters/chorePhotos.ts";
 import { maxRequestBodyBytes, policy } from "./http.ts";
 import { getDb } from "./db.ts";
 
@@ -21,16 +22,20 @@ const api = createHttpHandler({ application, gateway, policy });
 const photoStore = createPhotoStore(db);
 const photos = createPhotoHandler(photoStore, application.concepts.Sessioning);
 
+const dashboard = {
+  GET: () => production
+    ? new Response(index, { headers: { "Cache-Control": "no-cache" } })
+    : new Response(null, { status: 404 }),
+};
+
 const server = Bun.serve({
   hostname: process.env.HOST ?? (production ? "0.0.0.0" : "127.0.0.1"),
   port: Number(process.env.PORT ?? 3000),
   maxRequestBodySize: maxRequestBodyBytes,
   routes: {
-    "/": {
-      GET: () => production
-        ? new Response(index, { headers: { "Cache-Control": "no-cache" } })
-        : new Response(null, { status: 404 }),
-    },
+    "/": dashboard,
+    "/catalog": dashboard,
+    "/calendar": dashboard,
     "/assets/:asset": {
       async GET(request) {
         const { asset } = request.params;
@@ -42,6 +47,7 @@ const server = Bun.serve({
     },
     "/api/photos": photos,
     "/api/photos/:photo": photos,
+    "/api/catalog-photo": createChorePhotoHandler(application.concepts, photoStore),
     "/api/completion/submit": api,
     "/api/completion/*": createCompletionHandler(application.concepts, photoStore, createCompletionHooks(application.concepts)),
     "/api/*": api,

@@ -1,24 +1,24 @@
 # Concepts that make up *Shift Happens*
 
-The overall design of *Shift Happens* is visualized in the below concept map, where concepts and compositions connect to *Shift Happens* in the center. Prose explanations follow.
+The overall design of *Shift Happens* is visualized in the below concept map, where concepts and compositions connect to *Shift Happens* in the center. The concept map predates ChorePreferring. The current responsibilities follow.
 
-![Concept Map](attachments/concept-map.png)
+![Concept Map](../attachments/concept-map.png)
 
 ## Core features
 
-Organization is taken care of through the `Households` composition, which uses the `HouseholdManaging` concept, whereby overseers can register and manage their household, and users can register as residents for their households. `HouseholdManaging` keeps track of household data, like its overseer and household work categories, as well as resident data, such as their preferences these categories. Users have the option to submit their own preferences to get assigned chores more comfortable for them, otherwise the defaults wil be used.
+`HouseholdManagement` coordinates household membership, oversight, and work categories through `HouseholdManaging`. `ChorePreferring` stores resident choices for individual reusable chores. Chores with no saved choice default to neutral.
 
-The problem of **unclear assignments** and **uneven responsibilities** within a household are addressed through the `ChoreAssignments` composition. Chores are populated into the `ChoreCataloguing` concept by the Overseer, along with how frequently they need to be done and the overseer's assessment of how preferred that chore is at large. `TaskScheduling` keeps track of users' availabilities, and combines chore categories and resident preferences from `HouseholdManaging` along with the overall list of chores and their difficulty weights from `ChoreCataloguing` in order to determine a fair distribution of chores for the household. While `ChoreCataloguing` manages the canonical list of chores and their requirements, `TaskScheduling` has the responsibility of creating instances of chores as tasks with associated time intervals, assigning them accordingly, and marking their completion. Based on the specific chore type, tasks might float based on deadlines instead of specific intervals.
+`ChoreAssignments` connects reusable definitions in `ChoreCataloguing` to dated tasks in `TaskScheduling`. Categories organize the catalogue and remain in task snapshots for schedule display. `TaskScheduling` stores availability, assignments, and completion. It balances workload by difficulty and uses preferences for each task’s reusable chore when it assigns work automatically.
 
 `CompletionChecking` is the composition that primarily addresses the problem of **tedious chore verification**. Given a task and a photo, `PhotoChecking` is used to prompt the Overseer or agent to verify that the chore is in fact completed. (`Reasoning` is how that agent interacts with the `PhotoChecking` concept.)
 
 Residents open an assigned task in My Tasks, read its completion criteria and photo instructions, and compare their photo with a baseline when one is available. CompletionChecking verifies that the resident is assigned to the task. PhotoChecking records the photo, criteria, and baseline with the attempt.
 
-The household overseer reviews the submitted photo alongside the saved baseline. They can reject it with feedback so the resident can try again, or approve it. Approval marks the task complete in TaskScheduling and awards the submitting resident one point in Ranking. HouseholdManaging identifies the household’s overseer. AI-assisted review through Reasoning is planned.
+The household overseer reviews the submitted photo alongside the saved baseline. They can reject it with feedback so the resident can try again, or approve it. Approval marks the task complete in TaskScheduling and awards the submitting resident one point in Ranking. HouseholdManaging identifies the household’s overseer. AI-assisted review through `Reasoning` is planned.
 
 After a chore is completed, the assigned user is given a point in `Ranking`. `Ranking` then allows *Shift Happens* to display a leaderboard based on all accumulated points by a user in a household.
 
-References above to "the Overseer" are designated by `Roling`.  `Roling` defines which users are Overseer(s) of the household versus standard residents, and which actions can be taken by these roles.
+References above to "the Overseer" are designated by `Roling`. `Roling` defines which users are Overseer(s) of the household versus standard residents, and which actions can be taken by these roles.
 
 ## Bonus features
 

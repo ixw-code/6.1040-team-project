@@ -125,6 +125,16 @@ export class ChoreCataloguingConcept {
     return [details];
   }
 
+  async _owns({ group, chore }: ChoreKey): Promise<{ owns: boolean }> {
+    const found = await this.#chores().findOne({ group, _id: chore }, { projection: { _id: 1 } });
+    return { owns: found !== null };
+  }
+
+  async _items({ group }: { group: string }): Promise<{ items: string[] }> {
+    const rows = await this.#chores().find({ group }, { projection: { _id: 1 } }).sort({ _id: 1 }).toArray();
+    return { items: rows.map(({ _id }) => _id) };
+  }
+
   async #list(filter: { group: string; category?: string }, sortByDifficulty: boolean): Promise<ChoreDocument[]> {
     const rows = await this.#chores().find(filter).toArray();
     return rows.sort((first, second) =>

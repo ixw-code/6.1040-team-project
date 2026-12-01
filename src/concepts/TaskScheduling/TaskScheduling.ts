@@ -21,7 +21,7 @@ type PersonRef = { person: string };
 type AvailabilityRef = { availability: string };
 type Window = { from: Date; until: Date };
 type ScheduleEntry = TaskRef & { assignee?: string };
-type Preference = PersonRef & { category: string; preferenceLevel: PreferenceLevel };
+type Preference = PersonRef & { item: string; preferenceLevel: PreferenceLevel };
 type Completion = { completedBy: string; completedAt: Date };
 type TaskDefinition = {
   item: string;
@@ -180,9 +180,8 @@ export class TaskSchedulingConcept {
       throw new TaskIntervalInvalid("Provide a deadline or a valid interval that ends by the deadline when both are given.");
     }
     const task = crypto.randomUUID();
-    const due = deadline ?? interval!.end;
     return this.#update(group, (state) => {
-      state.tasks.push({ task, item, category, weight, deadline: due, ...(interval && { interval }) });
+      state.tasks.push({ task, item, category, weight, ...(deadline && { deadline }), ...(interval && { interval }) });
       return { task };
     }, true);
   }
@@ -218,7 +217,7 @@ export class TaskSchedulingConcept {
         clearAssignment(entry);
       } else {
         entry.interval = interval;
-        if (entry.assignee !== undefined && !availableFor(state, entry.assignee, interval)) clearAssignment(entry);
+        if (entry.source === "AUTO" && entry.assignee !== undefined && !availableFor(state, entry.assignee, interval)) clearAssignment(entry);
       }
       return { task };
     });
@@ -241,7 +240,7 @@ export class TaskSchedulingConcept {
       if (index < 0) throw new AvailabilityNotFound(availabilityMissing);
       const [{ person }] = state.availabilities.splice(index, 1);
       return { freed: clearAssignments(state.tasks, (task) =>
-        task.assignee === person && !availableFor(state, person, task.interval!),
+        task.source === "AUTO" && task.assignee === person && !availableFor(state, person, task.interval!),
       ) };
     });
   }
@@ -265,9 +264,6 @@ export class TaskSchedulingConcept {
         if (selected.has(task) && selected.get(task) !== entry.assignee) {
           throw new ScheduleEntriesInvalid("A task cannot have conflicting assignments in one batch.");
         }
-        if (entry.assignee !== undefined && !availableFor(state, entry.assignee, task.interval)) {
-          throw new PersonNotAvailable("An assignee is not available for this task.");
-        }
         selected.set(task, entry.assignee);
       }
       for (const [task, assignee] of selected) {
@@ -289,14 +285,14 @@ export class TaskSchedulingConcept {
     const window = { from, until };
     requireWindow(window);
     const candidates = new Map(people.map(({ person }) => [person, new Map<string, PreferenceLevel>()]));
-    for (const { person, category, preferenceLevel } of preferences) {
+    for (const { person, item, preferenceLevel } of preferences) {
       const levels = candidates.get(person);
-      const previous = levels?.get(category);
+      const previous = levels?.get(item);
       if (!levels || !Object.hasOwn(costMultiplier, preferenceLevel)
         || (previous !== undefined && previous !== preferenceLevel)) {
         throw new PreferencesInvalid("The supplied preferences are invalid.");
       }
-      levels.set(category, preferenceLevel);
+      levels.set(item, preferenceLevel);
     }
 
     return this.#update(group, (state) => {
@@ -313,7 +309,7 @@ export class TaskSchedulingConcept {
         let tied: string[] = [];
         for (const [person, levels] of candidates) {
           if (!availableFor(state, person, task.interval!)) continue;
-          const multiplier = costMultiplier[levels.get(task.category) ?? "NEUTRAL"];
+          const multiplier = costMultiplier[levels.get(task.item) ?? "NEUTRAL"];
           const cost = (workloads.get(person) ?? 0) + task.weight * multiplier;
           if (cost < lowestCost) {
             lowestCost = cost;
@@ -450,6 +446,12 @@ export class TaskSchedulingConcept {
     return (state?.availabilities ?? []).filter((entry) => entry.person === person)
       .sort((a, b) => a.interval.start.getTime() - b.interval.start.getTime() || a.availability.localeCompare(b.availability))
       .map(({ availability, interval }) => ({ availability, interval }));
+  }
+
+  async _isAvailable({ task, person }: TaskRef & PersonRef): Promise<{ available: boolean }> {
+    const state = await this.#groups().findOne({ "tasks.task": task }, { projection: { "tasks.$": 1, availabilities: 1 } });
+    const interval = state?.tasks[0]?.interval;
+    return { available: state !== null && interval !== undefined && availableFor(state, person, interval) };
   }
 
   async _hasAvailability({ group }: GroupRef): Promise<{ available: boolean }> {

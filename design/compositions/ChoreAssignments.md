@@ -2,7 +2,7 @@
 
 Chore Assignments turns a household's catalogued chores into dated tasks and assigns each task to a resident who is available for it. It spreads the work fairly by difficulty.
 
-ChoreCataloguing stores reusable chores with their category, difficulty weight, requirements, and reference photos. TaskScheduling stores each dated task, its deadline and optional scheduled interval, assignee, and completion information; it also owns availability and the automatic assignment algorithm. HouseholdManaging stores residents, the overseer, categories, and resident preferences.
+ChoreCataloguing stores reusable chores with their category, difficulty weight, requirements, and reference photos. TaskScheduling stores each dated task, its deadline and optional scheduled interval, assignee, and completion information; it also owns availability and the automatic assignment algorithm. HouseholdManaging stores residents, the overseer, and categories. ChorePreferring stores choices by reusable chore.
 
 ## Joining and leaving the schedule
 
@@ -10,7 +10,7 @@ When a person becomes a resident of a household through `HouseholdManaging`, the
 
 When a resident leaves the household or the overseer removes them, they also leave the schedule and their availability and any assigned incomplete tasks need to be cleared. The [ResidentRemoved reaction](reaction:ChoreAssignments.ResidentRemoved) reacts to a successful `HouseholdManaging.removeResident` by invoking `TaskScheduling.removePerson`. The latter clears the resident availability and their incomplete assignments, and returns the freed tasks; completed tasks remain in history. Scheduling can be rerun by the overseer on the freed tasks, or for the next week's assignments. Overseers must transfer their oversight before leaving the household.
 
-The reaction checks that the person is still absent from the household before clearing their schedule. If cleanup fails after the removal succeeds, the overseer can use the [RetryResidentCleanup endpoint](reaction:ChoreAssignments.RetryResidentCleanup) to retry. Repeating cleanup for a former resident is safe. Requests for a current resident are refused with `RESIDENT_STILL_PRESENT`.
+The reaction checks that the person is still absent from the household before clearing their schedule. If cleanup fails after the removal succeeds, the overseer can use the [RetryResidentCleanup endpoint](reaction:ChoreAssignments.RetryResidentCleanup) to retry. The retry also clears the former resident’s chore preferences. Repeating cleanup for a former resident is safe. Requests for a current resident are refused with `RESIDENT_STILL_PRESENT`.
 
 ```endpoints
 ChoreAssignments.RetryResidentCleanup at /assignments/residents/cleanup
@@ -18,7 +18,7 @@ ChoreAssignments.RetryResidentCleanup at /assignments/residents/cleanup
 
 ## Setting availability
 
-A signed-in resident can [add](reaction:ChoreAssignments.AddAvailability) and [remove](reaction:ChoreAssignments.RemoveAvailability) their own availability windows through `TaskScheduling` and set preferences for categories of work in their household through `HouseholdManaging`. Removing availability causes TaskScheduling to clear incomplete assignments that are no longer valid. Completed tasks retain their assignment history. Requests are refused with `TASK_INTERVAL_INVALID` for invalid intervals or `NOT_FOUND` for nonexistent availability.
+A signed-in resident can [add](reaction:ChoreAssignments.AddAvailability) and [remove](reaction:ChoreAssignments.RemoveAvailability) their own availability windows through `TaskScheduling`. Removing availability causes TaskScheduling to clear incomplete automatic assignments that are no longer valid. Completed tasks retain their assignment history. Requests are refused with `TASK_INTERVAL_INVALID` for invalid intervals or `NOT_FOUND` for nonexistent availability.
 
 The [can-edit-availability view](view:ChoreAssignments.CanEditAvailability) allows an overseer to edit any current resident's availability and allows residents to edit their own. Removal matches the supplied availability identity against the target resident's availability in that household. Unauthorized requests are refused with `ACCESS_DENIED`; unauthenticated requests with `UNAUTHENTICATED`.
 
@@ -52,7 +52,7 @@ Every Sunday night, the coming week is auto-scheduled for each household, so no 
 
 The overseer can also auto-schedule a manually selected period on demand. The [CanManageSchedule view](view:ChoreAssignments.CanManageSchedule) verifies their permission. The [AutoSchedule endpoint](reaction:ChoreAssignments.AutoSchedule) invokes `TaskScheduling.autoSchedule` with the selected period and `onlyUnassigned` flag. When true, existing assignments are preserved; otherwise, automatic assignments are recalculated. Manual assignments and completed tasks always remain unchanged.
 
-Both endpoints use `HouseholdManaging._schedulingInputs` to read the candidates and their category preferences from one household snapshot. Tasks without eligible assignees remain unassigned and are returned to the overseer for manual scheduling. Requests are refused with `SCHEDULE_WINDOW_INVALID` for invalid periods or `PREFERENCES_INVALID` for inconsistent preference inputs. Unauthorized requests are refused with `ACCESS_DENIED`; unauthenticated requests with `UNAUTHENTICATED`.
+Both endpoints read eligible residents, current chore identifiers, and saved choices. The composition passes only choices for those residents and chores to TaskScheduling. TaskScheduling matches each choice by the task’s item. Missing choices use `NEUTRAL`. Tasks without eligible assignees remain unassigned and are returned to the overseer for manual scheduling. Requests are refused with `SCHEDULE_WINDOW_INVALID` for invalid periods or `PREFERENCES_INVALID` for inconsistent preference inputs. Unauthorized requests are refused with `ACCESS_DENIED`; unauthenticated requests with `UNAUTHENTICATED`.
 
 The overseer can also reset a selected period without immediately reassigning tasks. The [Reset endpoint](reaction:ChoreAssignments.Reset) checks CanManageSchedule and invokes `TaskScheduling.reset`, clearing only automatic assignments on incomplete tasks while preserving manual assignments and completed tasks.
 
@@ -66,19 +66,17 @@ ChoreAssignments.Reset at /assignments/reset
 
 The overseer can manually assign, reassign, or unassign residents for incomplete tasks that are scheduled over an interval. They retrieve the current schedule through the [HouseholdSchedule former](former:ChoreAssignments.HouseholdSchedule), edit or clear any assignments and submit changes all at once through the [SetSchedule endpoint](reaction:ChoreAssignments.SetSchedule).
 
-The [CanManageSchedule view](view:ChoreAssignments.CanManageSchedule) verifies their permission, while `HouseholdManaging._allResidents` checks the supplied assignees as a set. `TaskScheduling.setSchedule` verifies that each task belongs to the household and is incomplete as part of the atomic batch. Omit the assignee to unassign a task.
+The [CanManageSchedule view](view:ChoreAssignments.CanManageSchedule) verifies their permission, while `HouseholdManaging._allResidents` checks the supplied assignees as a set. `TaskScheduling.setSchedule` verifies that each task belongs to the household and is incomplete as part of the atomic batch. Omit the assignee to unassign a task. Manual assignment does not check availability. The contract reserves `PERSON_NOT_AVAILABLE` for future enforcement and maps it to HTTP 409.
 
-Requests for missing assignees are refused with `NOT_FOUND`. A missing or out-of-household task is refused by TaskScheduling with `TASK_NOT_FOUND`, which maps to HTTP 404. Other requests are refused with `TASK_STATUS_CONFLICT`, `TASK_INTERVAL_INVALID`, `SCHEDULE_ENTRIES_INVALID`, or `PERSON_NOT_AVAILABLE`, as applicable. The entire batch is refused without partial changes. Unauthorized requests return `ACCESS_DENIED`; unauthenticated requests return `UNAUTHENTICATED`.
+Requests for missing assignees are refused with `NOT_FOUND`. A missing or out-of-household task is refused by TaskScheduling with `TASK_NOT_FOUND`, which maps to HTTP 404. Other requests are refused with `TASK_STATUS_CONFLICT`, `TASK_INTERVAL_INVALID`, or `SCHEDULE_ENTRIES_INVALID`, as applicable. The entire batch is refused without partial changes. Unauthorized requests return `ACCESS_DENIED`; unauthenticated requests return `UNAUTHENTICATED`.
 
 ```endpoints
 ChoreAssignments.SetSchedule at /assignments/set
 ```
 
-## Swapping assignments (WIP)
+## Swapping assignments
 
-A resident could propose swapping one of their incomplete assigned tasks with another resident's incomplete assigned task. The offer would identify both tasks and their current assignees. Only the intended recipient could respond. Acceptance would use a single `TaskScheduling.setSchedule` batch to exchange assignees, after verifying that both tasks remain assigned as expected and both residents remain eligible.
-
-Persistent offers, acceptance, rejection, and cancellation require Trading. Swap endpoints are deferred.
+Residents swap assigned tasks one for one through the `TaskSwapping` composition (see `TaskSwapping.md`). `Trading` records each offer and its answer, and an accepted swap exchanges the two assignees in a single `TaskScheduling.setSchedule` batch after re-checking that both tasks are still held as offered and both residents are available.
 
 ## Reading the schedule
 
@@ -86,7 +84,7 @@ Signed-in residents see the whole household's schedule through the [GetSchedule 
 
 Residents can also see their own tasks through the [MyTasks endpoint](reaction:ChoreAssignments.GetMyTasks). It uses a [MyTasks former](former:ChoreAssignments.MyTasks) to retrieve tasks assigned to or completed by the requesting resident. The [PersonalTaskMatches view](view:ChoreAssignments.PersonalTaskMatches) selects assigned tasks, completed tasks, or both using the optional mode. Queries use a supplied UTC window and return `SCHEDULE_WINDOW_INVALID` if the start is not before the end.
 
-The overseer can view every resident's workload, availability, and category preferences through the [GetHouseholdOverview endpoint](reaction:ChoreAssignments.GetHouseholdOverview). The [HouseholdOverview former](former:ChoreAssignments.HouseholdOverview) combines the resident list and preferences from `HouseholdManaging` with each resident's workload and availability from `TaskScheduling._workload` and `TaskScheduling._availability`. The [ResidentWorkload former](former:ChoreAssignments.ResidentWorkload), [PersonAvailability former](former:ChoreAssignments.PersonAvailability), and [HouseholdPreferences former](former:ChoreAssignments.HouseholdPreferences) supply these fields for each resident. The [CanManageSchedule view](view:ChoreAssignments.CanManageSchedule) verifies overseer authorization.
+The overseer can view every resident's workload, availability, and chore preferences through the [GetHouseholdOverview endpoint](reaction:ChoreAssignments.GetHouseholdOverview). The [HouseholdOverview former](former:ChoreAssignments.HouseholdOverview) combines the resident list from `HouseholdManaging` with chore choices, workload, and availability. The [ResidentWorkload former](former:ChoreAssignments.ResidentWorkload), [PersonAvailability former](former:ChoreAssignments.PersonAvailability), and [ResidentPreferences former](former:HouseholdManagement.ResidentPreferences) supply these fields for each resident. The [CanManageSchedule view](view:ChoreAssignments.CanManageSchedule) verifies overseer authorization.
 
 Residents can see their own [availability](reaction:ChoreAssignments.GetAvailability) and [total](reaction:ChoreAssignments.GetTotal) workload. The overseer can read these for any current resident through the [CanReadHouseholdDetails view](view:ChoreAssignments.CanReadHouseholdDetails).
 
@@ -102,7 +100,7 @@ ChoreAssignments.GetHouseholdOverview at /assignments/overview
 
 ## Notes
 ### Assumptions
-The composition assumes that all household residents, including the overseer, are eligible for assignment. HouseholdManaging owns membership, oversight, and preferences, while TaskScheduling owns availability, assignments, and completion state. Authorization is checked by the composition using `Sessioning.use` on the existing session cookie. Signed-out requests use the shared `NOT_SIGNED_IN` refusal for the unauthenticated case. The HTTP policy maps it to 401 and preserves the standard HTTP categories for the other domain refusals.
+The composition assumes that all household residents, including the overseer, are eligible for assignment. HouseholdManaging owns membership and oversight. ChorePreferring owns preferences. TaskScheduling owns availability, assignments, and completion state. Authorization is checked by the composition using `Sessioning.use` on the existing session cookie. Signed-out requests use the shared `NOT_SIGNED_IN` refusal for the unauthenticated case. The HTTP policy maps it to 401 and preserves the standard HTTP categories for the other domain refusals.
 
 We also assume that tasks are created manually for a given week by the overseer prior to assignment. Timing inputs use UTC ISO timestamps and intervals use start and end. The request flow supplies the timestamp used by TaskScheduling._status for display status.
 
@@ -115,16 +113,16 @@ assignmentPeople(entries: ScheduleEntries) : People
   Returns the distinct assignees supplied in the batch.
 matchesPersonalTask(person: String, assignee?: String, completedBy?: String, mode: String) : TaskMatch
   Reports whether the resident matches the assignment or completion filter.
+activeChorePreferences(people: ResidentRows, items: ItemSet, choices: ChoiceRows) : PreferenceSet
+  Returns the saved choices for the supplied people and items.
 ```
 
-Alpha supports the join/leave, availability-setting, task creation, weekly and manual scheduling, and schedule reading behavior for the current ChoreAssignment app. Swapping between two parties can be coordinated primitively, ie external to the app and overseers manually reassign them.
+Alpha supports the join/leave, availability-setting, task creation, weekly and manual scheduling, and schedule reading behavior for the current ChoreAssignment app. Beta adds swapping between residents through `TaskSwapping`.
 
 ### Extensions
 Beta will add the following:
 
 Roles are limited to one overseer and residents handled by `HouseholdManaging`, while a future `Roling` concept may make access to features more granular or give multiple residents overseer-level permissions.
-
-Currently, swapping is described in theory primitive but will require a new `Trading` concept to record offers from one resident and the other's acceptance as well as cancellation. This concept will be essential for handling race conditions.
 
 Currently, chores are manually created and scheduled, while the "auto-scheduler" only automatically assigns them. In the future, chores can be instantiated as tasks with an external scheduler that uses a new `Recurring` concept to store state about chores that recur every week, perhaps. Chores can then be differentiated as "recurring" or "one-time."
 

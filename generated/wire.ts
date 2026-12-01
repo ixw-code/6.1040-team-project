@@ -112,8 +112,8 @@ export type ShiftHappensWire = {
         }[];
         "person": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>>;
         "preferences": {
-          "category": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_preferences"]>>>, ["category"]>>;
-          "preferenceLevel": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_preferences"]>>>, ["preferenceLevel"]>>;
+          "chore": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_get"]>[0], ["chore"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChorePreferring"]["_preferences"]>>>, ["item"]>]>>;
+          "preferenceLevel": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChorePreferring"]["_preferences"]>>>, ["preferenceLevel"]>>;
         }[];
         "workload": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_workload"]>>>, ["workload"]>>;
       }[];
@@ -315,6 +315,68 @@ export type ShiftHappensWire = {
     };
     error: { error: AppWideError | "ACCESS_DENIED" | "CATEGORY_NAME_CONFLICT" | "CATEGORY_NAME_INVALID" | "CATEGORY_NOT_FOUND" | "HOUSEHOLD_NOT_FOUND" | "INVALID_INPUT" | "NOT_FOUND" | "NOT_SIGNED_IN" };
   };
+  "/households/chores": {
+    input: {
+      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_chores"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>[0], ["household"]>]>]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["use"]>[0], ["session"]>>;
+    };
+    output: {
+      "chores": {
+        "category": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_chores"]>>>, ["category"]>>;
+        "chore": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_chores"]>>>, ["chore"]>>;
+        "description": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_chores"]>>>, ["description"]>>;
+        "difficulty": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_chores"]>>>, ["difficulty"]>>;
+        "name": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_chores"]>>>, ["name"]>>;
+        "references": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_chores"]>>>, ["references"]>>;
+        "requirements": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_chores"]>>>, ["requirements"]>>;
+      }[];
+    };
+    error: { error: AppWideError | "ACCESS_DENIED" | "INVALID_INPUT" | "NOT_FOUND" | "NOT_SIGNED_IN" };
+  };
+  "/households/chores/create": {
+    input: {
+      "category": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["create"]>[0], ["category"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_categories"]>>>, ["category"]>]>>;
+      "description": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["create"]>[0], ["description"]>>;
+      "difficulty": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["create"]>[0], ["difficulty"]>>;
+      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["create"]>[0], ["group"]>]>>;
+      "name": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["create"]>[0], ["name"]>>;
+      "references": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["create"]>[0], ["references"]>>;
+      "requirements": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["create"]>[0], ["requirements"]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["use"]>[0], ["session"]>>;
+    };
+    output: {
+      "chore": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["create"]>>, ["chore"]>>;
+    };
+    error: { error: AppWideError | "ACCESS_DENIED" | "CHORE_DIFFICULTY_INVALID" | "CHORE_NAME_CONFLICT" | "CHORE_NAME_INVALID" | "INVALID_INPUT" | "NOT_FOUND" | "NOT_SIGNED_IN" };
+  };
+  "/households/chores/remove": {
+    input: {
+      "chore": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_get"]>[0], ["chore"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["remove"]>[0], ["chore"]>, AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["remove"]>>, ["chore"]>]>]>>;
+      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["remove"]>[0], ["group"]>]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["use"]>[0], ["session"]>>;
+    };
+    output: {
+      "chore": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["remove"]>[0], ["chore"]>, AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["remove"]>>, ["chore"]>]>>;
+    };
+    error: { error: AppWideError | "ACCESS_DENIED" | "CHORE_DOESNT_EXIST" | "INVALID_INPUT" | "NOT_FOUND" | "NOT_SIGNED_IN" };
+  };
+  "/households/chores/update": {
+    input: {
+      "category": Jsonify<OneOf<[AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_categories"]>>>, ["category"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateDetails"]>[0], ["newCategory"]>]>>;
+      "chore": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_get"]>[0], ["chore"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateDetails"]>[0], ["chore"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateDifficulty"]>[0], ["chore"]>]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateDifficulty"]>[0], ["chore"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateRequirements"]>[0], ["chore"]>]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateReferencePhotos"]>[0], ["chore"]>]>>;
+      "description": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateDetails"]>[0], ["newDescription"]>>;
+      "difficulty": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateDifficulty"]>[0], ["difficulty"]>>;
+      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateDetails"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateDifficulty"]>[0], ["group"]>]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateDifficulty"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateRequirements"]>[0], ["group"]>]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateReferencePhotos"]>[0], ["group"]>]>>;
+      "name": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateDetails"]>[0], ["newName"]>>;
+      "references": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateReferencePhotos"]>[0], ["references"]>>;
+      "requirements": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateRequirements"]>[0], ["requirements"]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["use"]>[0], ["session"]>>;
+    };
+    output: {
+      "chore": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateReferencePhotos"]>[0], ["chore"]>>;
+    };
+    error: { error: AppWideError | "ACCESS_DENIED" | "CHORE_DIFFICULTY_INVALID" | "CHORE_DOESNT_EXIST" | "CHORE_NAME_CONFLICT" | "CHORE_NAME_INVALID" | "INVALID_INPUT" | "NOT_FOUND" | "NOT_SIGNED_IN" };
+  };
   "/households/create": {
     input: {
       "name": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["create"]>[0], ["name"]>>;
@@ -379,24 +441,24 @@ export type ShiftHappensWire = {
     };
     output: {
       "preferences": {
-        "category": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_preferences"]>>>, ["category"]>>;
-        "preferenceLevel": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_preferences"]>>>, ["preferenceLevel"]>>;
+        "chore": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_get"]>[0], ["chore"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChorePreferring"]["_preferences"]>>>, ["item"]>]>>;
+        "preferenceLevel": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChorePreferring"]["_preferences"]>>>, ["preferenceLevel"]>>;
       }[];
     };
     error: { error: AppWideError | "ACCESS_DENIED" | "INVALID_INPUT" | "NOT_FOUND" | "NOT_SIGNED_IN" };
   };
   "/households/preferences/set": {
     input: {
-      "category": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["setPreference"]>[0], ["category"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_categories"]>>>, ["category"]>]>>;
-      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["setPreference"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>]>>;
-      "person": Jsonify<OneOf<[AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["setPreference"]>[0], ["person"]>]>>;
-      "preferenceLevel": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["setPreference"]>[0], ["preferenceLevel"]>>;
+      "chore": Jsonify<OneOf<[AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChorePreferring"]["set"]>[0], ["item"]>, AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChorePreferring"]["set"]>>, ["item"]>]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_get"]>[0], ["chore"]>]>>;
+      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChorePreferring"]["set"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>]>>;
+      "person": Jsonify<OneOf<[AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChorePreferring"]["set"]>[0], ["person"]>]>>;
+      "preferenceLevel": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChorePreferring"]["set"]>[0], ["preferenceLevel"]>>;
       "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["use"]>[0], ["session"]>>;
     };
     output: {
-      "preference": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["setPreference"]>>, ["preference"]>>;
+      "chore": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChorePreferring"]["set"]>[0], ["item"]>, AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChorePreferring"]["set"]>>, ["item"]>]>>;
     };
-    error: { error: AppWideError | "ACCESS_DENIED" | "CATEGORY_NOT_FOUND" | "HOUSEHOLD_RESIDENT_NOT_FOUND" | "INVALID_INPUT" | "NOT_FOUND" | "NOT_SIGNED_IN" | "PREFERENCE_LEVEL_INVALID" };
+    error: { error: AppWideError | "ACCESS_DENIED" | "INVALID_INPUT" | "NOT_FOUND" | "NOT_SIGNED_IN" | "PREFERENCE_LEVEL_INVALID" };
   };
   "/households/remove": {
     input: {
@@ -455,6 +517,82 @@ export type ShiftHappensWire = {
       "residency": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["removeResident"]>>, ["residency"]>>;
     };
     error: { error: AppWideError | "ACCESS_DENIED" | "HOUSEHOLD_NOT_FOUND" | "HOUSEHOLD_OVERSEER_CONFLICT" | "HOUSEHOLD_RESIDENT_NOT_FOUND" | "INVALID_INPUT" | "NOT_FOUND" | "NOT_SIGNED_IN" };
+  };
+  "/swaps/accept": {
+    input: {
+      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setSchedule"]>[0], ["group"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>[0], ["household"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>>>, ["group"]>]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>]>>;
+      "offer": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>[0], ["offer"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["accept"]>[0], ["offer"]>]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["use"]>[0], ["session"]>>;
+    };
+    output: {
+      "offer": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["accept"]>[0], ["offer"]>>;
+    };
+    error: { error: AppWideError | "ACCESS_DENIED" | "INVALID_INPUT" | "NOT_FOUND" | "NOT_SIGNED_IN" | "OFFER_NOT_FOUND" | "OFFER_NOT_PENDING" | "PERSON_NOT_AVAILABLE" | "SCHEDULE_ENTRIES_INVALID" | "SWAP_OUT_OF_DATE" | "TASK_INTERVAL_INVALID" | "TASK_NOT_FOUND" | "TASK_STATUS_CONFLICT" };
+  };
+  "/swaps/decline": {
+    input: {
+      "household": Jsonify<OneOf<[AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>[0], ["household"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>>>, ["group"]>]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>]>>;
+      "offer": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["decline"]>[0], ["offer"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>[0], ["offer"]>]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["use"]>[0], ["session"]>>;
+    };
+    output: {
+      "offer": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["decline"]>[0], ["offer"]>>;
+    };
+    error: { error: AppWideError | "ACCESS_DENIED" | "INVALID_INPUT" | "NOT_FOUND" | "NOT_SIGNED_IN" | "OFFER_NOT_FOUND" | "OFFER_NOT_PENDING" };
+  };
+  "/swaps/mine": {
+    input: {
+      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["_offers"]>[0], ["group"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>>>, ["group"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>>>, ["group"]>]>]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["use"]>[0], ["session"]>>;
+    };
+    output: {
+      "swaps": ({
+        "createdAt": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>>>, ["createdAt"]>>;
+        "offer": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>[0], ["offer"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["_offers"]>>>, ["offer"]>]>>;
+        "offered": {
+          "deadline": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>>>, ["deadline"]>> | null;
+          "interval": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>>>, ["interval"]>> | null;
+          "name": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_get"]>>>, ["name"]>> | null;
+          "status": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_status"]>>>, ["status"]>> | null;
+          "task": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>[0], ["task"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_status"]>[0], ["task"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>>>, ["offered"]>]>> | null;
+        };
+        "proposer": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>>>, ["proposer"]>>;
+        "recipient": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>>>, ["recipient"]>>;
+        "requested": {
+          "deadline": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>>>, ["deadline"]>> | null;
+          "interval": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>>>, ["interval"]>> | null;
+          "name": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_get"]>>>, ["name"]>> | null;
+          "status": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_status"]>>>, ["status"]>> | null;
+          "task": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>[0], ["task"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_status"]>[0], ["task"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>>>, ["requested"]>]>> | null;
+        };
+        "resolvedAt": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>>>, ["resolvedAt"]>> | null;
+        "status": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>>>, ["status"]>>;
+      })[];
+    };
+    error: { error: AppWideError | "ACCESS_DENIED" | "INVALID_INPUT" | "NOT_FOUND" | "NOT_SIGNED_IN" };
+  };
+  "/swaps/propose": {
+    input: {
+      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["propose"]>[0], ["group"]>]>>;
+      "offered": Jsonify<OneOf<[AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>[0], ["task"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_incomplete"]>[0], ["task"]>]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["propose"]>[0], ["offered"]>]>>;
+      "requested": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["propose"]>[0], ["requested"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>[0], ["task"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_incomplete"]>[0], ["task"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_isAvailable"]>[0], ["task"]>]>]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["use"]>[0], ["session"]>>;
+    };
+    output: {
+      "offer": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["propose"]>>, ["offer"]>>;
+    };
+    error: { error: AppWideError | "ACCESS_DENIED" | "INVALID_INPUT" | "NOT_FOUND" | "NOT_SIGNED_IN" | "PERSON_NOT_AVAILABLE" | "SWAP_TASK_INVALID" | "TRADE_DUPLICATE" | "TRADE_INVALID" };
+  };
+  "/swaps/withdraw": {
+    input: {
+      "household": Jsonify<OneOf<[AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>[0], ["household"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>>>, ["group"]>]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>]>>;
+      "offer": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["withdraw"]>[0], ["offer"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>[0], ["offer"]>]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["use"]>[0], ["session"]>>;
+    };
+    output: {
+      "offer": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["withdraw"]>[0], ["offer"]>>;
+    };
+    error: { error: AppWideError | "ACCESS_DENIED" | "INVALID_INPUT" | "NOT_FOUND" | "NOT_SIGNED_IN" | "OFFER_NOT_FOUND" | "OFFER_NOT_PENDING" };
   };
   "/user/login": {
     input: {
@@ -594,8 +732,8 @@ export type ShiftHappensWireHttp = {
         }[];
         "person": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>>;
         "preferences": {
-          "category": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_preferences"]>>>, ["category"]>>;
-          "preferenceLevel": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_preferences"]>>>, ["preferenceLevel"]>>;
+          "chore": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_get"]>[0], ["chore"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChorePreferring"]["_preferences"]>>>, ["item"]>]>>;
+          "preferenceLevel": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChorePreferring"]["_preferences"]>>>, ["preferenceLevel"]>>;
         }[];
         "workload": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_workload"]>>>, ["workload"]>>;
       }[];
@@ -782,6 +920,64 @@ export type ShiftHappensWireHttp = {
     };
     error: { error: HttpAppWideError | "CONFLICT" | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
   };
+  "/households/chores": {
+    input: {
+      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_chores"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>[0], ["household"]>]>]>>;
+    };
+    output: {
+      "chores": {
+        "category": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_chores"]>>>, ["category"]>>;
+        "chore": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_chores"]>>>, ["chore"]>>;
+        "description": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_chores"]>>>, ["description"]>>;
+        "difficulty": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_chores"]>>>, ["difficulty"]>>;
+        "name": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_chores"]>>>, ["name"]>>;
+        "references": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_chores"]>>>, ["references"]>>;
+        "requirements": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_chores"]>>>, ["requirements"]>>;
+      }[];
+    };
+    error: { error: HttpAppWideError | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
+  };
+  "/households/chores/create": {
+    input: {
+      "category": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["create"]>[0], ["category"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_categories"]>>>, ["category"]>]>>;
+      "description": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["create"]>[0], ["description"]>>;
+      "difficulty": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["create"]>[0], ["difficulty"]>>;
+      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["create"]>[0], ["group"]>]>>;
+      "name": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["create"]>[0], ["name"]>>;
+      "references": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["create"]>[0], ["references"]>>;
+      "requirements": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["create"]>[0], ["requirements"]>>;
+    };
+    output: {
+      "chore": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["create"]>>, ["chore"]>>;
+    };
+    error: { error: HttpAppWideError | "CONFLICT" | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
+  };
+  "/households/chores/remove": {
+    input: {
+      "chore": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_get"]>[0], ["chore"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["remove"]>[0], ["chore"]>, AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["remove"]>>, ["chore"]>]>]>>;
+      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["remove"]>[0], ["group"]>]>>;
+    };
+    output: {
+      "chore": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["remove"]>[0], ["chore"]>, AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["remove"]>>, ["chore"]>]>>;
+    };
+    error: { error: HttpAppWideError | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
+  };
+  "/households/chores/update": {
+    input: {
+      "category": Jsonify<OneOf<[AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_categories"]>>>, ["category"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateDetails"]>[0], ["newCategory"]>]>>;
+      "chore": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_get"]>[0], ["chore"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateDetails"]>[0], ["chore"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateDifficulty"]>[0], ["chore"]>]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateDifficulty"]>[0], ["chore"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateRequirements"]>[0], ["chore"]>]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateReferencePhotos"]>[0], ["chore"]>]>>;
+      "description": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateDetails"]>[0], ["newDescription"]>>;
+      "difficulty": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateDifficulty"]>[0], ["difficulty"]>>;
+      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateDetails"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateDifficulty"]>[0], ["group"]>]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateDifficulty"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateRequirements"]>[0], ["group"]>]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateReferencePhotos"]>[0], ["group"]>]>>;
+      "name": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateDetails"]>[0], ["newName"]>>;
+      "references": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateReferencePhotos"]>[0], ["references"]>>;
+      "requirements": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateRequirements"]>[0], ["requirements"]>>;
+    };
+    output: {
+      "chore": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["updateReferencePhotos"]>[0], ["chore"]>>;
+    };
+    error: { error: HttpAppWideError | "CONFLICT" | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
+  };
   "/households/create": {
     input: {
       "name": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["create"]>[0], ["name"]>>;
@@ -840,21 +1036,21 @@ export type ShiftHappensWireHttp = {
     };
     output: {
       "preferences": {
-        "category": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_preferences"]>>>, ["category"]>>;
-        "preferenceLevel": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_preferences"]>>>, ["preferenceLevel"]>>;
+        "chore": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_get"]>[0], ["chore"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChorePreferring"]["_preferences"]>>>, ["item"]>]>>;
+        "preferenceLevel": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChorePreferring"]["_preferences"]>>>, ["preferenceLevel"]>>;
       }[];
     };
     error: { error: HttpAppWideError | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
   };
   "/households/preferences/set": {
     input: {
-      "category": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["setPreference"]>[0], ["category"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_categories"]>>>, ["category"]>]>>;
-      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["setPreference"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>]>>;
-      "person": Jsonify<OneOf<[AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["setPreference"]>[0], ["person"]>]>>;
-      "preferenceLevel": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["setPreference"]>[0], ["preferenceLevel"]>>;
+      "chore": Jsonify<OneOf<[AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChorePreferring"]["set"]>[0], ["item"]>, AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChorePreferring"]["set"]>>, ["item"]>]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_get"]>[0], ["chore"]>]>>;
+      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChorePreferring"]["set"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>]>>;
+      "person": Jsonify<OneOf<[AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChorePreferring"]["set"]>[0], ["person"]>]>>;
+      "preferenceLevel": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChorePreferring"]["set"]>[0], ["preferenceLevel"]>>;
     };
     output: {
-      "preference": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["setPreference"]>>, ["preference"]>>;
+      "chore": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["ChorePreferring"]["set"]>[0], ["item"]>, AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChorePreferring"]["set"]>>, ["item"]>]>>;
     };
     error: { error: HttpAppWideError | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
   };
@@ -908,6 +1104,77 @@ export type ShiftHappensWireHttp = {
       "household": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["removeResident"]>[0], ["household"]>, AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["removeResident"]>>, ["household"]>]>>;
       "person": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["removeResident"]>[0], ["person"]>, AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["removeResident"]>>, ["person"]>]>>;
       "residency": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["removeResident"]>>, ["residency"]>>;
+    };
+    error: { error: HttpAppWideError | "CONFLICT" | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
+  };
+  "/swaps/accept": {
+    input: {
+      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setSchedule"]>[0], ["group"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>[0], ["household"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>>>, ["group"]>]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>]>>;
+      "offer": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>[0], ["offer"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["accept"]>[0], ["offer"]>]>>;
+    };
+    output: {
+      "offer": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["accept"]>[0], ["offer"]>>;
+    };
+    error: { error: HttpAppWideError | "CONFLICT" | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
+  };
+  "/swaps/decline": {
+    input: {
+      "household": Jsonify<OneOf<[AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>[0], ["household"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>>>, ["group"]>]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>]>>;
+      "offer": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["decline"]>[0], ["offer"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>[0], ["offer"]>]>>;
+    };
+    output: {
+      "offer": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["decline"]>[0], ["offer"]>>;
+    };
+    error: { error: HttpAppWideError | "CONFLICT" | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
+  };
+  "/swaps/mine": {
+    input: {
+      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["_offers"]>[0], ["group"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>>>, ["group"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>>>, ["group"]>]>]>>;
+    };
+    output: {
+      "swaps": ({
+        "createdAt": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>>>, ["createdAt"]>>;
+        "offer": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>[0], ["offer"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["_offers"]>>>, ["offer"]>]>>;
+        "offered": {
+          "deadline": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>>>, ["deadline"]>> | null;
+          "interval": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>>>, ["interval"]>> | null;
+          "name": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_get"]>>>, ["name"]>> | null;
+          "status": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_status"]>>>, ["status"]>> | null;
+          "task": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>[0], ["task"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_status"]>[0], ["task"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>>>, ["offered"]>]>> | null;
+        };
+        "proposer": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>>>, ["proposer"]>>;
+        "recipient": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>>>, ["recipient"]>>;
+        "requested": {
+          "deadline": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>>>, ["deadline"]>> | null;
+          "interval": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>>>, ["interval"]>> | null;
+          "name": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["ChoreCataloguing"]["_get"]>>>, ["name"]>> | null;
+          "status": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_status"]>>>, ["status"]>> | null;
+          "task": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>[0], ["task"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_status"]>[0], ["task"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>>>, ["requested"]>]>> | null;
+        };
+        "resolvedAt": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>>>, ["resolvedAt"]>> | null;
+        "status": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>>>, ["status"]>>;
+      })[];
+    };
+    error: { error: HttpAppWideError | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
+  };
+  "/swaps/propose": {
+    input: {
+      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["propose"]>[0], ["group"]>]>>;
+      "offered": Jsonify<OneOf<[AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>[0], ["task"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_incomplete"]>[0], ["task"]>]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["propose"]>[0], ["offered"]>]>>;
+      "requested": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["propose"]>[0], ["requested"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>[0], ["task"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_incomplete"]>[0], ["task"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_isAvailable"]>[0], ["task"]>]>]>>;
+    };
+    output: {
+      "offer": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["propose"]>>, ["offer"]>>;
+    };
+    error: { error: HttpAppWideError | "CONFLICT" | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
+  };
+  "/swaps/withdraw": {
+    input: {
+      "household": Jsonify<OneOf<[AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>[0], ["household"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>>>, ["group"]>]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>]>>;
+      "offer": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["withdraw"]>[0], ["offer"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["_get"]>[0], ["offer"]>]>>;
+    };
+    output: {
+      "offer": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["withdraw"]>[0], ["offer"]>>;
     };
     error: { error: HttpAppWideError | "CONFLICT" | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
   };

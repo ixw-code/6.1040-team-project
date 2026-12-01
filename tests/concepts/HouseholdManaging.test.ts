@@ -25,40 +25,19 @@ describe("HouseholdManaging", () => {
     ]);
   });
 
-  test("initializes preferences in both directions and preserves them on category rename", async () => {
+  test("preserves legacy preference data on household and category updates", async () => {
     const concept = new HouseholdManagingConcept(database);
     const { household } = await concept.create({ name: "Home", overseer: "alice" });
-    const { category: kitchen } = await concept.addCategory({ household, name: "Kitchen" });
-    const { residency } = await concept.addResident({ household, person: "bob" });
-    const { category: bath } = await concept.addCategory({ household, name: "Bath" });
-    const { preference } = await concept.setPreference({
-      household, person: "bob", category: kitchen, preferenceLevel: "PREFER",
+    const { category } = await concept.addCategory({ household, name: "Kitchen" });
+    const households = database().collection<{ _id: string }>("household_managing_households");
+    const preferences = { [category]: { preference: "legacy", preferenceLevel: "PREFER" } };
+    await households.updateOne({ _id: household }, { $set: { "residents.0.preferences": preferences } });
+    await concept.addResident({ household, person: "bob" });
+    await concept.renameCategory({ household, category, name: "Galley" });
+    await concept.removeCategory({ household, category });
+    expect(await households.findOne({ _id: household })).toMatchObject({
+      categories: [], residents: [{ person: "alice", preferences }, { person: "bob" }],
     });
-    expect(await concept.setPreference({
-      household, person: "bob", category: kitchen, preferenceLevel: "AVOID",
-    })).toEqual({ preference });
-    expect(await concept._preferences({ household, person: "bob" })).toEqual([
-      { category: bath, preferenceLevel: "NEUTRAL" },
-      { category: kitchen, preferenceLevel: "AVOID" },
-    ]);
-    expect(await concept._preferences({ household, person: "alice" })).toEqual([
-      { category: bath, preferenceLevel: "NEUTRAL" },
-      { category: kitchen, preferenceLevel: "NEUTRAL" },
-    ]);
-    expect(await concept.renameCategory({ household, category: kitchen, name: "A kitchen" }))
-      .toEqual({ category: kitchen });
-    expect(await concept._categories({ household })).toEqual([
-      { category: kitchen, name: "A kitchen" },
-      { category: bath, name: "Bath" },
-    ]);
-    expect(await concept.removeCategory({ household, category: bath })).toEqual({ category: bath });
-    expect(await concept._preferences({ household, person: "bob" }))
-      .toEqual([{ category: kitchen, preferenceLevel: "AVOID" }]);
-    expect(await concept.removeResident({ household, person: "bob" })).toEqual({ residency, household, person: "bob" });
-    expect(await concept._preferences({ household, person: "bob" })).toEqual([]);
-    expect(await concept.addResident({ household, person: "bob" })).not.toEqual({ residency, household, person: "bob" });
-    expect(await concept._preferences({ household, person: "bob" }))
-      .toEqual([{ category: kitchen, preferenceLevel: "NEUTRAL" }]);
   });
 
   test("refuses invalid names, missing households and residents, and overseer removal", async () => {
@@ -72,8 +51,6 @@ describe("HouseholdManaging", () => {
     await expect(concept.addResident(alice)).rejects.toBeInstanceOf(HouseholdResidentConflict);
     await expect(concept.removeResident(bob)).rejects.toBeInstanceOf(HouseholdResidentNotFound);
     await expect(concept.setOverseer(bob)).rejects.toBeInstanceOf(HouseholdResidentNotFound);
-    await expect(concept.setPreference({ ...bob, category: "missing", preferenceLevel: "NEUTRAL" }))
-      .rejects.toBeInstanceOf(HouseholdResidentNotFound);
     await expect(concept.removeResident(alice)).rejects.toBeInstanceOf(HouseholdOverseerConflict);
     const missingActions = [
       () => concept.rename({ ...missing, name: "Home" }),
@@ -88,9 +65,6 @@ describe("HouseholdManaging", () => {
     for (const action of missingActions) {
       await expect(action()).rejects.toBeInstanceOf(HouseholdNotFound);
     }
-    await expect(concept.setPreference({
-      ...missing, person: "alice", category: "missing", preferenceLevel: "NEUTRAL",
-    })).rejects.toBeInstanceOf(HouseholdResidentNotFound);
     await concept.addResident(bob);
     expect(await concept.setOverseer(bob)).toEqual({ household });
     await concept.removeResident(alice);
@@ -111,15 +85,13 @@ describe("HouseholdManaging", () => {
     expect(await concept.renameCategory({ household, category: bath, name: "Bath" })).toEqual({ category: bath });
     await expect(concept.renameCategory({ household, category: foreign, name: "Yard" })).rejects.toBeInstanceOf(CategoryNotFound);
     await expect(concept.removeCategory({ household, category: foreign })).rejects.toBeInstanceOf(CategoryNotFound);
-    await expect(concept.setPreference({ household, person: "alice", category: foreign, preferenceLevel: "PREFER" }))
-      .rejects.toBeInstanceOf(CategoryNotFound);
   });
 
   test("persists concurrent updates across instances and removes household-owned state", async () => {
     const first = new HouseholdManagingConcept(database);
     const second = new HouseholdManagingConcept(database);
     const { household } = await first.create({ name: "Shared", overseer: "alice" });
-    const [{ category }] = await Promise.all([
+    await Promise.all([
       first.addCategory({ household, name: "Kitchen" }),
       second.addResident({ household, person: "bob" }),
     ]);
@@ -129,8 +101,6 @@ describe("HouseholdManaging", () => {
     ]);
     expect(competing.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
     expect(competing.find((result) => result.status === "rejected")?.reason).toBeInstanceOf(CategoryNameConflict);
-    expect(await second._preferences({ household, person: "bob" })).toContainEqual({ category, preferenceLevel: "NEUTRAL" });
-    expect(await second._preferences({ household, person: "bob" })).toHaveLength(2);
 
     const transfer = await Promise.allSettled([
       first.setOverseer({ household, person: "bob" }),
@@ -151,7 +121,6 @@ describe("HouseholdManaging", () => {
     expect(await first._household({ household })).toEqual([]);
     expect(await first._categories({ household })).toEqual([]);
     expect(await first._residents({ household })).toEqual([]);
-    expect(await first._preferences({ household, person: "alice" })).toEqual([]);
     expect((await first._householdsByPerson({ person: "alice" })).map((row) => row.household))
       .not.toContain(household);
   });

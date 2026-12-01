@@ -8,13 +8,13 @@ Let people also be automatically assigned for work such that everyone does an eq
 *Prevents*: people are unsure of task responsibilities and assigned work gets forgotten or mistaken for completed work; manual changes get disregarded; people are scheduled for times they are unavailable; work is distributed unfairly with regards to effort. 
 
 ## Principle
-Allie, Caleb, and Millie join a household's schedule. Allie is available Monday through Thursday, Caleb on weekdays, and Millie only on weekends. Allie prefers kitchen work and Caleb wants to avoid bathrooms.
+Allie, Caleb, and Millie join a household's schedule. Allie is available Monday through Thursday, Caleb on weekdays, and Millie only on weekends. Allie prefers to clean the sink and Caleb wants to avoid cleaning the bathroom.
 
 The week's jobs are added: Monday's sink (weight 1), Tuesday's bathroom (weight 3), and Saturday's trash (weight 1). Auto-scheduling puts Allie on Monday's sink because she is available and prefers it. Allie also gets Tuesday's bathroom because Caleb avoids it and Millie is unavailable. Millie gets Saturday's trash because she is the only one available. Next week, Caleb has done the least, so he gets the bathroom even though he would rather avoid it.
 
-The planner tries to set Saturday's trash to Caleb, but it is refused because Caleb is not available on weekends. Instead, the planner takes the schedule, moves Tuesday's bathroom from Allie to Caleb, and sets it again. Auto-scheduling once more only fills empty jobs, so Caleb keeps the bathroom.
+The planner moves Tuesday's bathroom from Allie to Caleb. The planner checks availability before a manual assignment. Auto-scheduling once more only fills empty jobs, so Caleb keeps the bathroom.
 
-Later, Millie removes her Saturday availability. The trash goes back to being unscheduled, so it never stays with someone who can't do it. If Caleb is available on Saturday, the planner can assign him the trash task. When new residents are added to the household, the auto-scheduler will assign tasks for subsequent weeks accordingly.
+Later, Millie removes her Saturday availability. TaskScheduling clears the automatic assignment for the trash. If Caleb is available on Saturday, the planner can assign him the trash task. When new residents are added to the household, the auto-scheduler will assign tasks for subsequent weeks accordingly.
 
 The task scheduler records tasks and their status, whether a task is still pending or if it has been completed and by whom and when.
 
@@ -36,7 +36,7 @@ opaque Interval
   A half-open time interval with a start DateTime and an end DateTime.
 
 PreferenceLevel is PREFER or NEUTRAL or AVOID
-  How a person feels about a category of work. A missing preference is NEUTRAL.
+  How a person feels about a reusable work item. A missing preference is NEUTRAL.
 
 Source is AUTO or MANUAL
   Whether a job's assignment was set automatically or by hand.
@@ -51,7 +51,7 @@ opaque PersonSet
   A set of rows, each with a person: Person.
 
 opaque PreferenceSet
-  A set of rows, each with person: Person, preferenceLevel: PreferenceLevel, and category: Category.
+  A set of rows, each with person: Person, preferenceLevel: PreferenceLevel, and item: Item.
 
 opaque TaskSet
   A set of rows, each with a task: Task.
@@ -91,7 +91,8 @@ Rule: a task has an assignee exactly when it has a source
 Rule: a task with an assignee must have a scheduled interval
 Rule: a task must have either a deadline or a scheduled interval
 Rule: a person is 'available' for a task when their availability intervals in the group completely cover the task's scheduled interval 
-Rule: all pending tasks' assignees must be available for the task's scheduled interval
+Rule: all incomplete tasks with automatic assignments must have an assignee who is available for the scheduled interval
+Rule: manual assignments do not require availability coverage
 
 Rule: a task must have completedBy set exactly when it has completedAt set
 Rule: a task is completed when it has both completedBy and completedAt
@@ -114,8 +115,6 @@ add(group: Group, item: Item, category: Category, weight: Number, deadline?: Dat
     refuses TASK_INTERVAL_INVALID "Provide a deadline or a valid interval that ends by the deadline when both are given."
   where either deadline or interval are given and valid
   then
-    if deadline is not given,
-      sets deadline as interval's end date
     create a new task with group, item, category, weight,
       deadline, interval, no assignee, no source,
       no completedBy, and no completedAt
@@ -165,7 +164,7 @@ updateInterval(task: Task, interval?: Interval): returns (task: Task)
   where interval is valid
   then
     update task interval
-    if current assignee is unavailable for the new interval, then clears task's assignee and source to None
+    if the assignment source is AUTO and the current assignee is unavailable for the new interval, then clears task's assignee and source to None
     returns task
 
 addAvailability(group: Group, person: Person, start: DateTime, end: DateTime): returns (availability: Availability)
@@ -184,7 +183,7 @@ removeAvailability(availability: Availability): returns (freed: TaskSet)
   where availability exists
   then
     remove availability
-    clear person and source from every task not already completed and previously assigned to person in group that they are no longer available for
+    clear person and source from every incomplete task in group with source AUTO that was assigned to person and that they are no longer available for
     returns freed
 
 removePerson(group: Group, person: Person): returns (freed: TaskSet)
@@ -199,7 +198,7 @@ autoSchedule(group: Group, from: DateTime, until: DateTime, people: PersonSet, p
   where from or until is invalid or from is not before until
   then
     refuses SCHEDULE_WINDOW_INVALID "The period must end after it starts."
-  where a preference has an invalid level, references a person not in people, or conflicts with another level for the same person and category
+  where a preference has an invalid level, references a person not in people, or conflicts with another level for the same person and item
   then
     refuses PREFERENCES_INVALID "The supplied preferences are invalid."
   where [from, until) is a valid interval
@@ -212,7 +211,7 @@ autoSchedule(group: Group, from: DateTime, until: DateTime, people: PersonSet, p
         skip rescheduling for this task 
       otherwise
       among people from the supplied set available for the job, choose the one with the lowest
-        cost = their total + the job's weight × (0.5 if prefer, 1 if neutral, 2 if avoid),
+        cost = their total + the job's weight × (0.5 if prefer, 1 if neutral, 2 if avoid), using the job's item,
         breaking remaining ties at random
       if someone was chosen, set the job's assignee to them and its source to AUTO, and include the task's weight in their workload before considering the next task
       otherwise leave the task unassigned
@@ -232,7 +231,7 @@ setSchedule(group: Group, entries: ScheduleEntrySet): returns (entries: Schedule
   where entries specify different assignees for the same task, including assignment versus unassignment
   then
     refuses SCHEDULE_ENTRIES_INVALID "A task cannot have conflicting assignments in one batch."
-  where some entry's person is given and is not available for its job
+  where availability enforcement is enabled and a requested assignee is unavailable (reserved for future use)
   then
     refuses PERSON_NOT_AVAILABLE "An assignee is not available for this task."
   where the batch passes all preceding checks
@@ -317,6 +316,9 @@ _completedInInterval(group: Group, from: DateTime, until: DateTime) : many (task
 
 _availability(group: Group, person: Person) : many (availability: Availability, interval: Interval)
   Returns the person's availabilities, ordered by earliest start then availability identity. Returns no rows when none match.
+
+_isAvailable(task: Task, person: Person) : one (available: Flag)
+  Returns whether the person's availability in the task's group covers the task's scheduled interval. Returns false for an unknown task or a task without a scheduled interval.
 
 _hasAvailability(group: Group) : one (available: Flag)
   Returns whether any availability remains in the group, or false if the group has none.

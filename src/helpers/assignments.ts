@@ -19,3 +19,15 @@ export function matchesPersonalTask({
 }: { person: string; assignee?: string; completedBy?: string; mode: string }): { matches: boolean } {
   return { matches: (mode !== "completed" && assignee === person) || (mode !== "assigned" && completedBy === person) };
 }
+
+type ChoreChoice = { person: string; item: string; preferenceLevel: "PREFER" | "AVOID" };
+
+export function activeChorePreferences({ people, items, choices }: {
+  people: { person: string }[];
+  items: string[];
+  choices: ChoreChoice[];
+}): ChoreChoice[] {
+  const residents = new Set(people.map(({ person }) => person));
+  const chores = new Set(items);
+  return choices.filter(({ person, item }) => residents.has(person) && chores.has(item));
+}

@@ -26,6 +26,9 @@ opaque RequirementSet
 
 opaque PhotoSet
   A set of photo references.
+
+opaque ItemSet
+  A list of chore identifiers.
 ```
 
 ## State 
@@ -128,4 +131,10 @@ _chores(group: Group, sortByDifficulty: Flag) : many (chore: Chore, name: String
 
 _choresByCategory(group: Group, category: Category, sortByDifficulty: Flag) : many (chore: Chore, name: String, description: String, difficulty: Number, requirements: RequirementSet, references: PhotoSet)
   Returns the chores associated with a group and category, in alphabetical order by name when sortByDifficulty is false, or by ascending difficulty then name when it is true. Breaks remaining ties by chore identity and returns no rows when none match.
+
+_owns(group: Group, chore: Chore) : one (owns: Flag)
+  Returns true if the group owns the chore. Returns false for a missing or foreign chore.
+
+_items(group: Group) : one (items: ItemSet)
+  Returns the chore identifiers for the group, in identifier order. The list is empty when the group has no chores.
 ```
