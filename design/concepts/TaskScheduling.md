@@ -317,6 +317,9 @@ _completedInInterval(group: Group, from: DateTime, until: DateTime) : many (task
 _availability(group: Group, person: Person) : many (availability: Availability, interval: Interval)
   Returns the person's availabilities, ordered by earliest start then availability identity. Returns no rows when none match.
 
+_isAvailable(task: Task, person: Person) : one (available: Flag)
+  Returns whether the person's availability in the task's group covers the task's scheduled interval. Returns false for an unknown task or a task without a scheduled interval.
+
 _hasAvailability(group: Group) : one (available: Flag)
   Returns whether any availability remains in the group, or false if the group has none.
 

@@ -10,9 +10,14 @@ const swaps = ref<SwapOverview | null>(null);
 const people = ref<Person[]>([]);
 const busy = ref("");
 const announcement = ref("");
+const problem = ref("");
 
 async function load() {
-  [swaps.value, people.value] = await Promise.all([getSwaps(), getPeople()]);
+  try {
+    [swaps.value, people.value] = await Promise.all([getSwaps(), getPeople()]);
+  } catch (error) {
+    problem.value = error instanceof Error ? error.message : "Couldn't load swaps. Try again.";
+  }
 }
 onMounted(load);
 
@@ -21,10 +26,15 @@ const me = computed(() => people.value.find((p) => p.isMe)?.id);
 
 async function act(swap: SwapRequest, action: "accept" | "decline" | "cancel") {
   busy.value = swap.id;
-  if (action === "cancel") await cancelSwap(swap.id);
-  else await respondToSwap(swap.id, action === "accept");
-  announcement.value = action === "accept" ? `Accepted. ${swap.offered.title} is now yours.`
-    : action === "decline" ? "Declined" : "Request cancelled";
+  problem.value = "";
+  try {
+    if (action === "cancel") await cancelSwap(swap.id);
+    else await respondToSwap(swap.id, action === "accept");
+    announcement.value = action === "accept" ? `Accepted. ${swap.offered.title} is now yours.`
+      : action === "decline" ? "Declined" : "Request cancelled";
+  } catch (error) {
+    problem.value = error instanceof Error ? error.message : "Something went wrong. Try again.";
+  }
   busy.value = "";
   await load();
 }
@@ -49,8 +59,9 @@ const RESULT_COLOR: Record<string, string> = { Accepted: "#3d6b1f", Declined: "v
     <h1 class="rs-title rs-heading">Swap Requests</h1>
     <p class="rs-visually-hidden" role="status">{{ announcement }}</p>
 
-    <p v-if="!swaps" class="rs-status-line rs-hand">Loading…</p>
-    <template v-else>
+    <p v-if="problem" role="alert" class="rs-status-line rs-hand rs-error">{{ problem }}</p>
+    <p v-if="!swaps && !problem" class="rs-status-line rs-hand">Loading…</p>
+    <template v-if="swaps">
       <h2 class="rs-heading rs-section-title">To You</h2>
       <p v-if="swaps.incoming.length === 0" class="rs-hand none">No requests right now</p>
       <article v-for="swap in swaps.incoming" :key="swap.id" class="rs-paper card">

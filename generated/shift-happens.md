@@ -26,8 +26,8 @@ Defined in [Authenticating](../design/concepts/Authenticating.md), line 1.
 
 #### Instances
 
-- `Authenticating` — instance of `Authenticating` — [Shift Happens Application Types](../design/types.md), line 44.
-  - `User` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 45.
+- `Authenticating` — instance of `Authenticating` — [Shift Happens Application Types](../design/types.md), line 49.
+  - `User` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 50.
 
 ### ChoreCataloguing
 
@@ -177,11 +177,11 @@ Defined in [PhotoChecking](../design/concepts/PhotoChecking.md), line 1.
 
 #### Instances
 
-- `PhotoChecking` — instance of `PhotoChecking` — [Shift Happens Application Types](../design/types.md), line 36.
-  - `Person` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 37.
-  - `Photo` is `PhotoReference` — [Shift Happens Application Types](../design/types.md), line 39.
-  - `Reviewer` is `ReviewerIdentity` — [Shift Happens Application Types](../design/types.md), line 40.
-  - `Subject` is `TaskScheduling.Task` — [Shift Happens Application Types](../design/types.md), line 38.
+- `PhotoChecking` — instance of `PhotoChecking` — [Shift Happens Application Types](../design/types.md), line 41.
+  - `Person` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 42.
+  - `Photo` is `PhotoReference` — [Shift Happens Application Types](../design/types.md), line 44.
+  - `Reviewer` is `ReviewerIdentity` — [Shift Happens Application Types](../design/types.md), line 45.
+  - `Subject` is `TaskScheduling.Task` — [Shift Happens Application Types](../design/types.md), line 43.
 
 ### Ranking
 
@@ -198,10 +198,10 @@ Defined in [Ranking](../design/concepts/Ranking.md), line 1.
 
 #### Instances
 
-- `Ranking` — instance of `Ranking` — [Shift Happens Application Types](../design/types.md), line 31.
-  - `Contribution` is `TaskScheduling.Task` — [Shift Happens Application Types](../design/types.md), line 34.
-  - `Group` is `HouseholdManaging.Household` — [Shift Happens Application Types](../design/types.md), line 32.
-  - `Person` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 33.
+- `Ranking` — instance of `Ranking` — [Shift Happens Application Types](../design/types.md), line 36.
+  - `Contribution` is `TaskScheduling.Task` — [Shift Happens Application Types](../design/types.md), line 39.
+  - `Group` is `HouseholdManaging.Household` — [Shift Happens Application Types](../design/types.md), line 37.
+  - `Person` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 38.
 
 ### Registering
 
@@ -220,7 +220,7 @@ Defined in [Registering](../design/concepts/Registering.md), line 1.
 
 #### Instances
 
-- `Registering` — instance of `Registering` — [Shift Happens Application Types](../design/types.md), line 42.
+- `Registering` — instance of `Registering` — [Shift Happens Application Types](../design/types.md), line 47.
 
 ### Sessioning
 
@@ -236,8 +236,8 @@ Defined in [Sessioning](../design/concepts/Sessioning.md), line 1.
 
 #### Instances
 
-- `Sessioning` — instance of `Sessioning` — [Shift Happens Application Types](../design/types.md), line 47.
-  - `Subject` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 48.
+- `Sessioning` — instance of `Sessioning` — [Shift Happens Application Types](../design/types.md), line 52.
+  - `Subject` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 53.
 
 ### TaskScheduling
 
@@ -296,6 +296,7 @@ Defined in [TaskScheduling](../design/concepts/TaskScheduling.md), line 1.
 - `_completedByPerson(group: Group, person: Person) : many (task: Task, completedAt: DateTime, status: Status)`
 - `_completedInInterval(group: Group, from: DateTime, until: DateTime) : many (task: Task, completedBy: Person, completedAt: DateTime, status: Status)`
 - `_availability(group: Group, person: Person) : many (availability: Availability, interval: Interval)`
+- `_isAvailable(task: Task, person: Person) : one (available: Flag)`
 - `_hasAvailability(group: Group) : one (available: Flag)`
 - `_workload(group: Group, person: Person) : one (workload: Number)`
 
@@ -307,6 +308,37 @@ Defined in [TaskScheduling](../design/concepts/TaskScheduling.md), line 1.
   - `Item` is `ChoreCataloguing.Chore` — [Shift Happens Application Types](../design/types.md), line 24.
   - `Person` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 21.
 
+### Trading
+
+Defined in [Trading](../design/concepts/Trading.md), line 1.
+
+#### Actions
+
+- `propose(group: Group, proposer: Person, recipient: Person, offered: Item, requested: Item) : returns (offer: Offer)`
+  - Refuses `TRADE_INVALID`: A trade needs two different people and two different items.
+  - Refuses `TRADE_DUPLICATE`: This trade has already been offered.
+- `accept(offer: Offer) : returns (offer: Offer)`
+  - Refuses `OFFER_NOT_FOUND`: There is no such trade offer.
+  - Refuses `OFFER_NOT_PENDING`: This trade offer has already been answered or withdrawn.
+- `decline(offer: Offer) : returns (offer: Offer)`
+  - Refuses `OFFER_NOT_FOUND`: There is no such trade offer.
+  - Refuses `OFFER_NOT_PENDING`: This trade offer has already been answered or withdrawn.
+- `withdraw(offer: Offer) : returns (offer: Offer)`
+  - Refuses `OFFER_NOT_FOUND`: There is no such trade offer.
+  - Refuses `OFFER_NOT_PENDING`: This trade offer has already been answered or withdrawn.
+
+#### Queries
+
+- `_get(offer: Offer) : optional (group: Group, proposer: Person, recipient: Person, offered: Item, requested: Item, status: OfferStatus, createdAt: DateTime, resolvedAt?: DateTime)`
+- `_offers(group: Group, person: Person) : many (offer: Offer)`
+
+#### Instances
+
+- `Trading` — instance of `Trading` — [Shift Happens Application Types](../design/types.md), line 31.
+  - `Group` is `HouseholdManaging.Household` — [Shift Happens Application Types](../design/types.md), line 32.
+  - `Item` is `TaskScheduling.Task` — [Shift Happens Application Types](../design/types.md), line 34.
+  - `Person` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 33.
+
 ## Application types
 
 Concrete types:
@@ -316,12 +348,13 @@ Concrete types:
 
 ## Computations
 
-- `activeChorePreferences(people: ResidentRows, items: ItemSet, choices: ChoiceRows) : PreferenceSet` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 118.
-- `assignmentDate(value: String) : DateTime` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 110.
-- `assignmentInterval(value: IntervalInput) : Interval` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 112.
-- `assignmentPeople(entries: ScheduleEntries) : People` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 114.
+- `activeChorePreferences(people: ResidentRows, items: ItemSet, choices: ChoiceRows) : PreferenceSet` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 116.
+- `assignmentDate(value: String) : DateTime` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 108.
+- `assignmentInterval(value: IntervalInput) : Interval` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 110.
+- `assignmentPeople(entries: ScheduleEntries) : People` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 112.
 - `evidenceInstructions(requirements?: Requirements, references?: Photos) : EvidenceInstructions` — [Completion Checking](../design/compositions/CompletionChecking.md), line 70.
-- `matchesPersonalTask(person: String, assignee?: String, completedBy?: String, mode: String) : TaskMatch` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 116.
+- `matchesPersonalTask(person: String, assignee?: String, completedBy?: String, mode: String) : TaskMatch` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 114.
+- `swapEntries(offered: String, requested: String, proposer: String, recipient: String) : ScheduleEntries` — [TaskSwapping](../design/compositions/TaskSwapping.md), line 34.
 
 ## Views
 
@@ -364,10 +397,22 @@ Authored path: `CompletionChecking.CanSubmit`.
     PhotoChecking._ownedUpload (person, photo)
 ```
 
+### (person) holds the open (task) in (household)
+
+Authored path: `TaskSwapping.HoldsOpenTask`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 9.
+
+```view
+(person) holds the open (task) in (household) — inputs (person, task, household); outputs (); bindings ()
+  where
+    TaskScheduling._incomplete (task) has (group: household)
+    TaskScheduling._get (task) has (assignee: person, group: household)
+```
+
 ### (requester) lives in (household)
 
 Authored path: `ChoreAssignments.CanReadSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 85.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 83.
 
 ```view
 (requester) lives in (household) — inputs (requester, household); outputs (); bindings ()
@@ -393,7 +438,7 @@ Authored path: `ChoreAssignments.CanManageSchedule`.
 - Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 34.
 - Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 53.
 - Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 69.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 87.
 
 ```view
 (requester) oversees (household) — inputs (requester, household); outputs (); bindings ()
@@ -441,11 +486,21 @@ Authored path: `ChoreAssignments.CanEditAvailability`.
 ### (requester) may read scheduling details for (person) in (household)
 
 Authored path: `ChoreAssignments.CanReadHouseholdDetails`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 91.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
 
 ```view
 (requester) may read scheduling details for (person) in (household) — inputs (requester, person, household); outputs (); bindings ()
   where view "(requester) may set availability for (person) in (household)" with (household, person, requester)
+```
+
+### (requester) may swap tasks in (household)
+
+Authored path: `TaskSwapping.CanSwapIn`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 5.
+
+```view
+(requester) may swap tasks in (household) — inputs (requester, household); outputs (); bindings ()
+  where HouseholdManaging._residents (household) has (person: requester)
 ```
 
 ### (task) is an incomplete task in (household)
@@ -461,7 +516,7 @@ Authored path: `ChoreAssignments.AssignmentIsModifiable`.
 ### (task) matches (mode) for (person)
 
 Authored path: `ChoreAssignments.PersonalTaskMatches`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 87.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 85.
 
 ```view
 (task) matches (mode) for (person) — inputs (task, person, mode); outputs (); bindings (assignee, completedBy)
@@ -469,6 +524,28 @@ Authored path: `ChoreAssignments.PersonalTaskMatches`.
     whether TaskScheduling._get (task) has (assignee)
     whether TaskScheduling._get (task) has (completedBy)
     (matches: true) is matchesPersonalTask (assignee, completedBy, mode, person)
+```
+
+### the holder of the open (task) in (household)
+
+Authored path: `TaskSwapping.OpenTaskHolder`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 9.
+
+```view
+the holder of the open (task) in (household) — inputs (task, household); outputs (holder); bindings () — answers at most one (holder)
+  where
+    TaskScheduling._incomplete (task) has (group: household)
+    TaskScheduling._get (task) has (assignee: holder, group: household)
+```
+
+### the terms of the pending (offer) in (household)
+
+Authored path: `TaskSwapping.PendingOffer`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 21.
+
+```view
+the terms of the pending (offer) in (household) — inputs (offer, household); outputs (proposer, recipient, offered, requested); bindings () — answers at most one (proposer, recipient, offered, requested)
+  where Trading._get (offer) has (group: household, offered, proposer, recipient, requested, status: "PENDING")
 ```
 
 ## Formers
@@ -479,7 +556,7 @@ _the authored explanation; this section records the generated shape._
 ### availability for (person) in (household)
 
 Authored path: `ChoreAssignments.PersonAvailability`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 87.
 
 ```former
 Former "availability for (person) in (household)" — inputs (household, person); bindings (availability, interval); promises exactly one record — forms:
@@ -492,7 +569,7 @@ Former "availability for (person) in (household)" — inputs (household, person)
 ### the details of the catalogue (item) in (household)
 
 Authored path: `ChoreAssignments.ChoreDetails`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 85.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 83.
 
 ```former
 Former "the details of the catalogue (item) in (household)" — inputs (item, household); bindings (name, description, requirements, references); promises at most one record — forms:
@@ -507,7 +584,7 @@ Former "the details of the catalogue (item) in (household)" — inputs (item, ho
 ### the display details of (task) in (household) at (asOf)
 
 Authored path: `ChoreAssignments.ScheduleTaskDetails`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 85.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 83.
 
 ```former
 Former "the display details of (task) in (household) at (asOf)" — inputs (task, household, asOf); bindings (item, category, name, deadline, interval, assignee, source, completedAt, completedBy, weight, status); promises exactly one record — forms:
@@ -536,7 +613,7 @@ Former "the display details of (task) in (household) at (asOf)" — inputs (task
 ### the (mode) tasks of (person) in (household) from (from) until (until) at (asOf)
 
 Authored path: `ChoreAssignments.MyTasks`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 87.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 85.
 
 ```former
 Former "the (mode) tasks of (person) in (household) from (from) until (until) at (asOf)" — inputs (household, from, until, asOf, person, mode); bindings (task); promises exactly one record — forms:
@@ -616,7 +693,7 @@ Former "the households of (person)" — inputs (person); bindings (household, na
 ### the preferences of (person) in (household)
 
 Authored path: `HouseholdManagement.ResidentPreferences`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 87.
 - Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 101.
 
 ```former
@@ -646,7 +723,7 @@ Former "the residents of (household)" — inputs (household); bindings (person, 
 
 Authored path: `ChoreAssignments.HouseholdSchedule`.
 - Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 67.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 85.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 83.
 
 ```former
 Former "the schedule of (household) from (from) until (until) at (asOf)" — inputs (household, from, until, asOf); bindings (task); promises exactly one record — forms:
@@ -658,7 +735,7 @@ Former "the schedule of (household) from (from) until (until) at (asOf)" — inp
 ### the workload of (person) in (household)
 
 Authored path: `ChoreAssignments.ResidentWorkload`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 87.
 
 ```former
 Former "the workload of (person) in (household)" — inputs (household, person); bindings (workload); promises exactly one record — forms:
@@ -670,7 +747,7 @@ Former "the workload of (person) in (household)" — inputs (household, person);
 ### the scheduling overview of (household)
 
 Authored path: `ChoreAssignments.HouseholdOverview`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 87.
 
 ```former
 Former "the scheduling overview of (household)" — inputs (household); bindings (person); promises exactly one record — forms:
@@ -680,6 +757,58 @@ Former "the scheduling overview of (household)" — inputs (household); bindings
       person
       preferences: former "the preferences of (person) in (household)" with (household, person)
       … former "the workload of (person) in (household)" with (household, person)
+```
+
+### the swap card for (task) in (household) at (asOf)
+
+Authored path: `TaskSwapping.SwapTask`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 40.
+
+```former
+Former "the swap card for (task) in (household) at (asOf)" — inputs (task, household, asOf); bindings (item, interval, deadline, status, name); promises at most one record — forms:
+  a record of
+    where TaskScheduling._get (task) has (group: household, item)
+    where whether TaskScheduling._get (task) has (interval)
+    where whether TaskScheduling._get (task) has (deadline)
+    where TaskScheduling._status (asOf, task) has (status)
+    where whether ChoreCataloguing._get (chore: item) has (name)
+    deadline
+    interval
+    name
+    status
+    task
+```
+
+### the swap (offer) in (household) at (asOf)
+
+Authored path: `TaskSwapping.SwapDetails`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 40.
+
+```former
+Former "the swap (offer) in (household) at (asOf)" — inputs (offer, household, asOf); bindings (proposer, recipient, offered, requested, status, createdAt, resolvedAt); promises exactly one record — forms:
+  a record of
+    where Trading._get (offer) has (createdAt, group: household, offered, proposer, recipient, requested, status)
+    where whether Trading._get (offer) has (resolvedAt)
+    createdAt
+    offer
+    offered: whether former "the swap card for (task) in (household) at (asOf)" with (asOf, household, task: offered)
+    proposer
+    recipient
+    requested: whether former "the swap card for (task) in (household) at (asOf)" with (asOf, household, task: requested)
+    resolvedAt
+    status
+```
+
+### the swaps of (person) in (household) at (asOf)
+
+Authored path: `TaskSwapping.MySwaps`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 40.
+
+```former
+Former "the swaps of (person) in (household) at (asOf)" — inputs (person, household, asOf); bindings (offer); promises exactly one record — forms:
+  each Trading._offers (group: household, person) has (offer)
+    form a record of
+      … former "the swap (offer) in (household) at (asOf)" with (asOf, household, offer)
 ```
 
 ## Reactions
@@ -948,8 +1077,8 @@ then
 ### ChoreAssignments.GetAvailability
 
 Authored path: `ChoreAssignments.GetAvailability`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 91.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 99.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 97.
 
 ```reaction
 when RequestBoundary.request (household, path: "/assignments/availability", person, requestId, session)
@@ -960,8 +1089,8 @@ then
 ### ChoreAssignments.GetAvailability:availability#2
 
 Authored path: `ChoreAssignments.GetAvailability`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 91.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 99.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 97.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetAvailability
@@ -976,8 +1105,8 @@ then
 ### ChoreAssignments.GetAvailability:denied#2
 
 Authored path: `ChoreAssignments.GetAvailability`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 91.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 99.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 97.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetAvailability
@@ -992,8 +1121,8 @@ then
 ### ChoreAssignments.GetAvailability:missingHousehold#2
 
 Authored path: `ChoreAssignments.GetAvailability`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 91.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 99.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 97.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetAvailability
@@ -1007,8 +1136,8 @@ then
 ### ChoreAssignments.GetAvailability:missingResident#2
 
 Authored path: `ChoreAssignments.GetAvailability`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 91.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 99.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 97.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetAvailability
@@ -1024,8 +1153,8 @@ then
 ### ChoreAssignments.GetHouseholdOverview
 
 Authored path: `ChoreAssignments.GetHouseholdOverview`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 100.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 87.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 98.
 
 ```reaction
 when RequestBoundary.request (household, path: "/assignments/overview", requestId, session)
@@ -1036,8 +1165,8 @@ then
 ### ChoreAssignments.GetHouseholdOverview:denied#2
 
 Authored path: `ChoreAssignments.GetHouseholdOverview`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 100.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 87.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 98.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetHouseholdOverview
@@ -1052,8 +1181,8 @@ then
 ### ChoreAssignments.GetHouseholdOverview:missingHousehold#2
 
 Authored path: `ChoreAssignments.GetHouseholdOverview`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 100.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 87.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 98.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetHouseholdOverview
@@ -1067,8 +1196,8 @@ then
 ### ChoreAssignments.GetHouseholdOverview:overview#2
 
 Authored path: `ChoreAssignments.GetHouseholdOverview`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 100.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 87.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 98.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetHouseholdOverview
@@ -1082,8 +1211,8 @@ then
 ### ChoreAssignments.GetMyTasks
 
 Authored path: `ChoreAssignments.GetMyTasks`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 87.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 97.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 85.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 95.
 
 ```reaction
 when RequestBoundary.request (from, household, mode, path: "/assignments/mine", requestId, session, until)
@@ -1094,8 +1223,8 @@ then
 ### ChoreAssignments.GetMyTasks:denied#2
 
 Authored path: `ChoreAssignments.GetMyTasks`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 87.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 97.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 85.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 95.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetMyTasks
@@ -1110,8 +1239,8 @@ then
 ### ChoreAssignments.GetMyTasks:invalidWindow#2
 
 Authored path: `ChoreAssignments.GetMyTasks`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 87.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 97.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 85.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 95.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetMyTasks
@@ -1128,8 +1257,8 @@ then
 ### ChoreAssignments.GetMyTasks:missingHousehold#2
 
 Authored path: `ChoreAssignments.GetMyTasks`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 87.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 97.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 85.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 95.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetMyTasks
@@ -1143,8 +1272,8 @@ then
 ### ChoreAssignments.GetMyTasks:tasks#2
 
 Authored path: `ChoreAssignments.GetMyTasks`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 87.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 97.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 85.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 95.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetMyTasks
@@ -1162,8 +1291,8 @@ then
 ### ChoreAssignments.GetSchedule
 
 Authored path: `ChoreAssignments.GetSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 85.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 96.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 83.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 94.
 
 ```reaction
 when RequestBoundary.request (from, household, path: "/assignments/schedule", requestId, session, until)
@@ -1174,8 +1303,8 @@ then
 ### ChoreAssignments.GetSchedule:denied#2
 
 Authored path: `ChoreAssignments.GetSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 85.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 96.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 83.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 94.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetSchedule
@@ -1190,8 +1319,8 @@ then
 ### ChoreAssignments.GetSchedule:invalidWindow#2
 
 Authored path: `ChoreAssignments.GetSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 85.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 96.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 83.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 94.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetSchedule
@@ -1208,8 +1337,8 @@ then
 ### ChoreAssignments.GetSchedule:missingHousehold#2
 
 Authored path: `ChoreAssignments.GetSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 85.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 96.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 83.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 94.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetSchedule
@@ -1223,8 +1352,8 @@ then
 ### ChoreAssignments.GetSchedule:schedule#2
 
 Authored path: `ChoreAssignments.GetSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 85.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 96.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 83.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 94.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetSchedule
@@ -1242,8 +1371,8 @@ then
 ### ChoreAssignments.GetTotal
 
 Authored path: `ChoreAssignments.GetTotal`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 91.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 98.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 96.
 
 ```reaction
 when RequestBoundary.request (household, path: "/assignments/total", person, requestId, session)
@@ -1254,8 +1383,8 @@ then
 ### ChoreAssignments.GetTotal:denied#2
 
 Authored path: `ChoreAssignments.GetTotal`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 91.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 98.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 96.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetTotal
@@ -1270,8 +1399,8 @@ then
 ### ChoreAssignments.GetTotal:missingHousehold#2
 
 Authored path: `ChoreAssignments.GetTotal`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 91.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 98.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 96.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetTotal
@@ -1285,8 +1414,8 @@ then
 ### ChoreAssignments.GetTotal:missingResident#2
 
 Authored path: `ChoreAssignments.GetTotal`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 91.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 98.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 96.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetTotal
@@ -1302,8 +1431,8 @@ then
 ### ChoreAssignments.GetTotal:total#2
 
 Authored path: `ChoreAssignments.GetTotal`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 91.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 98.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 96.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetTotal
@@ -3810,6 +3939,588 @@ then
   RequestBoundary.respond (chore, requestId)
 ```
 
+### TaskSwapping.AcceptSwap
+
+Authored path: `TaskSwapping.AcceptSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 21.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 28.
+
+```reaction
+when RequestBoundary.request (household, offer, path: "/swaps/accept", requestId, session)
+then
+  Sessioning.use (session)
+```
+
+### TaskSwapping.AcceptSwap:accepted#2
+
+Authored path: `TaskSwapping.AcceptSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 21.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 28.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.AcceptSwap
+where
+  earlier, RequestBoundary.request (household, offer, path: "/swaps/accept", requestId, session)
+  view "(requester) may swap tasks in (household)" with (household, requester)
+  view "the terms of the pending (offer) in (household)" with (household, offer) has (offered, proposer, recipient: requester, requested)
+  view "(person) holds the open (task) in (household)" with (household, person: proposer, task: offered)
+  view "(person) holds the open (task) in (household)" with (household, person: requester, task: requested)
+  TaskScheduling._isAvailable (person: requester, task: offered) has (available: true)
+  TaskScheduling._isAvailable (person: proposer, task: requested) has (available: true)
+  entries is swapEntries (offered, proposer, recipient: requester, requested)
+then
+  TaskScheduling.setSchedule (entries, group: household)
+```
+
+### TaskSwapping.AcceptSwap:accepted#3
+
+Authored path: `TaskSwapping.AcceptSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 21.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 28.
+
+```reaction
+when TaskScheduling.setSchedule (entries, group: household), asked by TaskSwapping.AcceptSwap:accepted#2
+where
+  earlier, RequestBoundary.request (household, offer, path: "/swaps/accept", requestId, session)
+then
+  Trading.accept (offer)
+```
+
+### TaskSwapping.AcceptSwap:accepted#4
+
+Authored path: `TaskSwapping.AcceptSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 21.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 28.
+
+```reaction
+when Trading.accept (offer), asked by TaskSwapping.AcceptSwap:accepted#3
+where
+  earlier, RequestBoundary.request (household, offer, path: "/swaps/accept", requestId, session)
+then
+  RequestBoundary.respond (offer, requestId)
+```
+
+### TaskSwapping.AcceptSwap:answered#2
+
+Authored path: `TaskSwapping.AcceptSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 21.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 28.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.AcceptSwap
+where
+  earlier, RequestBoundary.request (household, offer, path: "/swaps/accept", requestId, session)
+  view "(requester) may swap tasks in (household)" with (household, requester)
+  Trading._get (offer) has (group: household, recipient: requester)
+  no view "the terms of the pending (offer) in (household)" with (household, offer)
+then
+  RequestBoundary.respond (error: "OFFER_NOT_PENDING", requestId)
+```
+
+### TaskSwapping.AcceptSwap:denied#2
+
+Authored path: `TaskSwapping.AcceptSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 21.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 28.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.AcceptSwap
+where
+  earlier, RequestBoundary.request (household, offer, path: "/swaps/accept", requestId, session)
+  HouseholdManaging._household (household)
+  no view "(requester) may swap tasks in (household)" with (household, requester)
+then
+  RequestBoundary.respond (error: "ACCESS_DENIED", requestId)
+```
+
+### TaskSwapping.AcceptSwap:missingHousehold#2
+
+Authored path: `TaskSwapping.AcceptSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 21.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 28.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.AcceptSwap
+where
+  earlier, RequestBoundary.request (household, offer, path: "/swaps/accept", requestId, session)
+  no HouseholdManaging._household (household)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
+### TaskSwapping.AcceptSwap:missingOffer#2
+
+Authored path: `TaskSwapping.AcceptSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 21.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 28.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.AcceptSwap
+where
+  earlier, RequestBoundary.request (household, offer, path: "/swaps/accept", requestId, session)
+  view "(requester) may swap tasks in (household)" with (household, requester)
+  no Trading._get (offer) has (group: household, recipient: requester)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
+### TaskSwapping.AcceptSwap:offeredChanged#2
+
+Authored path: `TaskSwapping.AcceptSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 21.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 28.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.AcceptSwap
+where
+  earlier, RequestBoundary.request (household, offer, path: "/swaps/accept", requestId, session)
+  view "(requester) may swap tasks in (household)" with (household, requester)
+  view "the terms of the pending (offer) in (household)" with (household, offer) has (offered, proposer, recipient: requester)
+  no view "(person) holds the open (task) in (household)" with (household, person: proposer, task: offered)
+then
+  RequestBoundary.respond (error: "SWAP_OUT_OF_DATE", requestId)
+```
+
+### TaskSwapping.AcceptSwap:proposerUnavailable#2
+
+Authored path: `TaskSwapping.AcceptSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 21.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 28.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.AcceptSwap
+where
+  earlier, RequestBoundary.request (household, offer, path: "/swaps/accept", requestId, session)
+  view "(requester) may swap tasks in (household)" with (household, requester)
+  view "the terms of the pending (offer) in (household)" with (household, offer) has (offered, proposer, recipient: requester, requested)
+  view "(person) holds the open (task) in (household)" with (household, person: proposer, task: offered)
+  view "(person) holds the open (task) in (household)" with (household, person: requester, task: requested)
+  TaskScheduling._isAvailable (person: requester, task: offered) has (available: true)
+  TaskScheduling._isAvailable (person: proposer, task: requested) has (available: false)
+then
+  RequestBoundary.respond (error: "PERSON_NOT_AVAILABLE", requestId)
+```
+
+### TaskSwapping.AcceptSwap:recipientUnavailable#2
+
+Authored path: `TaskSwapping.AcceptSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 21.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 28.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.AcceptSwap
+where
+  earlier, RequestBoundary.request (household, offer, path: "/swaps/accept", requestId, session)
+  view "(requester) may swap tasks in (household)" with (household, requester)
+  view "the terms of the pending (offer) in (household)" with (household, offer) has (offered, proposer, recipient: requester, requested)
+  view "(person) holds the open (task) in (household)" with (household, person: proposer, task: offered)
+  view "(person) holds the open (task) in (household)" with (household, person: requester, task: requested)
+  TaskScheduling._isAvailable (person: requester, task: offered) has (available: false)
+then
+  RequestBoundary.respond (error: "PERSON_NOT_AVAILABLE", requestId)
+```
+
+### TaskSwapping.AcceptSwap:requestedChanged#2
+
+Authored path: `TaskSwapping.AcceptSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 21.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 28.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.AcceptSwap
+where
+  earlier, RequestBoundary.request (household, offer, path: "/swaps/accept", requestId, session)
+  view "(requester) may swap tasks in (household)" with (household, requester)
+  view "the terms of the pending (offer) in (household)" with (household, offer) has (offered, proposer, recipient: requester, requested)
+  view "(person) holds the open (task) in (household)" with (household, person: proposer, task: offered)
+  no view "(person) holds the open (task) in (household)" with (household, person: requester, task: requested)
+then
+  RequestBoundary.respond (error: "SWAP_OUT_OF_DATE", requestId)
+```
+
+### TaskSwapping.DeclineSwap
+
+Authored path: `TaskSwapping.DeclineSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 25.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 29.
+
+```reaction
+when RequestBoundary.request (household, offer, path: "/swaps/decline", requestId, session)
+then
+  Sessioning.use (session)
+```
+
+### TaskSwapping.DeclineSwap:answered#2
+
+Authored path: `TaskSwapping.DeclineSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 25.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 29.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.DeclineSwap
+where
+  earlier, RequestBoundary.request (household, offer, path: "/swaps/decline", requestId, session)
+  view "(requester) may swap tasks in (household)" with (household, requester)
+  Trading._get (offer) has (group: household, recipient: requester)
+then
+  Trading.decline (offer)
+```
+
+### TaskSwapping.DeclineSwap:answered#3
+
+Authored path: `TaskSwapping.DeclineSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 25.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 29.
+
+```reaction
+when Trading.decline (offer), asked by TaskSwapping.DeclineSwap:answered#2
+where
+  earlier, RequestBoundary.request (household, offer, path: "/swaps/decline", requestId, session)
+then
+  RequestBoundary.respond (offer, requestId)
+```
+
+### TaskSwapping.DeclineSwap:denied#2
+
+Authored path: `TaskSwapping.DeclineSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 25.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 29.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.DeclineSwap
+where
+  earlier, RequestBoundary.request (household, offer, path: "/swaps/decline", requestId, session)
+  HouseholdManaging._household (household)
+  no view "(requester) may swap tasks in (household)" with (household, requester)
+then
+  RequestBoundary.respond (error: "ACCESS_DENIED", requestId)
+```
+
+### TaskSwapping.DeclineSwap:missingHousehold#2
+
+Authored path: `TaskSwapping.DeclineSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 25.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 29.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.DeclineSwap
+where
+  earlier, RequestBoundary.request (household, offer, path: "/swaps/decline", requestId, session)
+  no HouseholdManaging._household (household)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
+### TaskSwapping.DeclineSwap:missingOffer#2
+
+Authored path: `TaskSwapping.DeclineSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 25.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 29.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.DeclineSwap
+where
+  earlier, RequestBoundary.request (household, offer, path: "/swaps/decline", requestId, session)
+  view "(requester) may swap tasks in (household)" with (household, requester)
+  no Trading._get (offer) has (group: household, recipient: requester)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
+### TaskSwapping.ListSwaps
+
+Authored path: `TaskSwapping.ListSwaps`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 40.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 43.
+
+```reaction
+when RequestBoundary.request (household, path: "/swaps/mine", requestId, session)
+then
+  Sessioning.use (session)
+```
+
+### TaskSwapping.ListSwaps:denied#2
+
+Authored path: `TaskSwapping.ListSwaps`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 40.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 43.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.ListSwaps
+where
+  earlier, RequestBoundary.request (household, path: "/swaps/mine", requestId, session)
+  HouseholdManaging._household (household)
+  no view "(requester) may swap tasks in (household)" with (household, requester)
+then
+  RequestBoundary.respond (error: "ACCESS_DENIED", requestId)
+```
+
+### TaskSwapping.ListSwaps:missingHousehold#2
+
+Authored path: `TaskSwapping.ListSwaps`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 40.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 43.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.ListSwaps
+where
+  earlier, RequestBoundary.request (household, path: "/swaps/mine", requestId, session)
+  no HouseholdManaging._household (household)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
+### TaskSwapping.ListSwaps:swaps#2
+
+Authored path: `TaskSwapping.ListSwaps`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 40.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 43.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.ListSwaps
+where
+  asOf is the current flow's instant
+  earlier, RequestBoundary.request (household, path: "/swaps/mine", requestId, session)
+  view "(requester) may swap tasks in (household)" with (household, requester)
+then
+  RequestBoundary.respond (requestId, swaps: former "the swaps of (person) in (household) at (asOf)" with (asOf, household, person: requester))
+```
+
+### TaskSwapping.ProposeSwap
+
+Authored path: `TaskSwapping.ProposeSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 9.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 14.
+
+```reaction
+when RequestBoundary.request (household, offered, path: "/swaps/propose", requestId, requested, session)
+then
+  Sessioning.use (session)
+```
+
+### TaskSwapping.ProposeSwap:denied#2
+
+Authored path: `TaskSwapping.ProposeSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 9.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 14.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.ProposeSwap
+where
+  earlier, RequestBoundary.request (household, offered, path: "/swaps/propose", requestId, requested, session)
+  HouseholdManaging._household (household)
+  no view "(requester) may swap tasks in (household)" with (household, requester)
+then
+  RequestBoundary.respond (error: "ACCESS_DENIED", requestId)
+```
+
+### TaskSwapping.ProposeSwap:missingHousehold#2
+
+Authored path: `TaskSwapping.ProposeSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 9.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 14.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.ProposeSwap
+where
+  earlier, RequestBoundary.request (household, offered, path: "/swaps/propose", requestId, requested, session)
+  no HouseholdManaging._household (household)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
+### TaskSwapping.ProposeSwap:notTheirTask#2
+
+Authored path: `TaskSwapping.ProposeSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 9.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 14.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.ProposeSwap
+where
+  earlier, RequestBoundary.request (household, offered, path: "/swaps/propose", requestId, requested, session)
+  view "(requester) may swap tasks in (household)" with (household, requester)
+  view "(person) holds the open (task) in (household)" with (household, person: requester, task: offered)
+  no view "the holder of the open (task) in (household)" with (household, task: requested)
+then
+  RequestBoundary.respond (error: "SWAP_TASK_INVALID", requestId)
+```
+
+### TaskSwapping.ProposeSwap:notYourTask#2
+
+Authored path: `TaskSwapping.ProposeSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 9.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 14.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.ProposeSwap
+where
+  earlier, RequestBoundary.request (household, offered, path: "/swaps/propose", requestId, requested, session)
+  view "(requester) may swap tasks in (household)" with (household, requester)
+  no view "(person) holds the open (task) in (household)" with (household, person: requester, task: offered)
+then
+  RequestBoundary.respond (error: "SWAP_TASK_INVALID", requestId)
+```
+
+### TaskSwapping.ProposeSwap:proposed#2
+
+Authored path: `TaskSwapping.ProposeSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 9.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 14.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.ProposeSwap
+where
+  earlier, RequestBoundary.request (household, offered, path: "/swaps/propose", requestId, requested, session)
+  view "(requester) may swap tasks in (household)" with (household, requester)
+  view "(person) holds the open (task) in (household)" with (household, person: requester, task: offered)
+  view "the holder of the open (task) in (household)" with (household, task: requested) has (holder: recipient)
+  TaskScheduling._isAvailable (person: requester, task: requested) has (available: true)
+  TaskScheduling._isAvailable (person: recipient, task: offered) has (available: true)
+then
+  Trading.propose (group: household, offered, proposer: requester, recipient, requested)
+```
+
+### TaskSwapping.ProposeSwap:proposed#3
+
+Authored path: `TaskSwapping.ProposeSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 9.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 14.
+
+```reaction
+when Trading.propose (group: household, offered, proposer: requester, recipient, requested, offer), asked by TaskSwapping.ProposeSwap:proposed#2
+where
+  earlier, RequestBoundary.request (household, offered, path: "/swaps/propose", requestId, requested, session)
+then
+  RequestBoundary.respond (offer, requestId)
+```
+
+### TaskSwapping.ProposeSwap:proposerUnavailable#2
+
+Authored path: `TaskSwapping.ProposeSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 9.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 14.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.ProposeSwap
+where
+  earlier, RequestBoundary.request (household, offered, path: "/swaps/propose", requestId, requested, session)
+  view "(requester) may swap tasks in (household)" with (household, requester)
+  view "(person) holds the open (task) in (household)" with (household, person: requester, task: offered)
+  view "the holder of the open (task) in (household)" with (household, task: requested)
+  TaskScheduling._isAvailable (person: requester, task: requested) has (available: false)
+then
+  RequestBoundary.respond (error: "PERSON_NOT_AVAILABLE", requestId)
+```
+
+### TaskSwapping.ProposeSwap:recipientUnavailable#2
+
+Authored path: `TaskSwapping.ProposeSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 9.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 14.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.ProposeSwap
+where
+  earlier, RequestBoundary.request (household, offered, path: "/swaps/propose", requestId, requested, session)
+  view "(requester) may swap tasks in (household)" with (household, requester)
+  view "(person) holds the open (task) in (household)" with (household, person: requester, task: offered)
+  view "the holder of the open (task) in (household)" with (household, task: requested) has (holder: recipient)
+  TaskScheduling._isAvailable (person: requester, task: requested) has (available: true)
+  TaskScheduling._isAvailable (person: recipient, task: offered) has (available: false)
+then
+  RequestBoundary.respond (error: "PERSON_NOT_AVAILABLE", requestId)
+```
+
+### TaskSwapping.WithdrawSwap
+
+Authored path: `TaskSwapping.WithdrawSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 25.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 30.
+
+```reaction
+when RequestBoundary.request (household, offer, path: "/swaps/withdraw", requestId, session)
+then
+  Sessioning.use (session)
+```
+
+### TaskSwapping.WithdrawSwap:answered#2
+
+Authored path: `TaskSwapping.WithdrawSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 25.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 30.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.WithdrawSwap
+where
+  earlier, RequestBoundary.request (household, offer, path: "/swaps/withdraw", requestId, session)
+  view "(requester) may swap tasks in (household)" with (household, requester)
+  Trading._get (offer) has (group: household, proposer: requester)
+then
+  Trading.withdraw (offer)
+```
+
+### TaskSwapping.WithdrawSwap:answered#3
+
+Authored path: `TaskSwapping.WithdrawSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 25.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 30.
+
+```reaction
+when Trading.withdraw (offer), asked by TaskSwapping.WithdrawSwap:answered#2
+where
+  earlier, RequestBoundary.request (household, offer, path: "/swaps/withdraw", requestId, session)
+then
+  RequestBoundary.respond (offer, requestId)
+```
+
+### TaskSwapping.WithdrawSwap:denied#2
+
+Authored path: `TaskSwapping.WithdrawSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 25.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 30.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.WithdrawSwap
+where
+  earlier, RequestBoundary.request (household, offer, path: "/swaps/withdraw", requestId, session)
+  HouseholdManaging._household (household)
+  no view "(requester) may swap tasks in (household)" with (household, requester)
+then
+  RequestBoundary.respond (error: "ACCESS_DENIED", requestId)
+```
+
+### TaskSwapping.WithdrawSwap:missingHousehold#2
+
+Authored path: `TaskSwapping.WithdrawSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 25.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 30.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.WithdrawSwap
+where
+  earlier, RequestBoundary.request (household, offer, path: "/swaps/withdraw", requestId, session)
+  no HouseholdManaging._household (household)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
+### TaskSwapping.WithdrawSwap:missingOffer#2
+
+Authored path: `TaskSwapping.WithdrawSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 25.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 30.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.WithdrawSwap
+where
+  earlier, RequestBoundary.request (household, offer, path: "/swaps/withdraw", requestId, session)
+  view "(requester) may swap tasks in (household)" with (household, requester)
+  no Trading._get (offer) has (group: household, proposer: requester)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
 ### Users.Register:accepted
 
 Authored path: `Users.Register`.
@@ -4028,6 +4739,11 @@ not listed here have no explicit input contract.
 - `/households/residents` — requires `household`, `session`
 - `/households/residents/add` — requires `household`, `person`, `session`
 - `/households/residents/remove` — requires `household`, `person`, `session`
+- `/swaps/accept` — requires `session`, `household`, `offer`
+- `/swaps/decline` — requires `session`, `household`, `offer`
+- `/swaps/mine` — requires `session`, `household`
+- `/swaps/propose` — requires `session`, `household`, `offered`, `requested`
+- `/swaps/withdraw` — requires `session`, `household`, `offer`
 - `/user/login` — requires `password`, `username`
 - `/user/logout` — requires `session`
 - `/user/me` — requires `session`

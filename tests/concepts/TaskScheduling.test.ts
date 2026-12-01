@@ -182,6 +182,25 @@ describe("TaskScheduling availability and manual scheduling", () => {
   });
 });
 
+describe("TaskScheduling availability check", () => {
+  test("reports whether a person's availability covers a task's interval", async () => {
+    const concept = new TaskSchedulingConcept(database);
+    const group = "availability-check";
+    const { task } = await concept.add({ group, ...definition, interval: interval(2, 4) });
+    const { task: deadlineOnly } = await concept.add({ group, ...definition, deadline: at(5) });
+    expect(await concept._isAvailable({ task, person: "alice" })).toEqual({ available: false });
+    await concept.addAvailability({ group, person: "alice", ...interval(1, 3) });
+    expect(await concept._isAvailable({ task, person: "alice" })).toEqual({ available: false });
+    await concept.addAvailability({ group, person: "alice", ...interval(3, 4) });
+    expect(await concept._isAvailable({ task, person: "alice" })).toEqual({ available: true });
+    expect(await concept._isAvailable({ task, person: "bob" })).toEqual({ available: false });
+    await concept.addAvailability({ group: "elsewhere", person: "bob", ...interval(0, 10) });
+    expect(await concept._isAvailable({ task, person: "bob" })).toEqual({ available: false });
+    expect(await concept._isAvailable({ task: deadlineOnly, person: "alice" })).toEqual({ available: false });
+    expect(await concept._isAvailable({ task: "missing", person: "alice" })).toEqual({ available: false });
+  });
+});
+
 describe("TaskScheduling automatic scheduling", () => {
   test("balances workload with preferences, preserves manual and completed work, and resets automatic work", async () => {
     const concept = new TaskSchedulingConcept(database);
