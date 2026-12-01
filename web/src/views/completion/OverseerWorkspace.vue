@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { submissionBaselineImage } from "../../api/completion.ts";
 import PhotoBox from "../../components/completion/PhotoBox.vue";
 import type { useOverseerWorkspace } from "../../composables/useOverseerWorkspace.ts";
 import type { ReviewStatus } from "../../types/review.ts";
+import PreferencesOverview from "../preferences/PreferencesOverview.vue";
 import { statusOf } from "./reviewStatus.ts";
 import { useHouseholdWorkspace } from "../../router/householdWorkspace.ts";
 import { useSession } from "../../composables/useSession.ts";
@@ -16,6 +18,10 @@ const {
   pending, reviewed, filter, queue, selected, chore, choresById, selectAttempt, showQueue,
   note, noteError, noteField, saveReview,
 } = workspace;
+
+const isOverseer = computed(() => homes.value.some(
+  home => home.household === household.value && home.overseer === me.value?.user,
+));
 
 const statusLabels: Record<ReviewStatus | "unsubmitted", string> = {
   pending: "Pending review",
@@ -41,7 +47,7 @@ const dateTime = new Intl.DateTimeFormat("en-US", {
         <p class="page-description">
           Compare resident photos with the baseline before making a decision.
         </p>
-        <nav v-if="homes.some(home => home.household === household && home.overseer === me?.user)" class="household-shortcuts" aria-label="Household workspace">
+        <nav v-if="isOverseer" class="household-shortcuts" aria-label="Household workspace">
           <button type="button" class="button button-primary" @click="householdWorkspace.open('catalog')">Manage Chores</button>
           <button type="button" class="button button-secondary" @click="householdWorkspace.open('calendar')">Manage Calendar</button>
         </nav>
@@ -58,6 +64,7 @@ const dateTime = new Intl.DateTimeFormat("en-US", {
       <label>Add member by ID <input v-model="memberId" autocomplete="off" required /></label>
       <button type="submit" :disabled="busy || saving">Add member</button>
     </form>
+    <PreferencesOverview v-if="isOverseer" :key="household" :household="household" />
     <p v-if="problem" role="alert">{{ problem }}</p>
     <p v-if="busy" role="status">Loading…</p>
     <div v-else class="review-layout">

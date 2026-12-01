@@ -8,7 +8,7 @@
 // These changes are currently in-progress.
 import * as mock from "./residentMockData.ts";
 import type {
-  Attempt, AvailabilityBlock, AvailabilityChange, Person, Preference, SwapOverview, SwapRequest, Task, TaskDetail, TaskStatus, TaskSummary,
+  Attempt, AvailabilityBlock, AvailabilityChange, Person, SwapOverview, SwapRequest, Task, TaskDetail, TaskStatus, TaskSummary,
 } from "../types/resident.ts";
 import { api } from "./client.ts";
 import { useSession } from "../composables/useSession.ts";
@@ -207,20 +207,6 @@ export async function removeAvailability(change: AvailabilityChange): Promise<vo
     }
     mock.availability.splice(0, mock.availability.length, ...next);
   }
-}
-
-/** Chores with the resident's 1–10 rating (or null) and the household average. */
-export async function getPreferences(): Promise<Preference[]> {
-  // The sample screen uses numeric ratings and averages. The backend exposes per-chore levels.
-  await delay();
-  return clone(mock.preferences);
-}
-
-export async function setPreference(choreId: string, rating: number | null): Promise<void> {
-  // The sample screen uses null to clear a rating. The preference endpoint uses NEUTRAL.
-  await delay();
-  const pref = mock.preferences.find((p) => p.choreId === choreId);
-  if (pref) pref.rating = rating;
 }
 
 const DAY = 86_400_000;

@@ -50,7 +50,7 @@ const screenKey = computed(() => `${nav.tab.value}:${JSON.stringify(screen.value
         <MyTasksScreen v-if="screen.name === 'tasks'" />
         <CalendarScreen v-else-if="screen.name === 'calendar'" />
         <AvailabilityScreen v-else-if="screen.name === 'availability'" />
-        <PreferencesScreen v-else-if="screen.name === 'prefs'" />
+        <PreferencesScreen v-else-if="screen.name === 'prefs'" :key="household" />
         <SwapsScreen v-else-if="screen.name === 'swaps'" />
         <TaskDetailScreen v-else-if="screen.name === 'task'" :task-id="screen.taskId" :calendar-preview="screen.calendarPreview" />
         <PhotoPreviewScreen

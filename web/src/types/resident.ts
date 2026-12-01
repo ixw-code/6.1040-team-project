@@ -60,15 +60,6 @@ export interface AvailabilityChange {
   repeat: Repeat;
 }
 
-export interface Preference {
-  choreId: string;
-  chore: string;
-  /** 1–10, or null when the resident hasn't rated it. */
-  rating: number | null;
-  /** Household average, shown when unrated. */
-  average: number;
-}
-
 /** Enough of a task to draw it on a swap card. */
 export interface TaskSummary {
   id: string;

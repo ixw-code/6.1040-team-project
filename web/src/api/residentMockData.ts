@@ -1,6 +1,6 @@
 // Placeholder household used until the backend endpoints exist. Dates are relative to today,
 // so the screens always look current. Delete this file once residentApi.ts stops importing it.
-import type { AvailabilityBlock, Person, Preference, SwapRequest, Task, TaskSummary } from "../types/resident.ts";
+import type { AvailabilityBlock, Person, SwapRequest, Task, TaskSummary } from "../types/resident.ts";
 
 const day0 = new Date();
 day0.setHours(0, 0, 0, 0);
@@ -103,12 +103,6 @@ export const availability: AvailabilityBlock[] = Object.entries(pattern).flatMap
     id: `av-${personId}-${d}-${i}`, personId, start: at(d, s), end: at(d, e),
   }))).flat(),
 );
-
-const averages = [6.2, 4.8, 5.5, 3.1, 4.0, 2.7, 2.3, 5.0, 6.8, 4.4, 8.1, 7.3];
-export const preferences: Preference[] = [
-  "Load dishwasher", "Empty dish rack", "Wipe counters", "Take out trash", "Take out recycling", "Clean bathroom sink",
-  "Scrub shower", "Mop kitchen", "Vacuum living room", "Clean microwave", "Water plants", "Restock paper towels",
-].map((chore, i) => ({ choreId: `c-${i}`, chore, rating: null, average: averages[i]! }));
 
 export function summary(task: Task): TaskSummary {
   return { id: task.id, title: task.title, due: task.due, status: task.status, ownerId: task.ownerId };
