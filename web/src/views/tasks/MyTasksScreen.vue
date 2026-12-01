@@ -7,8 +7,10 @@ import { getMyTasks } from "../../api/resident.ts";
 import type { Task } from "../../types/resident.ts";
 import { api } from "../../api/client.ts";
 import { useSession } from "../../composables/useSession.ts";
+import { useHouseholdWorkspace } from "../../router/householdWorkspace.ts";
 
 const nav = useNav();
+const householdWorkspace = useHouseholdWorkspace();
 const tasks = ref<Task[] | null>(null);
 const failed = ref(false);
 const householdName = ref("Your household");
@@ -35,6 +37,10 @@ onMounted(async () => {
     <header>
       <h1 class="rs-title rs-heading">My Tasks</h1>
       <p class="rs-body-text">{{ householdName }} · this week</p>
+      <nav class="household-shortcuts" aria-label="Household workspace">
+        <button type="button" class="rs-pill rs-hand" @click="householdWorkspace.open('catalog')">View Chores</button>
+        <button type="button" class="rs-pill rs-pill--light rs-hand" @click="householdWorkspace.open('calendar')">View Calendar</button>
+      </nav>
     </header>
 
     <p v-if="failed" class="rs-status-line rs-hand rs-error">Couldn't load your tasks. Try again.</p>

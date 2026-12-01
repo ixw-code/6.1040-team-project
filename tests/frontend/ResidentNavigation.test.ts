@@ -1,0 +1,22 @@
+import { expect, test } from "bun:test";
+import { calendarProofNav, useNav } from "../../web/src/router/residentNavigation.ts";
+
+test("calendar proof uses the resident task and photo screens without changing the dashboard stack", () => {
+  const dashboard = useNav();
+  calendarProofNav.go({ name: "task", taskId: "task-1" });
+  expect(calendarProofNav.backLabel.value).toBe("Calendar");
+
+  calendarProofNav.go({
+    name: "photo",
+    taskId: "task-1",
+    file: new File([], "proof.jpg"),
+    baseline: null,
+    criteria: "",
+  });
+  calendarProofNav.back();
+  expect(calendarProofNav.current.value).toEqual({ name: "task", taskId: "task-1" });
+
+  calendarProofNav.back();
+  expect(calendarProofNav.isTabScreen.value).toBe(true);
+  expect(dashboard.current.value).toEqual({ name: "tasks" });
+});

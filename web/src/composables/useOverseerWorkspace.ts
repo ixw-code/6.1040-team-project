@@ -15,7 +15,7 @@ export function useOverseerWorkspace(role: Ref<"overseer" | "resident">) {
   const noteError = ref("");
   const noteField = ref<HTMLTextAreaElement>();
   const announcement = ref("");
-  const homes = ref<{ household: string; name: string }[]>([]);
+  const homes = ref<{ household: string; name: string; overseer: string }[]>([]);
   const choresById = ref<Record<string, Pick<Chore, "title" | "resident" | "initials" | "criteria">>>({});
   const busy = ref(false);
   const saving = ref(false);
@@ -80,7 +80,7 @@ export function useOverseerWorkspace(role: Ref<"overseer" | "resident">) {
       const name = householdName.value.trim();
       const result = await api.households.create({ name });
       if ("error" in result) throw new Error(result.error);
-      homes.value = [...homes.value, { household: result.household, name }];
+      homes.value = [...homes.value, { household: result.household, name, overseer: me.value?.user ?? "" }];
       household.value = result.household;
       householdName.value = "";
     } catch (error) {

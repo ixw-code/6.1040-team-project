@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { MongoClient } from "mongodb";
 import {
   TaskSchedulingConcept, TaskNotFound, TaskWeightInvalid, TaskIntervalInvalid,
-  TaskStatusConflict, AvailabilityNotFound, PersonNotAvailable, ScheduleEntriesInvalid,
+  TaskStatusConflict, AvailabilityNotFound, ScheduleEntriesInvalid,
   ScheduleWindowInvalid, PreferencesInvalid, CompletionTimeInvalid,
 } from "../../src/concepts/TaskScheduling/TaskScheduling.ts";
 import { useMongoTestDb } from "../helpers/mongo.ts";
@@ -17,7 +17,7 @@ describe("TaskScheduling task lifecycle", () => {
     const concept = new TaskSchedulingConcept(database);
     const { task } = await concept.add({ group: "lifecycle", ...definition, interval: interval(2, 4) });
     expect(await concept._get({ task })).toEqual([{
-      group: "lifecycle", ...definition, interval: interval(2, 4), deadline: at(4),
+      group: "lifecycle", ...definition, interval: interval(2, 4),
     }]);
     await expect(concept.updateDeadline({ task, deadline: at(3) })).rejects.toBeInstanceOf(TaskIntervalInvalid);
     await concept.updateDeadline({ task, deadline: at(6) });
@@ -112,7 +112,7 @@ describe("TaskScheduling task lifecycle", () => {
 });
 
 describe("TaskScheduling availability and manual scheduling", () => {
-  test("joins touching availability intervals and clears only affected incomplete assignments", async () => {
+  test("joins touching availability intervals and retains manual assignments when availability is removed", async () => {
     const group = "availability";
     const person = "alice";
     const concept = new TaskSchedulingConcept(database);
@@ -127,9 +127,9 @@ describe("TaskScheduling availability and manual scheduling", () => {
     const { task: stillCovered } = await concept.add({ group, ...definition, interval: interval(3, 4) });
     await concept.setSchedule({ group, entries: [task, done, stillCovered].map((task) => ({ task, assignee: person })) });
     await concept.complete({ task: done, completedBy: person, completedAt: at(4) });
-    expect(await concept.removeAvailability({ availability: left })).toEqual({ freed: [{ task }] });
+    expect(await concept.removeAvailability({ availability: left })).toEqual({ freed: [] });
     await expect(concept.removeAvailability({ availability: left })).rejects.toBeInstanceOf(AvailabilityNotFound);
-    expect(await concept.removePerson({ group, person })).toEqual({ freed: [{ task: stillCovered }] });
+    expect(await concept.removePerson({ group, person })).toEqual({ freed: [{ task }, { task: stillCovered }] });
     expect(await concept.removePerson({ group, person })).toEqual({ freed: [] });
     expect(await concept._availability({ group, person })).toEqual([]);
     expect((await concept._get({ task: done }))[0]).toMatchObject({ completedBy: person, assignee: person, source: "MANUAL" });
@@ -137,6 +137,18 @@ describe("TaskScheduling availability and manual scheduling", () => {
     await concept.uncomplete({ task: done });
     expect((await concept._get({ task: done }))[0].assignee).toBeUndefined();
     expect(await concept._workload({ group, person })).toEqual({ workload: 0 });
+  });
+
+  test("keeps an interval-only task without a deadline and allows manual assignment without availability", async () => {
+    const concept = new TaskSchedulingConcept(database);
+    const group = "manual-no-availability";
+    const { task } = await concept.add({ group, ...definition, interval: interval(2, 3) });
+    await concept.setSchedule({ group, entries: [{ task, assignee: "alice" }] });
+    await concept.updateInterval({ task, interval: interval(4, 5) });
+    const [row] = await concept._get({ task });
+    expect(row.deadline).toBeUndefined();
+    expect(row).toMatchObject({ interval: interval(4, 5), assignee: "alice", source: "MANUAL" });
+    expect((await concept._completionContext({ task }))[0]?.dueAt).toEqual(at(5));
   });
 
   test("refuses a whole batch and supports manual reassignments and unassignment", async () => {
@@ -148,8 +160,6 @@ describe("TaskScheduling availability and manual scheduling", () => {
     const { task: other } = await concept.add({ group, ...definition, interval: interval(4, 5) });
     const { task: unscheduled } = await concept.add({ group, ...definition, deadline: at(6) });
     const first = { task, assignee: "alice" };
-    await expect(concept.setSchedule({ group, entries: [first, { task: other, assignee: "bob" }] }))
-      .rejects.toBeInstanceOf(PersonNotAvailable);
     await expect(concept.setSchedule({ group, entries: [first, { task: "missing" }] }))
       .rejects.toBeInstanceOf(TaskNotFound);
     await expect(concept.setSchedule({ group, entries: [first, { task: unscheduled }] }))
@@ -161,7 +171,7 @@ describe("TaskScheduling availability and manual scheduling", () => {
     await concept.setSchedule({ group, entries: [{ task, assignee: "bob" }] });
     expect((await concept._get({ task }))[0]).toMatchObject({ assignee: "bob", source: "MANUAL" });
     await concept.updateInterval({ task, interval: interval(4, 5) });
-    expect((await concept._get({ task }))[0].source).toBeUndefined();
+    expect((await concept._get({ task }))[0]).toMatchObject({ assignee: "bob", source: "MANUAL" });
     await concept.setSchedule({ group, entries: [first] });
     expect(await concept.setSchedule({ group, entries: [{ task }] })).toEqual({ entries: [{ task }] });
     await concept.setSchedule({ group, entries: [first] });
@@ -245,11 +255,11 @@ describe("TaskScheduling automatic scheduling", () => {
       second.addAvailability({ group, person: "alice", ...interval(1, 4) }),
     ]);
     const [assignment, removal] = await Promise.allSettled([
-      first.setSchedule({ group, entries: [{ task, assignee: "alice" }] }),
+      first.autoSchedule({ group, from: at(1), until: at(4), people: [{ person: "alice" }], preferences: [], onlyUnassigned: true }),
       second.removeAvailability({ availability }),
     ]);
     expect(removal.status).toBe("fulfilled");
-    if (assignment.status === "rejected") expect(assignment.reason).toBeInstanceOf(PersonNotAvailable);
+    expect(assignment.status).toBe("fulfilled");
     const client = new MongoClient(process.env.MONGODB_URI!);
     try {
       const reader = new TaskSchedulingConcept(() => client.db(database().databaseName));

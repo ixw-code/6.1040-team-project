@@ -74,6 +74,14 @@ HouseholdManagement.SetPreference at /households/preferences/set
 
 ## Removing chores
 
+The [GetChores endpoint](reaction:HouseholdManagement.GetChores) lists reusable chore definitions for a household resident through the [HouseholdChores former](former:HouseholdManagement.HouseholdChores). The overseer uses the [CreateChore endpoint](reaction:HouseholdManagement.CreateChore) and [UpdateChore endpoint](reaction:HouseholdManagement.UpdateChore) to maintain definitions. Both check oversight and category ownership before invoking ChoreCataloguing. Updating a chore applies its details, difficulty, requirements, and references in order; a later refusal can leave earlier updates saved. A missing household, category, or chore returns `NOT_FOUND`; invalid names and difficulty are refused by ChoreCataloguing.
+
+```endpoints
+HouseholdManagement.GetChores at /households/chores
+HouseholdManagement.CreateChore at /households/chores/create
+HouseholdManagement.UpdateChore at /households/chores/update
+```
+
 The [RemoveChore endpoint](reaction:HouseholdManagement.RemoveChore) checks overseer access and chore ownership before it invokes `ChoreCataloguing.remove`. A missing or foreign chore returns `NOT_FOUND`. The [ClearRemovedChorePreferences reaction](reaction:HouseholdManagement.ClearRemovedChorePreferences) clears choices for the removed chore. Existing tasks retain their snapshots.
 
 ```endpoints

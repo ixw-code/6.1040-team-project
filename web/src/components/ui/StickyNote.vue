@@ -1,14 +1,36 @@
 <script setup lang="ts">
-// A pinned post-it. Renders as a <button> when clickable so it's keyboard reachable.
-withDefaults(defineProps<{
+import { computed, onBeforeUnmount, onMounted, ref, useId } from "vue";
+import { pinOffset } from "../resident/display.ts";
+
+const fallbackPinKey = useId();
+const props = withDefaults(defineProps<{
   color: string;
   tilt?: string;
   /** Square note (My Tasks, swaps). Calendar notes stretch to their slot instead. */
   square?: boolean;
   clickable?: boolean;
   pin?: boolean;
+  pinKey?: string;
   label?: string;
 }>(), { tilt: "0deg", square: false, clickable: false, pin: true, label: undefined });
+
+const note = ref<HTMLElement>();
+const longestSide = ref(0);
+let sizeObserver: ResizeObserver | undefined;
+const rotation = computed(() => {
+  const angle = Number.parseFloat(props.tilt) || 0;
+  const sizeScale = longestSide.value > 240 ? 240 / longestSide.value : 1;
+  return `rotate(${angle * sizeScale}deg)`;
+});
+
+onMounted(() => {
+  if (!note.value) return;
+  sizeObserver = new ResizeObserver(([entry]) => {
+    longestSide.value = Math.max(entry.contentRect.width, entry.contentRect.height);
+  });
+  sizeObserver.observe(note.value);
+});
+onBeforeUnmount(() => sizeObserver?.disconnect());
 
 defineEmits<{ open: [] }>();
 </script>
@@ -17,9 +39,10 @@ defineEmits<{ open: [] }>();
   <component
     :is="clickable ? 'button' : 'div'"
     :type="clickable ? 'button' : undefined"
+    ref="note"
     class="note rs-hand"
     :class="{ square, clickable }"
-    :style="{ background: color, transform: `rotate(${tilt})` }"
+    :style="{ background: color, transform: rotation, '--pin-offset': pinOffset(pinKey ?? fallbackPinKey) }"
     :aria-label="label"
     @click="clickable && $emit('open')"
   >
@@ -50,5 +73,11 @@ defineEmits<{ open: [] }>();
 .square { aspect-ratio: 1; }
 .clickable { cursor: pointer; }
 .clickable:hover { box-shadow: 0 9px 14px rgba(0, 0, 0, .35); }
-.pin { position: absolute; top: -6px; left: 50%; margin-left: -9px; }
+.pin {
+  position: absolute;
+  z-index: 20;
+  top: -6px;
+  left: calc(50% + var(--pin-offset));
+  margin-left: -9px;
+}
 </style>
