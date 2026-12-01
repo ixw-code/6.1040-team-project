@@ -34,6 +34,33 @@ function setup() {
 }
 
 describe("HouseholdManagement HTTP", () => {
+  test("catalog endpoints scope reads and edits to household members and overseer", async () => {
+    const { post, register } = setup();
+    const overseer = await register();
+    const resident = await register();
+    const outsider = await register();
+    const created = await post("/households/create", { name: "Catalog home" }, overseer.cookie);
+    expect(created.status).toBe(200);
+    const { household } = created.body;
+    await post("/households/residents/add", { household, person: resident.person }, overseer.cookie);
+    const categoryResult = await post("/households/categories/add", { household, name: "Kitchen" }, overseer.cookie);
+    const category = categoryResult.body.category;
+    const fields = { name: "Dishes", category, difficulty: 2, description: "Wash dishes", requirements: ["Rinse"], references: [] };
+    expect(await post("/households/chores", { household }, outsider.cookie)).toMatchObject({ status: 403 });
+    expect(await post("/households/chores/create", { household, ...fields }, resident.cookie)).toMatchObject({ status: 403 });
+    expect(await post("/households/chores/create", { household, ...fields, category: "foreign" }, overseer.cookie)).toMatchObject({ status: 404 });
+    const result = await post("/households/chores/create", { household, ...fields }, overseer.cookie);
+    expect(result.status).toBe(200);
+    const chore = result.body.chore;
+    expect(await post("/households/chores", { household }, resident.cookie))
+      .toMatchObject({ status: 200, body: { chores: [{ chore, ...fields }] } });
+    expect(await post("/households/chores/update", { household, chore, ...fields, name: "Plates", difficulty: 4 }, resident.cookie))
+      .toMatchObject({ status: 403 });
+    expect(await post("/households/chores/update", { household, chore, ...fields, name: "Plates", difficulty: 4 }, overseer.cookie))
+      .toMatchObject({ status: 200 });
+    expect(await post("/households/chores", { household }, resident.cookie))
+      .toMatchObject({ body: { chores: [{ chore, name: "Plates", difficulty: 4 }] } });
+  });
   test("uses signed-in identity, checks authority, and serves household and preference reads", async () => {
     const { application, post, register, invoke } = setup();
     const alice = await register();

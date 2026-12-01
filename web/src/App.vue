@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import PasswordForm from "./components/auth/PasswordForm.vue";
 import { useOverseerWorkspace } from "./composables/useOverseerWorkspace.ts";
 import { useSession } from "./composables/useSession.ts";
 import SignIn from "./views/auth/SignIn.vue";
 import OverseerWorkspace from "./views/completion/OverseerWorkspace.vue";
 import ResidentApp from "./views/ResidentApp.vue";
+import HouseholdWorkspace from "./views/chores/HouseholdWorkspace.vue";
+import { useHouseholdWorkspace } from "./router/householdWorkspace.ts";
+import { calendarProofNav } from "./router/residentNavigation.ts";
 
 const { me, checked, load, signOut } = useSession();
 onMounted(load);
@@ -13,6 +16,23 @@ onMounted(load);
 const role = ref<"overseer" | "resident">("resident");
 const workspace = useOverseerWorkspace(role);
 const { setRole } = workspace;
+const householdWorkspace = useHouseholdWorkspace();
+const { current: workspacePage } = householdWorkspace;
+
+const showingCalendarProof = computed(
+  () => workspacePage.value === "calendar" && !calendarProofNav.isTabScreen.value,
+);
+
+watch([workspacePage, me], () => {
+  if (!calendarProofNav.isTabScreen.value && (workspacePage.value !== "calendar" || !me.value)) {
+    calendarProofNav.switchTab("calendar");
+  }
+}, { flush: "sync" });
+
+function openDashboard(nextRole: "overseer" | "resident") {
+  setRole(nextRole);
+  if (workspacePage.value) householdWorkspace.close();
+}
 </script>
 
 <template>
@@ -31,8 +51,8 @@ const { setRole } = workspace;
         </div>
 
         <nav class="role-switch" aria-label="View">
-          <button type="button" :aria-pressed="role === 'overseer'" @click="setRole('overseer')">Overseer view</button>
-          <button type="button" :aria-pressed="role === 'resident'" @click="setRole('resident')">Resident view</button>
+          <button type="button" :aria-pressed="role === 'overseer'" @click="openDashboard('overseer')">Overseer view</button>
+          <button type="button" :aria-pressed="role === 'resident'" @click="openDashboard('resident')">Resident view</button>
         </nav>
 
         <div class="profile">
@@ -43,7 +63,11 @@ const { setRole } = workspace;
       </div>
     </header>
 
-    <OverseerWorkspace v-if="role === 'overseer'" :workspace="workspace" />
+    <template v-if="workspacePage">
+      <HouseholdWorkspace v-show="!showingCalendarProof" :tab="workspacePage" />
+      <ResidentApp v-if="showingCalendarProof" calendar-proof />
+    </template>
+    <OverseerWorkspace v-else-if="role === 'overseer'" :workspace="workspace" />
     <ResidentApp v-else />
   </template>
 </template>

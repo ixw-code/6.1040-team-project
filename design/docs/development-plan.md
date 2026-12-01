@@ -6,12 +6,19 @@
 | **Beta Checkpoint – Dec 2** | - Complete and validate frontend/backend integration for household management, chore creation, scheduling, and photo verification.<br>- Complete CompletionChecking composition with task details, review, and review queues.<br>- Implement AI-assisted photo review through Reasoning, with feedback and referral of uncertain results to the Overseer.<br>- Support opt-in AI review with manual review always available.<br>- Polish existing frontend screens, ensure complete connection to household, scheduling, availability, preference, photo upload, and completion APIs.<br>- Add support for swap interactions through new Trading concept. |
 | **User Testing – Dec 7** | - Test the complete workflow with a small household: create chores, set availability, schedule tasks, submit photos, and review completion.<br>- Compare AI and manual review accuracy, speed, and usability.<br>- Record incorrect decisions, confusing interactions, and integration failures.<br>- Fix significant issues before the final demonstration. |
 
+## Beta implementation status
+
+- **Implemented and covered by automated tests:** household chore catalog, category management, task creation and editing, manual assignment, the shared weekly calendar, interval drag and resize helpers, completion evidence submission, and overseer photo review.
+- **Partially integrated:** the catalog and new shared calendar use live APIs. The existing resident footer calendar remains for comparison. Other resident screens, including swaps, still use mock data.
+- **Still planned:** AI-assisted review, recurring tasks, automatic task creation, and functional task swaps. Automatic assignment exists in the backend. The newly implemented shared calendar does not yet expose an automatic-scheduling control.
+- **Availability:** manual assignment can proceed without availability coverage. The interface displays advisory warnings. Automatic scheduling continues to enforce its existing availability rules.
+
 ## Responsibilities
 
-* **Ivan:** AI verification (Reasoning), consent integration, and AI review frontend.
-* **Hunnaid:** Household and chore management interfaces, frontend/backend API integration.
-* **Ada:** CompletionChecking integration, PhotoChecking, Ranking, and manual review workflow.
-* **Rowan:** Task scheduling interfaces, availability and preferences, resident UI polish.
+* **Ivan:** Chore management and scheduling interfaces
+* **Hunnaid:** Household management interfaces, AI review pipeline, end-user testing
+* **Ada:** Chore preferences, swaps, and UI design
+* **Rowan:** Login pages, resident UI validation
 * **Everyone:** Participate in end-to-end user testing to examine clunky, missing, or broken functionality.
 
 Existing Registering, Authenticating, HouseholdManaging, ChoreCataloguing, and TaskScheduling implementations should be reused rather than redesigned. Recurring chores, notifications, and bounties are currently lower-priority extensions. If it seems likely, they will be appended to the Beta scope.

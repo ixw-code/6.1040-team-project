@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Everyone ⟷ Me switch used on Calendar and Availability.
 const onlyMe = defineModel<boolean>({ required: true });
-defineProps<{ what: string }>();
+withDefaults(defineProps<{ what: string; personalLabel?: string }>(), { personalLabel: "Me" });
 </script>
 
 <template>
@@ -17,7 +17,7 @@ defineProps<{ what: string }>();
     >
       <span class="knob" :class="{ right: onlyMe }" />
     </button>
-    <span aria-hidden="true">Me</span>
+    <span aria-hidden="true">{{ personalLabel }}</span>
   </div>
 </template>
 

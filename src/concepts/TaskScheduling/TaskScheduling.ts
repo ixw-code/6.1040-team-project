@@ -180,9 +180,8 @@ export class TaskSchedulingConcept {
       throw new TaskIntervalInvalid("Provide a deadline or a valid interval that ends by the deadline when both are given.");
     }
     const task = crypto.randomUUID();
-    const due = deadline ?? interval!.end;
     return this.#update(group, (state) => {
-      state.tasks.push({ task, item, category, weight, deadline: due, ...(interval && { interval }) });
+      state.tasks.push({ task, item, category, weight, ...(deadline && { deadline }), ...(interval && { interval }) });
       return { task };
     }, true);
   }
@@ -218,7 +217,7 @@ export class TaskSchedulingConcept {
         clearAssignment(entry);
       } else {
         entry.interval = interval;
-        if (entry.assignee !== undefined && !availableFor(state, entry.assignee, interval)) clearAssignment(entry);
+        if (entry.source === "AUTO" && entry.assignee !== undefined && !availableFor(state, entry.assignee, interval)) clearAssignment(entry);
       }
       return { task };
     });
@@ -241,7 +240,7 @@ export class TaskSchedulingConcept {
       if (index < 0) throw new AvailabilityNotFound(availabilityMissing);
       const [{ person }] = state.availabilities.splice(index, 1);
       return { freed: clearAssignments(state.tasks, (task) =>
-        task.assignee === person && !availableFor(state, person, task.interval!),
+        task.source === "AUTO" && task.assignee === person && !availableFor(state, person, task.interval!),
       ) };
     });
   }
@@ -264,9 +263,6 @@ export class TaskSchedulingConcept {
         if (!task.interval) throw new TaskIntervalInvalid("Task must have a scheduled interval before assignment.");
         if (selected.has(task) && selected.get(task) !== entry.assignee) {
           throw new ScheduleEntriesInvalid("A task cannot have conflicting assignments in one batch.");
-        }
-        if (entry.assignee !== undefined && !availableFor(state, entry.assignee, task.interval)) {
-          throw new PersonNotAvailable("An assignee is not available for this task.");
         }
         selected.set(task, entry.assignee);
       }

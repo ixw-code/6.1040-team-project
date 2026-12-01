@@ -18,7 +18,7 @@ ChoreAssignments.RetryResidentCleanup at /assignments/residents/cleanup
 
 ## Setting availability
 
-A signed-in resident can [add](reaction:ChoreAssignments.AddAvailability) and [remove](reaction:ChoreAssignments.RemoveAvailability) their own availability windows through `TaskScheduling`. Removing availability causes TaskScheduling to clear incomplete assignments that are no longer valid. Completed tasks retain their assignment history. Requests are refused with `TASK_INTERVAL_INVALID` for invalid intervals or `NOT_FOUND` for nonexistent availability.
+A signed-in resident can [add](reaction:ChoreAssignments.AddAvailability) and [remove](reaction:ChoreAssignments.RemoveAvailability) their own availability windows through `TaskScheduling`. Removing availability causes TaskScheduling to clear incomplete automatic assignments that are no longer valid. Completed tasks retain their assignment history. Requests are refused with `TASK_INTERVAL_INVALID` for invalid intervals or `NOT_FOUND` for nonexistent availability.
 
 The [can-edit-availability view](view:ChoreAssignments.CanEditAvailability) allows an overseer to edit any current resident's availability and allows residents to edit their own. Removal matches the supplied availability identity against the target resident's availability in that household. Unauthorized requests are refused with `ACCESS_DENIED`; unauthenticated requests with `UNAUTHENTICATED`.
 
@@ -66,9 +66,9 @@ ChoreAssignments.Reset at /assignments/reset
 
 The overseer can manually assign, reassign, or unassign residents for incomplete tasks that are scheduled over an interval. They retrieve the current schedule through the [HouseholdSchedule former](former:ChoreAssignments.HouseholdSchedule), edit or clear any assignments and submit changes all at once through the [SetSchedule endpoint](reaction:ChoreAssignments.SetSchedule).
 
-The [CanManageSchedule view](view:ChoreAssignments.CanManageSchedule) verifies their permission, while `HouseholdManaging._allResidents` checks the supplied assignees as a set. `TaskScheduling.setSchedule` verifies that each task belongs to the household and is incomplete as part of the atomic batch. Omit the assignee to unassign a task.
+The [CanManageSchedule view](view:ChoreAssignments.CanManageSchedule) verifies their permission, while `HouseholdManaging._allResidents` checks the supplied assignees as a set. `TaskScheduling.setSchedule` verifies that each task belongs to the household and is incomplete as part of the atomic batch. Omit the assignee to unassign a task. Manual assignment does not check availability. The contract reserves `PERSON_NOT_AVAILABLE` for future enforcement and maps it to HTTP 409.
 
-Requests for missing assignees are refused with `NOT_FOUND`. A missing or out-of-household task is refused by TaskScheduling with `TASK_NOT_FOUND`, which maps to HTTP 404. Other requests are refused with `TASK_STATUS_CONFLICT`, `TASK_INTERVAL_INVALID`, `SCHEDULE_ENTRIES_INVALID`, or `PERSON_NOT_AVAILABLE`, as applicable. The entire batch is refused without partial changes. Unauthorized requests return `ACCESS_DENIED`; unauthenticated requests return `UNAUTHENTICATED`.
+Requests for missing assignees are refused with `NOT_FOUND`. A missing or out-of-household task is refused by TaskScheduling with `TASK_NOT_FOUND`, which maps to HTTP 404. Other requests are refused with `TASK_STATUS_CONFLICT`, `TASK_INTERVAL_INVALID`, or `SCHEDULE_ENTRIES_INVALID`, as applicable. The entire batch is refused without partial changes. Unauthorized requests return `ACCESS_DENIED`; unauthenticated requests return `UNAUTHENTICATED`.
 
 ```endpoints
 ChoreAssignments.SetSchedule at /assignments/set

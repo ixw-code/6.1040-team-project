@@ -5,9 +5,10 @@ import {
 import { useMongoTestDb } from "../helpers/mongo.ts";
 
 const database = useMongoTestDb("trading");
-const terms = { group: "home", proposer: "alice", recipient: "bob", offered: "dishes", requested: "trash" };
+const termsFor = (group: string) => ({ group, proposer: "alice", recipient: "bob", offered: "dishes", requested: "trash" });
 
 test("principle: an accepted offer is settled, and a withdrawn offer can no longer be accepted", async () => {
+  const terms = termsFor("principle");
   const trading = new TradingConcept(database);
   const { offer } = await trading.propose(terms);
   expect(await trading._get({ offer })).toEqual([{ ...terms, status: "PENDING", createdAt: expect.any(Date) }]);
@@ -27,6 +28,7 @@ test("principle: an accepted offer is settled, and a withdrawn offer can no long
 });
 
 test("refuses invalid, duplicate, and unknown offers", async () => {
+  const terms = termsFor("duplicate");
   const trading = new TradingConcept(database);
   await expect(trading.propose({ ...terms, recipient: "alice" })).rejects.toBeInstanceOf(TradeInvalid);
   await expect(trading.propose({ ...terms, requested: "dishes" })).rejects.toBeInstanceOf(TradeInvalid);
@@ -45,6 +47,7 @@ test("refuses invalid, duplicate, and unknown offers", async () => {
 });
 
 test("only one of two concurrent answers settles an offer", async () => {
+  const terms = termsFor("concurrent");
   const trading = new TradingConcept(database);
   const { offer } = await trading.propose(terms);
   const results = await Promise.allSettled([trading.accept({ offer }), trading.decline({ offer })]);
@@ -53,6 +56,7 @@ test("only one of two concurrent answers settles an offer", async () => {
 });
 
 test("lists a person's offers in a group, newest first", async () => {
+  const terms = termsFor("list");
   const trading = new TradingConcept(database);
   const first = await trading.propose(terms);
   await Bun.sleep(5);
@@ -60,6 +64,6 @@ test("lists a person's offers in a group, newest first", async () => {
   await trading.propose({ ...terms, proposer: "carl", recipient: "bob", offered: "laundry" });
   await trading.propose({ ...terms, group: "elsewhere" });
 
-  expect(await trading._offers({ group: "home", person: "alice" })).toEqual([second, first]);
-  expect(await trading._offers({ group: "home", person: "dana" })).toEqual([]);
+  expect(await trading._offers({ group: terms.group, person: "alice" })).toEqual([second, first]);
+  expect(await trading._offers({ group: terms.group, person: "dana" })).toEqual([]);
 });

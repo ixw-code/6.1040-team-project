@@ -85,7 +85,7 @@ describe("ChoreAssignments", () => {
     expect((await request("tasks/interval", { task, interval: interval(3, 4) }, owner.cookie)).status).toBe(200);
     expect((await request("set", { entries: [{ task, assignee: resident.person }] }, owner.cookie)).status).toBe(200);
     expect(await request("availability/remove", { person: resident.person, availability: own.body.availability }, resident.cookie))
-      .toMatchObject({ status: 200, body: { freed: [{ task }] } });
+      .toMatchObject({ status: 200, body: { freed: [] } });
     await application.concepts.TaskScheduling.complete({ task, completedBy: resident.person, completedAt: new Date(at(4)) });
     expect(await invoke("tasks/remove", { task })).toMatchObject({ ok: false, error: { value: "TASK_STATUS_CONFLICT" } });
     expect(await application.concepts.TaskScheduling.remove({ task })).toMatchObject({ error: "TASK_STATUS_CONFLICT" });

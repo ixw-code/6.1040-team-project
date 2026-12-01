@@ -43,6 +43,13 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .role-switch button:hover { color: var(--dark-green); }
 
 .workspace { padding-block: 2.35rem 1rem; }
+/* Let the dashboard shortcuts wrap on narrow screens. */
+.household-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  margin-top: 1rem;
+}
 .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.65rem; }
 .household { color: var(--green); gap: .5rem; font-size: .875rem; font-weight: 700; margin-bottom: .45rem; }
 .house-icon { position: relative; width: .75rem; height: .62rem; border: 1.5px solid currentColor; border-top: 0; margin-top: .18rem; border-radius: 0 0 .13rem .13rem; margin-inline: .08rem; }
