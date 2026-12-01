@@ -28,6 +28,11 @@ instantiate ChorePreferring with
   Person is Registering.User
   Item is ChoreCataloguing.Chore
 
+instantiate Trading with
+  Group is HouseholdManaging.Household
+  Person is Registering.User
+  Item is TaskScheduling.Task
+
 instantiate Ranking with
   Group is HouseholdManaging.Household
   Person is Registering.User

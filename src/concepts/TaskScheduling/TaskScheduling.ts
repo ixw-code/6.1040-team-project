@@ -452,6 +452,12 @@ export class TaskSchedulingConcept {
       .map(({ availability, interval }) => ({ availability, interval }));
   }
 
+  async _isAvailable({ task, person }: TaskRef & PersonRef): Promise<{ available: boolean }> {
+    const state = await this.#groups().findOne({ "tasks.task": task }, { projection: { "tasks.$": 1, availabilities: 1 } });
+    const interval = state?.tasks[0]?.interval;
+    return { available: state !== null && interval !== undefined && availableFor(state, person, interval) };
+  }
+
   async _hasAvailability({ group }: GroupRef): Promise<{ available: boolean }> {
     const found = await this.#groups().findOne({ _id: group, "availabilities.0": { $exists: true } }, {
       projection: { _id: 1 },

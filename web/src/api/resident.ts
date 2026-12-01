@@ -8,7 +8,7 @@
 // These changes are currently in-progress.
 import * as mock from "./residentMockData.ts";
 import type {
-  Attempt, AvailabilityBlock, AvailabilityChange, Person, Preference, SwapOverview, SwapRequest, Task, TaskDetail, TaskStatus,
+  Attempt, AvailabilityBlock, AvailabilityChange, Person, Preference, SwapOverview, SwapRequest, Task, TaskDetail, TaskStatus, TaskSummary,
 } from "../types/resident.ts";
 import { api } from "./client.ts";
 import { useSession } from "../composables/useSession.ts";
@@ -106,9 +106,9 @@ export async function getMyTasks(): Promise<Task[]> {
 
 /** Task details for the calendar's swap preview. */
 export async function getSwapTask(taskId: string): Promise<Task | null> {
-  await delay();
-  const task = mock.tasks.find((t) => t.id === taskId);
-  return task ? clone(task) : null;
+  const now = Date.now();
+  const tasks = await getSchedule(new Date(now - 30 * DAY), new Date(now + 60 * DAY));
+  return tasks.find((t) => t.id === taskId) ?? null;
 }
 
 export async function uploadPhoto(file: File): Promise<string> {
@@ -143,9 +143,22 @@ export async function submitPhoto(task: string, photo: string): Promise<void> {
 
 /** Everyone's tasks between two times, for the Calendar. */
 export async function getSchedule(from: Date, until: Date): Promise<Task[]> {
-  // TODO(backend): TaskScheduling._schedule(group, from, until) joined with completion status.
-  await delay();
-  return clone(mock.tasks.filter((t) => new Date(t.due) > from && new Date(t.start) < until));
+  const { household } = useSession();
+  const result = await api.assignments.schedule({ household: household.value, from: from.toISOString(), until: until.toISOString() });
+  if ("error" in result) throw new Error(result.error);
+  // The calendar shows who does what, so unassigned tasks are left off.
+  return result.tasks.filter((row) => row.assignee).map((row) => ({
+    id: row.task,
+    title: row.chore?.name ?? "Chore",
+    ownerId: row.assignee ?? "",
+    start: row.interval?.start ?? row.deadline ?? "",
+    due: row.interval?.end ?? row.deadline ?? "",
+    status: uiStatus(row.status === "COMPLETED" || row.status === "COMPLETED_LATE"),
+    instructions: row.chore?.description ?? "",
+    criteria: "",
+    references: [],
+    attempts: [],
+  }));
 }
 
 /** Everyone's free time between two times, for Availability. */
@@ -210,52 +223,80 @@ export async function setPreference(choreId: string, rating: number | null): Pro
   if (pref) pref.rating = rating;
 }
 
+const DAY = 86_400_000;
+
+type SwapRow = Extract<Awaited<ReturnType<typeof api.swaps.mine>>, { swaps: unknown }>["swaps"][number];
+const swapState = { PENDING: "pending", ACCEPTED: "accepted", DECLINED: "declined", WITHDRAWN: "cancelled" } as const;
+
+function swapCard(card: SwapRow["offered"], ownerId: string): TaskSummary {
+  return {
+    id: card.task ?? "",
+    title: card.name ?? "Removed task",
+    due: card.interval?.end ?? card.deadline ?? "",
+    status: uiStatus(card.status === "COMPLETED" || card.status === "COMPLETED_LATE"),
+    ownerId,
+  };
+}
+
+function swapRequest(row: SwapRow): SwapRequest {
+  return {
+    id: row.offer,
+    fromId: row.proposer,
+    toId: row.recipient,
+    offered: swapCard(row.offered, row.proposer),
+    wanted: swapCard(row.requested, row.recipient),
+    state: swapState[row.status],
+    createdAt: row.createdAt,
+    resolvedAt: row.resolvedAt ?? undefined,
+  };
+}
+
+function swapError(error: string, conflict: string): never {
+  if (error === "UNAUTHORIZED") {
+    useSession().sessionEnded();
+    throw new Error("Your session ended. Sign in again.");
+  }
+  if (error === "CONFLICT") throw new Error(conflict);
+  if (error === "NOT_FOUND") throw new Error("That swap or task no longer exists.");
+  throw new Error("Something went wrong. Try again.");
+}
+
 /** Pending requests to and from the resident, plus resolved ones. */
 export async function getSwaps(): Promise<SwapOverview> {
-  // TODO(backend): no concept yet. ChoreAssignments.md plans a small Trading concept (offer/accept);
-  // accepting applies TaskScheduling.setSchedule for both tasks.
-  await delay();
-  const mine = mock.swaps.filter((s) => s.fromId === mock.ME || s.toId === mock.ME);
+  const { household, me } = useSession();
+  const result = await api.swaps.mine({ household: household.value });
+  if ("error" in result) swapError(result.error, "Couldn't load swaps. Try again.");
+  const mine = result.swaps.map(swapRequest);
   const byNewest = (a: SwapRequest, b: SwapRequest) => (b.resolvedAt ?? b.createdAt).localeCompare(a.resolvedAt ?? a.createdAt);
-  return clone({
-    incoming: mine.filter((s) => s.state === "pending" && s.toId === mock.ME),
-    outgoing: mine.filter((s) => s.state === "pending" && s.fromId === mock.ME),
+  return {
+    incoming: mine.filter((s) => s.state === "pending" && s.toId === me.value?.user),
+    outgoing: mine.filter((s) => s.state === "pending" && s.fromId === me.value?.user),
     history: mine.filter((s) => s.state !== "pending").sort(byNewest),
-  });
+  };
 }
 
 /** Asks the owner of `wantedTaskId` to trade it for `offeredTaskId`. */
-export async function requestSwap(wantedTaskId: string, offeredTaskId: string): Promise<SwapRequest> {
-  // TODO(backend): Trading.offer(...) once the concept exists.
-  await delay();
-  const wanted = mock.tasks.find((t) => t.id === wantedTaskId)!;
-  const offered = mock.tasks.find((t) => t.id === offeredTaskId)!;
-  const request: SwapRequest = {
-    id: `s-${Date.now()}`, fromId: mock.ME, toId: wanted.ownerId, offered: mock.summary(offered), wanted: mock.summary(wanted),
-    state: "pending", createdAt: new Date().toISOString(),
-  };
-  mock.swaps.push(request);
-  return clone(request);
+export async function requestSwap(wantedTaskId: string, offeredTaskId: string): Promise<void> {
+  const { household } = useSession();
+  const result = await api.swaps.propose({ household: household.value, offered: offeredTaskId, requested: wantedTaskId });
+  if ("error" in result) {
+    swapError(result.error, "Couldn't send: you each need to be available for the other's task, both tasks must still be open, and you can't send the same request twice.");
+  }
 }
 
 export async function respondToSwap(swapId: string, accept: boolean): Promise<void> {
-  // TODO(backend): Trading.accept / Trading.decline; accept also reassigns both tasks.
-  await delay();
-  const swap = mock.swaps.find((s) => s.id === swapId);
-  if (!swap) return;
-  swap.state = accept ? "accepted" : "declined";
-  swap.resolvedAt = new Date().toISOString();
-  if (accept) {
-    for (const [summary, newOwner] of [[swap.offered, swap.toId], [swap.wanted, swap.fromId]] as const) {
-      const task = mock.tasks.find((t) => t.id === summary.id);
-      if (task) task.ownerId = newOwner;
-    }
+  const { household } = useSession();
+  const answer = accept ? api.swaps.accept : api.swaps.decline;
+  const result = await answer({ household: household.value, offer: swapId });
+  if ("error" in result) {
+    swapError(result.error, accept
+      ? "This swap can't go through anymore: a task changed hands, was finished, or one of you isn't available. You can decline it."
+      : "This request was already answered or cancelled.");
   }
 }
 
 export async function cancelSwap(swapId: string): Promise<void> {
-  // TODO(backend): Trading.withdraw once the concept exists.
-  await delay();
-  const swap = mock.swaps.find((s) => s.id === swapId);
-  if (swap) { swap.state = "cancelled"; swap.resolvedAt = new Date().toISOString(); }
+  const { household } = useSession();
+  const result = await api.swaps.withdraw({ household: household.value, offer: swapId });
+  if ("error" in result) swapError(result.error, "This request was already answered.");
 }

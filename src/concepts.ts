@@ -8,6 +8,7 @@ import { householdManaging } from "./concepts/HouseholdManaging/registry.ts";
 import { choreCataloguing } from "./concepts/ChoreCataloguing/registry.ts";
 import { chorePreferring } from "./concepts/ChorePreferring/registry.ts";
 import { taskScheduling } from "./concepts/TaskScheduling/registry.ts";
+import { trading } from "./concepts/Trading/registry.ts";
 
 import {
     assignmentDate, assignmentInterval,
@@ -15,12 +16,14 @@ import {
 } from "./helpers/assignments.ts";
 
 import { evidenceInstructions } from "./helpers/evidenceInstructions.ts";
+import { swapEntries } from "./helpers/swaps.ts";
 
 export const applicationConceptSet = conceptSet({
     HouseholdManaging: householdManaging,
     ChoreCataloguing: choreCataloguing,
     TaskScheduling: taskScheduling,
     ChorePreferring: chorePreferring,
+    Trading: trading,
     Ranking: ranking,
     PhotoChecking: photoChecking, 
     Registering: registering, 
@@ -30,5 +33,6 @@ export const applicationConceptSet = conceptSet({
     evidenceInstructions,
     assignmentDate, assignmentInterval,
     assignmentPeople, matchesPersonalTask, activeChorePreferences,
+    swapEntries,
 });
 export const { concepts, computations } = applicationConceptSet;

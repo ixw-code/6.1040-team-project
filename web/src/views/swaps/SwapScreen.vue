@@ -15,6 +15,7 @@ const mineOpen = ref<Task[]>([]);
 const people = ref<Person[]>([]);
 const pickedId = ref("");
 const state = ref<"idle" | "sending" | "sent" | "error">("idle");
+const problem = ref("");
 
 onMounted(async () => {
   const [task, mine, folks] = await Promise.all([getSwapTask(props.taskId), getMyTasks(), getPeople()]);
@@ -33,7 +34,8 @@ async function send() {
   try {
     await requestSwap(theirs.value.id, picked.value.id);
     state.value = "sent";
-  } catch {
+  } catch (error) {
+    problem.value = error instanceof Error ? error.message : "Couldn't send. Try again.";
     state.value = "error";
   }
 }
@@ -59,7 +61,7 @@ async function send() {
       <button v-if="state !== 'sent'" type="button" class="rs-pill rs-pill--big rs-heading send" :disabled="state === 'sending'" @click="send">
         {{ state === "sending" ? "Sending…" : "Send Swap Request" }}
       </button>
-      <p v-if="state === 'error'" role="alert" class="rs-hand rs-error rs-status-line">Couldn't send. Try again.</p>
+      <p v-if="state === 'error'" role="alert" class="rs-hand rs-error rs-status-line">{{ problem }}</p>
       <div v-if="state === 'sent'" role="status" class="sent">
         <span class="rs-hand">Request sent to {{ owner.name }}</span>
         <button type="button" class="link rs-heading" @click="nav.switchTab('calendar')">Back to Calendar</button>

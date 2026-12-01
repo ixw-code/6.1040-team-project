@@ -74,11 +74,9 @@ Requests for missing assignees are refused with `NOT_FOUND`. A missing or out-of
 ChoreAssignments.SetSchedule at /assignments/set
 ```
 
-## Swapping assignments (WIP)
+## Swapping assignments
 
-A resident could propose swapping one of their incomplete assigned tasks with another resident's incomplete assigned task. The offer would identify both tasks and their current assignees. Only the intended recipient could respond. Acceptance would use a single `TaskScheduling.setSchedule` batch to exchange assignees, after verifying that both tasks remain assigned as expected and both residents remain eligible.
-
-Persistent offers, acceptance, rejection, and cancellation require Trading. Swap endpoints are deferred.
+Residents swap assigned tasks one for one through the `TaskSwapping` composition (see `TaskSwapping.md`). `Trading` records each offer and its answer, and an accepted swap exchanges the two assignees in a single `TaskScheduling.setSchedule` batch after re-checking that both tasks are still held as offered and both residents are available.
 
 ## Reading the schedule
 
@@ -119,14 +117,12 @@ activeChorePreferences(people: ResidentRows, items: ItemSet, choices: ChoiceRows
   Returns the saved choices for the supplied people and items.
 ```
 
-Alpha supports the join/leave, availability-setting, task creation, weekly and manual scheduling, and schedule reading behavior for the current ChoreAssignment app. Swapping between two parties can be coordinated primitively, ie external to the app and overseers manually reassign them.
+Alpha supports the join/leave, availability-setting, task creation, weekly and manual scheduling, and schedule reading behavior for the current ChoreAssignment app. Beta adds swapping between residents through `TaskSwapping`.
 
 ### Extensions
 Beta will add the following:
 
 Roles are limited to one overseer and residents handled by `HouseholdManaging`, while a future `Roling` concept may make access to features more granular or give multiple residents overseer-level permissions.
-
-Currently, swapping is described in theory primitive but will require a new `Trading` concept to record offers from one resident and the other's acceptance as well as cancellation. This concept will be essential for handling race conditions.
 
 Currently, chores are manually created and scheduled, while the "auto-scheduler" only automatically assigns them. In the future, chores can be instantiated as tasks with an external scheduler that uses a new `Recurring` concept to store state about chores that recur every week, perhaps. Chores can then be differentiated as "recurring" or "one-time."
 
