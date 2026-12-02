@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import { api } from "../../api/client.ts";
 import { useSession } from "../../composables/useSession.ts";
+import StickyNote from "../ui/StickyNote.vue";
 
 const { enter, error } = useSession();
 const creating = ref(false);
@@ -64,7 +65,16 @@ function switchMode() {
       />
       <span v-if="creating" class="hint">8 to 128 characters</span>
     </label>
-    <button type="submit" class="button button-primary" :disabled="working">{{ words.action }}</button>
+    <StickyNote
+      class="auth-submit"
+      compact
+      clickable
+      button-type="submit"
+      color="var(--rs-submitted)"
+      tilt="-0.8deg"
+      pin-key="auth-submit"
+      :disabled="working"
+    >{{ words.action }}</StickyNote>
     <p class="switch">
       {{ words.other }} <button type="button" class="text-button" @click="switchMode">{{ words.switchTo }}</button>
     </p>
@@ -79,6 +89,7 @@ function switchMode() {
 }
 .field { display: grid; gap: .25rem; }
 .hint { color: var(--muted); font-size: .9rem; }
+.auth-submit { align-self: center; }
 .switch {
   text-align: center;
   color: var(--muted);

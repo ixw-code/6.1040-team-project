@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import { pinOffset } from "../../components/resident/display.ts";
+import StickyNote from "../../components/ui/StickyNote.vue";
 import { useSession } from "../../composables/useSession.ts";
 
 const props = defineProps<{
@@ -51,34 +53,64 @@ async function copyId() {
 </script>
 
 <template>
-  <section class="rs-screen">
+  <section class="rs-screen setup-screen">
     <h1 class="rs-title rs-heading">{{ canCancel ? "New household" : "Welcome" }}</h1>
 
-    <form class="rs-paper card" @submit.prevent="start">
+    <form class="rs-paper card cw-pin-paper" :style="{ '--pin-offset': pinOffset('setup-start') }" @submit.prevent="start">
       <h2 v-if="!canCancel" class="rs-heading card-title">Start a Household</h2>
       <label class="field">
         <span class="rs-heading rs-label">Name:</span>
         <input v-model="name" class="rs-input" maxlength="60" placeholder="Maple House" autocomplete="off" />
       </label>
       <div class="buttons">
-        <button type="submit" class="button button-primary" :disabled="creating || checking">
+        <StickyNote
+          compact
+          clickable
+          button-type="submit"
+          color="var(--rs-submitted)"
+          tilt="-0.8deg"
+          pin-key="setup-create"
+          :disabled="creating || checking"
+        >
           {{ creating ? "Creating…" : "Create Household" }}
-        </button>
-        <button v-if="canCancel" type="button" class="button button-secondary" :disabled="creating" @click="$emit('cancel')">
-          Cancel
-        </button>
+        </StickyNote>
+        <StickyNote
+          v-if="canCancel"
+          compact
+          clickable
+          color="var(--rs-redo)"
+          tilt="0.7deg"
+          pin-key="setup-cancel"
+          :disabled="creating"
+          @open="$emit('cancel')"
+        >Cancel</StickyNote>
       </div>
     </form>
 
-    <section v-if="!canCancel" class="rs-paper card">
+    <section v-if="!canCancel" class="rs-paper card join-card cw-pin-paper" :style="{ '--pin-offset': pinOffset('setup-join') }">
       <h2 class="rs-heading card-title">Join a Household</h2>
       <p class="rs-body-text">Ask your household's overseer to add you with your ID:</p>
       <p class="id">{{ me?.user }}</p>
       <div class="buttons">
-        <button type="button" class="button button-secondary" @click="copyId">{{ copied ? "Copied" : "Copy ID" }}</button>
-        <button type="button" class="button button-secondary" :disabled="creating || checking" @click="checkAgain">
+        <StickyNote
+          compact
+          clickable
+          color="#f6c79a"
+          tilt="-0.7deg"
+          pin-key="setup-copy-id"
+          @open="copyId"
+        >{{ copied ? "Copied" : "Copy ID" }}</StickyNote>
+        <StickyNote
+          compact
+          clickable
+          color="var(--rs-todo)"
+          tilt="0.8deg"
+          pin-key="setup-check"
+          :disabled="creating || checking"
+          @open="checkAgain"
+        >
           {{ checking ? "Checking…" : "Check Again" }}
-        </button>
+        </StickyNote>
       </div>
     </section>
 
@@ -87,10 +119,19 @@ async function copyId() {
 </template>
 
 <style scoped>
-.card { max-width: 460px; display: flex; flex-direction: column; gap: 12px; }
+.setup-screen { align-items: center; text-align: center; }
+.card {
+  width: min(100%, 28.75rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .75rem;
+  transform-origin: calc(50% + var(--pin-offset)) top;
+}
+.join-card { --paper-angle: 0.35deg; }
 .card-title { margin: 0; font-size: 30px; font-weight: 500; }
-.field { display: grid; grid-template-columns: 60px 1fr; align-items: center; gap: 8px; }
-.id { margin: 0; padding: 8px 10px; background: var(--paper-field); border: 1px dashed var(--field-line); font: .9rem/1.5 ui-monospace, monospace; word-break: break-all; user-select: all; }
-.buttons { display: flex; gap: 10px; }
-.buttons .button { flex: 1; }
+.field { display: grid; gap: .35rem; width: min(100%, 20rem); }
+.field input { text-align: center; }
+.id { width: min(100%, 20rem); margin: 0; padding: 8px 10px; background: var(--paper-field); border: 1px dashed var(--field-line); font: .9rem/1.5 ui-monospace, monospace; word-break: break-all; user-select: all; }
+.buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; padding-top: .35rem; }
 </style>
