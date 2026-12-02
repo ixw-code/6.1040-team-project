@@ -3,6 +3,7 @@ import { MongoClient } from "mongodb";
 import {
   ChoreCataloguingConcept, ChoreDifficultyInvalid, ChoreDoesntExist, ChoreNameConflict, ChoreNameInvalid,
 } from "../../src/concepts/ChoreCataloguing/ChoreCataloguing.ts";
+import { mongoConnectionString } from "../../src/db.ts";
 import { useMongoTestDb } from "../helpers/mongo.ts";
 
 const database = useMongoTestDb("chores");
@@ -35,7 +36,7 @@ describe("ChoreCataloguing", () => {
     expect(await concept.updateRequirements({ ...key, requirements: ["Use a cloth", "Use a cloth"] })).toEqual({ chore });
     expect(await concept.updateReferencePhotos({ ...key, references: [] })).toEqual({ chore });
 
-    const client = new MongoClient(process.env.MONGODB_URI!);
+    const client = new MongoClient(mongoConnectionString());
     try {
       const reader = new ChoreCataloguingConcept(() => client.db(database().databaseName));
       expect(await reader._get({ chore })).toEqual([{

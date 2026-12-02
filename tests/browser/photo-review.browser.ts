@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import { chromium, type APIRequestContext, type Browser, type BrowserContextOptions, type Locator, type Page } from "playwright";
 import { MongoClient } from "mongodb";
 import { createServer } from "node:net";
+import { mongoConnectionString } from "../../src/db.ts";
 import { baselinePng } from "../helpers/photoFixtures.ts";
 
 let app: ReturnType<typeof Bun.spawn> | undefined;
@@ -11,8 +12,7 @@ let database: string;
 let origin: string;
 
 beforeAll(async () => {
-  const uri = process.env.MONGODB_URI;
-  if (!uri) throw new Error("Set MONGODB_URI to run the browser tests.");
+  const uri = mongoConnectionString();
   const portProbe = createServer();
   const port = await new Promise<number>((resolve, reject) => {
     portProbe.once("error", reject).listen(0, "127.0.0.1", () => {

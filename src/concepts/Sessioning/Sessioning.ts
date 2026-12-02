@@ -17,20 +17,22 @@ interface SessionDocument<Subject> {
 
 /** Lets people stay signed in across requests without sending their password each time. */
 export class SessioningConcept<Subject extends string> {
-  private readonly sessions: Collection<SessionDocument<Subject>>;
+  private sessions: Collection<SessionDocument<Subject>> | undefined;
   private indexes: Promise<unknown> | undefined;
 
   constructor(
     private readonly getDb: () => Db,
-    name = "Sessioning",
+    private readonly name = "Sessioning",
     private readonly clock: () => Date = () => new Date(),
-  ) {
-    this.sessions = getDb().collection(`${name.toLowerCase()}.sessions`);
+  ) {}
+
+  #sessions() {
+    return this.sessions ??= this.getDb().collection<SessionDocument<Subject>>(`${this.name.toLowerCase()}.sessions`);
   }
 
   /** Creates the index once. It makes MongoDB delete each session soon after it expires. If creating it fails, the next action tries again. */
   #ready() {
-    this.indexes ??= this.sessions
+    this.indexes ??= this.#sessions()
       .createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 })
       .catch((error: unknown) => {
         this.indexes = undefined;
@@ -44,19 +46,19 @@ export class SessioningConcept<Subject extends string> {
     const session = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url") as Session;
     const expiresAt = new Date(now.getTime() + LIFETIME);
     await this.#ready();
-    await this.sessions.insertOne({ _id: session, subject, lastUsed: now, expiresAt });
+    await this.#sessions().insertOne({ _id: session, subject, lastUsed: now, expiresAt });
     return { session, expiresAt };
   }
 
   async use({ session }: { session: Session }) {
     const now = this.clock();
-    const used = await this.sessions.findOneAndUpdate(live(session, now), { $set: { lastUsed: now } });
+    const used = await this.#sessions().findOneAndUpdate(live(session, now), { $set: { lastUsed: now } });
     if (used === null) throw new NotSignedIn("Your session has ended. Sign in again.");
     return { subject: used.subject };
   }
 
   async end({ session }: { session: Session }) {
-    const ended = await this.sessions.findOneAndDelete(live(session, this.clock()));
+    const ended = await this.#sessions().findOneAndDelete(live(session, this.clock()));
     if (ended === null) throw new NotSignedIn("Your session has ended. Sign in again.");
     return { session };
   }

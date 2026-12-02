@@ -33,6 +33,7 @@
     "dev:backend": "NODE_ENV=development bun --watch src/main.ts",
     "dev:frontend": "bun --bun vite --config web/vite.config.ts",
     "build": "bun --bun vite build --config web/vite.config.ts",
+    "preview": "bun run build && HOST=127.0.0.1 PORT=${PORT:-4173} PUBLIC_ORIGIN=http://127.0.0.1:${PORT:-4173} bun run start",
     "db:up": "podman compose up -d mongo && bun run db:check --wait",
     "db:down": "podman compose down",
     "db:check": "bun scripts/check-db.ts",

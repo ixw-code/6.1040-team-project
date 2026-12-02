@@ -1,18 +1,17 @@
 import { afterAll, beforeAll } from "bun:test";
 import { MongoClient, type Db } from "mongodb";
+import { mongoConnectionString } from "../../src/db.ts";
 
 export function useMongoTestDb(name: string): () => Db {
   let client: MongoClient | undefined;
   let db: Db | undefined;
 
   beforeAll(async () => {
-    const url = process.env.MONGODB_URI;
-    if (!url) throw new Error("Set MONGODB_URI to run the MongoDB tests.");
-    client = new MongoClient(url, { serverSelectionTimeoutMS: 3000 });
+    client = new MongoClient(mongoConnectionString(), { serverSelectionTimeoutMS: 3000 });
     try {
       await client.connect();
     } catch (error) {
-      throw new Error("MongoDB test connection failed. Check MONGODB_URI and run `bun run db:up`.", {
+      throw new Error("MongoDB test connection failed. Check your connection string and run `bun run db:up`.", {
         cause: error,
       });
     }
