@@ -20,3 +20,28 @@ test("calendar proof uses the resident task and photo screens without changing t
   expect(calendarProofNav.isTabScreen.value).toBe(true);
   expect(dashboard.current.value).toEqual({ name: "tasks" });
 });
+
+test("calendar swaps leave the Me section and its preference screen independent", () => {
+  const dashboard = useNav();
+  try {
+    dashboard.switchTab("me");
+    dashboard.go({ name: "prefs" });
+    expect(dashboard.tab.value).toBe("me");
+    expect(dashboard.backLabel.value).toBe("Me");
+
+    calendarProofNav.go({
+      name: "swap",
+      task: { id: "task-1", title: "Dishes", ownerId: "resident", due: "2026-12-02", status: "todo" },
+    });
+    expect(calendarProofNav.backLabel.value).toBe("Calendar");
+    calendarProofNav.back();
+    expect(calendarProofNav.isTabScreen.value).toBe(true);
+
+    expect(dashboard.current.value).toEqual({ name: "prefs" });
+    dashboard.back();
+    expect(dashboard.current.value).toEqual({ name: "me" });
+  } finally {
+    dashboard.switchTab("tasks");
+    calendarProofNav.switchTab("calendar");
+  }
+});

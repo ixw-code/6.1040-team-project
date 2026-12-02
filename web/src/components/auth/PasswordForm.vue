@@ -5,7 +5,7 @@ import { useSession } from "../../composables/useSession.ts";
 import StickyNote from "../ui/StickyNote.vue";
 
 const { enter, error } = useSession();
-const creating = ref(false);
+const creating = defineModel<boolean>("creating", { required: true });
 const username = ref("");
 const password = ref("");
 const working = ref(false);

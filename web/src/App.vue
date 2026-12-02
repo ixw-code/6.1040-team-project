@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import PasswordForm from "./components/auth/PasswordForm.vue";
 import TabBar from "./components/navigation/TabBar.vue";
 import StickyNote from "./components/ui/StickyNote.vue";
 import { useHouseholds } from "./composables/useHouseholds.ts";
@@ -74,9 +73,7 @@ function openTab(tab: AppTab) {
 <template>
   <p v-if="!checked">Loading…</p>
 
-  <SignIn v-else-if="!me" lead="Sign in to see your chores.">
-    <PasswordForm />
-  </SignIn>
+  <SignIn v-else-if="!me" />
 
   <div v-else class="app-shell">
     <MeScreen
@@ -106,17 +103,28 @@ function openTab(tab: AppTab) {
       <div class="rs-screen">
         <header class="home-heading">
           <h1 class="rs-title rs-heading">{{ selected.name }}</h1>
-          <StickyNote
-            compact
-            clickable
-            color="var(--rs-submitted)"
-            tilt="-1deg"
-            :pin-key="isOverseer ? 'home-manage-chores' : 'home-view-chores'"
-            @open="isOverseer ? householdWorkspace.open('catalog') : openTab('calendar')"
-          >{{ isOverseer ? "Manage Chores" : "View Chores" }}</StickyNote>
+          <div class="home-actions">
+            <StickyNote
+              v-if="isOverseer"
+              compact
+              clickable
+              color="var(--rs-submitted)"
+              tilt="0.8deg"
+              pin-key="home-manage-chores"
+              @open="householdWorkspace.open('catalog')"
+            >Manage Chores</StickyNote>
+            <StickyNote
+              compact
+              clickable
+              color="var(--rs-submitted)"
+              tilt="-1deg"
+              pin-key="home-view-chores"
+              @open="openTab('calendar')"
+            >View Chores</StickyNote>
+          </div>
         </header>
+        <MyTasksScreen />
         <OverseerWorkspace v-if="isOverseer" :workspace="workspace" />
-        <MyTasksScreen v-else />
       </div>
     </main>
     <ResidentApp v-else :key="household" :can-view-household-availability="isOverseer" />
@@ -127,4 +135,5 @@ function openTab(tab: AppTab) {
 <style scoped>
 .home-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
 .home-heading h1 { overflow-wrap: anywhere; }
+.home-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
 </style>

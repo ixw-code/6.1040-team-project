@@ -9,6 +9,7 @@ import { pinOffset } from "../../components/resident/display.ts";
 import ScopeToggle from "../../components/ui/ScopeToggle.vue";
 import ConfirmDialog from "../../components/ui/ConfirmDialog.vue";
 import QuietAction from "../../components/ui/QuietAction.vue";
+import StickyNote from "../../components/ui/StickyNote.vue";
 import { useSession } from "../../composables/useSession.ts";
 import { coversInterval } from "../tasks/taskTiming.ts";
 import { calendarProofNav } from "../../router/residentNavigation.ts";
@@ -350,15 +351,19 @@ watch(calendarProofNav.isTabScreen, (atCalendar) => {
       </div>
       <div class="week-controls">
         <ScopeToggle v-model="onlyMine" what="tasks" personal-label="My Tasks" />
-        <button
+        <StickyNote
           v-if="canManage"
-          type="button"
-          class="cw-primary"
+          class="create-task-note"
+          compact
+          clickable
+          color="#f5e79a"
+          tilt="-0.8deg"
+          pin-key="calendar-create-task"
           :disabled="!metaReady || !chores.length"
-          @click="editor = { mode: 'create' }"
+          @open="editor = { mode: 'create' }"
         >
           + Create Task
-        </button>
+        </StickyNote>
       </div>
     </div>
     <div class="week-legend">
@@ -441,6 +446,11 @@ watch(calendarProofNav.isTabScreen, (atCalendar) => {
   --paper-angle: -0.2deg;
   padding: 10px;
 }
+.week-controls .create-task-note {
+  --rs-pin: #c8402f;
+  min-height: 2.75rem;
+  padding-block: .7rem .45rem;
+}
 .drag-choice-backdrop {
   position: fixed;
   z-index: 5000;
@@ -474,14 +484,14 @@ watch(calendarProofNav.isTabScreen, (atCalendar) => {
 .week-navigation button {
   min-height: 38px;
   padding: 4px 12px;
-  border: 1px solid #d2b994;
+  border: 1px solid var(--line);
   border-radius: 20px;
-  background: #fffdf6;
-  color: #126644;
+  background: var(--paper-field);
+  color: var(--ink);
   font-weight: 700;
 }
 .week-navigation button:hover {
-  background: #edf5e8;
+  background: var(--paper-wash);
 }
 .week-legend {
   display: flex;

@@ -188,7 +188,8 @@
 }
 /* Keep the task and chore buttons visible when the page scrolls. */
 .cw-floating-actions {
-  --action-height: 56px;
+  --rs-ink: var(--ink);
+  --rs-pin: #c8402f;
   position: fixed;
   z-index: 10;
   right: max(24px, calc((100vw - 73.5rem) / 2 + 24px));
@@ -197,30 +198,12 @@
   align-items: center;
   gap: 12px;
 }
-.cw-task-create {
-  height: calc(var(--action-height) - 8px);
-  padding: 0 18px;
-  border: 1px solid var(--ink);
-  border-radius: 999px;
-  background: var(--ink);
-  color: var(--paper);
-  box-shadow: 0 4px 10px #0004;
-  font-weight: 700;
-  cursor: pointer;
-}
-.cw-create {
-  width: var(--action-height);
-  height: var(--action-height);
-  border: 0;
-  border-radius: 50%;
-  background: var(--ink);
-  color: var(--paper);
-  box-shadow: var(--paper-shadow);
-  font-size: 2rem;
-  transition: transform 0.16s ease;
-}
-.cw-create:hover {
-  transform: scale(1.07);
+.cw-floating-actions .cw-create {
+  width: 3.25rem;
+  align-items: center;
+  justify-content: center;
+  padding: .25rem 0 0;
+  font-size: 1.75rem;
 }
 .cw-empty {
   padding: 35px;
@@ -272,6 +255,13 @@
   color: #8b241b;
 }
 .cw-notice-deleted button {
+  color: inherit;
+}
+.calendar-workspace .cw-notice:not(.cw-notice-deleted) {
+  background: var(--paper-wash);
+  color: var(--ink);
+}
+.calendar-workspace .cw-notice button {
   color: inherit;
 }
 /* Keep dialog controls visible while the dialog body scrolls. */
@@ -340,12 +330,12 @@
   color: white;
   font-weight: 700;
 }
-.chore-workspace:not(.calendar-workspace) .cw-primary {
+.chore-workspace .cw-primary {
   border-color: var(--ink);
   background: var(--ink);
   color: var(--paper);
 }
-.chore-workspace:not(.calendar-workspace) .cw-green-action { color: var(--ink); }
+.chore-workspace .cw-green-action { color: var(--ink); }
 /* Gray out the button and its contents when the button is disabled. */
 .chore-workspace button:disabled,
 .cw-dialog button:disabled {

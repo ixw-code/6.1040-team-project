@@ -3,6 +3,7 @@
 import { computed, onMounted, ref } from "vue";
 import SwapPair from "../../components/swaps/SwapPair.vue";
 import { formatDate } from "../../components/resident/display.ts";
+import StickyNote from "../../components/ui/StickyNote.vue";
 import { cancelSwap, getPeople, getSwaps, respondToSwap } from "../../api/resident.ts";
 import type { Person, SwapOverview, SwapRequest } from "../../types/resident.ts";
 
@@ -69,8 +70,25 @@ const RESULT_COLOR: Record<string, string> = { Accepted: "#3d6b1f", Declined: "v
         <!-- They offer `offered` (you get it) and want `wanted` (they get it). -->
         <SwapPair :get="swap.offered" :give="swap.wanted" :other-name="name(swap.fromId)" :people="people" />
         <div class="buttons">
-          <button type="button" class="button button-primary" :disabled="busy === swap.id" @click="act(swap, 'accept')">Accept</button>
-          <button type="button" class="button button-danger" :disabled="busy === swap.id" @click="act(swap, 'decline')">Decline</button>
+          <StickyNote
+            compact
+            clickable
+            color="var(--rs-submitted)"
+            tilt="-0.8deg"
+            :pin-key="`swap-accept-${swap.id}`"
+            :disabled="busy === swap.id"
+            @open="act(swap, 'accept')"
+          >Accept</StickyNote>
+          <StickyNote
+            class="decline-note"
+            compact
+            clickable
+            color="var(--rs-redo)"
+            tilt="0.8deg"
+            :pin-key="`swap-decline-${swap.id}`"
+            :disabled="busy === swap.id"
+            @open="act(swap, 'decline')"
+          >Decline</StickyNote>
         </div>
       </article>
 
@@ -79,7 +97,17 @@ const RESULT_COLOR: Record<string, string> = { Accepted: "#3d6b1f", Declined: "v
       <article v-for="swap in swaps.outgoing" :key="swap.id" class="rs-paper card">
         <span class="rs-hand from">To {{ name(swap.toId) }}</span>
         <SwapPair :get="swap.wanted" :give="swap.offered" :other-name="name(swap.toId)" :people="people" />
-        <button type="button" class="button button-secondary" :disabled="busy === swap.id" @click="act(swap, 'cancel')">Cancel</button>
+        <div class="buttons">
+          <StickyNote
+            compact
+            clickable
+            color="#f6c79a"
+            tilt="-0.65deg"
+            :pin-key="`swap-cancel-${swap.id}`"
+            :disabled="busy === swap.id"
+            @open="act(swap, 'cancel')"
+          >Cancel</StickyNote>
+        </div>
       </article>
 
       <h2 class="rs-heading rs-section-title">History</h2>
@@ -98,8 +126,8 @@ const RESULT_COLOR: Record<string, string> = { Accepted: "#3d6b1f", Declined: "v
 <style scoped>
 .card { max-width: 500px; display: flex; flex-direction: column; gap: 14px; }
 .from { font-size: 21px; }
-.buttons { display: flex; gap: 10px; }
-.buttons .button { flex: 1; }
+.buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; padding-top: .25rem; }
+.buttons .decline-note { color: var(--red); }
 .none { margin: 0; font-size: 19px; }
 .history { max-width: 500px; margin: 0; padding: 4px 16px; list-style: none; }
 .history li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--rule); }

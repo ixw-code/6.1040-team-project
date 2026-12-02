@@ -35,6 +35,7 @@ onMounted(() => {
 onBeforeUnmount(() => sizeObserver?.disconnect());
 
 defineEmits<{ open: [] }>();
+defineExpose({ focus: () => note.value?.focus() });
 </script>
 
 <template>

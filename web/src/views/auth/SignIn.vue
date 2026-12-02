@@ -1,20 +1,22 @@
 <script setup lang="ts">
+import { ref } from "vue";
+import PasswordForm from "../../components/auth/PasswordForm.vue";
 import { pinOffset } from "../../components/resident/display.ts";
 import { useSession } from "../../composables/useSession.ts";
 
-defineProps<{ lead?: string }>();
 const { error } = useSession();
+const creating = ref(false);
 </script>
 
 <template>
   <main class="resident sign-in rs-cork">
     <section class="panel form-card cw-pin-paper" :style="{ '--pin-offset': pinOffset('auth-form') }">
       <div>
-        <h1 class="rs-title rs-heading">Sign in</h1>
-        <p v-if="lead" class="lead">{{ lead }}</p>
+        <h1 class="rs-title rs-heading">{{ creating ? "Create account" : "Sign in" }}</h1>
+        <p class="lead">{{ creating ? "Create an account and log in to see your chores." : "Sign in to see your chores." }}</p>
       </div>
       <p v-if="error" class="field-error" role="alert">{{ error }}</p>
-      <slot />
+      <PasswordForm v-model:creating="creating" />
     </section>
   </main>
 </template>

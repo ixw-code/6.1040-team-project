@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import BackLink from "../../components/navigation/BackLink.vue";
 import ConfirmDialog from "../../components/ui/ConfirmDialog.vue";
+import StickyNote from "../../components/ui/StickyNote.vue";
 import { formatDate, formatDateTime, startOfDay } from "../../components/resident/display.ts";
 import { addAvailability, getAvailability, getPeople, removeAvailability } from "../../api/resident.ts";
 import { useSession } from "../../composables/useSession.ts";
@@ -31,7 +32,7 @@ const announcement = ref("");
 const changeError = ref("");
 const formError = ref("");
 const draft = ref<AvailabilityDraft>();
-const addButton = ref<HTMLButtonElement>();
+const addButton = ref<InstanceType<typeof StickyNote>>();
 const dateInput = ref<HTMLInputElement>();
 const confirmation = ref<InstanceType<typeof ConfirmDialog>>();
 let mounted = true;
@@ -212,15 +213,18 @@ async function remove(entry: Entry) {
         <h1 class="rs-title rs-heading">Availability</h1>
         <p v-if="!showingHousehold" class="description">Add the times you’re free for chores.</p>
       </div>
-      <button
+      <StickyNote
         v-if="!showingHousehold"
         ref="addButton"
-        type="button"
-        class="button button-primary"
+        compact
+        clickable
+        color="var(--rs-submitted)"
+        tilt="-0.8deg"
+        pin-key="availability-add"
         :disabled="loading || loadFailed || saving"
         :aria-expanded="Boolean(draft)"
-        @click="draft ? closeForm() : openForm()"
-      >+ Add time</button>
+        @open="draft ? closeForm() : openForm()"
+      >+ Add time</StickyNote>
     </header>
 
     <form v-if="draft" class="panel add-form" @input="formError = ''" @submit.prevent="save">
@@ -286,14 +290,18 @@ async function remove(entry: Entry) {
             <span v-if="showingHousehold" class="person">{{ entry.name }}</span>
             <strong>{{ timeLabel(entry) }}</strong>
           </div>
-          <button
+          <StickyNote
             v-if="!showingHousehold"
-            class="button button-danger"
-            type="button"
-            :aria-label="`Remove ${weekday.format(group.day)}, ${timeLabel(entry)}`"
+            class="remove-note"
+            compact
+            clickable
+            color="var(--rs-redo)"
+            tilt="0.65deg"
+            :pin-key="entry.id"
+            :label="`Remove ${weekday.format(group.day)}, ${timeLabel(entry)}`"
             :disabled="saving"
-            @click="remove(entry)"
-          >Remove</button>
+            @open="remove(entry)"
+          >Remove</StickyNote>
         </li>
       </ul>
     </section>
@@ -326,6 +334,7 @@ async function remove(entry: Entry) {
 .message .button { margin-top: .45rem; }
 .day-card h2 span { margin-left: .3rem; color: var(--muted); font-size: .9rem; font-variant-caps: normal; letter-spacing: 0; }
 .entry { padding: .5rem 0; }
+.entry .remove-note { flex-shrink: 0; color: var(--red); }
 .entry + .entry { border-top: 1px solid var(--rule); }
 .day-card ul { margin-top: .55rem; }
 .person { display: block; color: var(--muted); font-size: .92rem; }
