@@ -45,10 +45,11 @@ export function useOverseerWorkspace(isOverseer: Readonly<Ref<boolean>>) {
       if (!current()) return;
       const photo = (url: string, alt: string): Photo => ({ url, alt });
       choresById.value = Object.fromEntries(tasks.map(({ task }) => [task.task, {
-        title: task.title, resident: task.assignee, initials: "", criteria: task.criteria,
+        title: task.title, criteria: task.criteria,
       }]));
       attempts.value = tasks.flatMap(({ task, history }) => history.toReversed().map((row): Attempt => ({
         id: row.submission, taskId: task.task, submittedAt: new Date(row.submittedAt),
+        submitter: row.submitter ?? "Unknown resident",
         photo: photo(submissionImage(row.submission), "Submitted photo"),
         ...(row.reviewedAt && (row.status === "APPROVED" || row.status === "REJECTED") ? { review: {
           decision: row.status === "APPROVED" ? "approved" : "rejected",

@@ -195,6 +195,41 @@ describe("CompletionChecking HTTP", () => {
     expect((await readPhoto(firstID, reviewer.cookie)).status).toBe(200);
   });
 
+  test("shows the overseer the original username for each attempt after a task is reassigned", async () => {
+    const { hooks, completion, upload, alice, reviewer, sam } = await setup("submitter");
+    const task = "reassigned-sink";
+    const sink = await hooks.task(sinkTask);
+    if (!sink) throw new Error("Missing sink task fixture.");
+    let assignee = alice.user;
+    const { post } = completion({
+      ...hooks,
+      task: (id) => id === task ? { ...sink, task, assignee } : undefined,
+    });
+    const first = await post("submit", { task, photo: await upload(alice.cookie) }, alice.cookie);
+    const firstID = first.body.submission;
+    expect(first).toMatchObject({ status: 200, body: { submission: expect.any(String) } });
+    expect(await post("review", {
+      submission: firstID, decision: "REJECT", feedback: "Include the dish rack.",
+    }, reviewer.cookie)).toMatchObject({ status: 200 });
+
+    assignee = sam.user;
+    const second = await post("submit", { task, photo: await upload(sam.cookie) }, sam.cookie);
+    const secondID = second.body.submission;
+    expect(second).toMatchObject({ status: 200, body: { submission: expect.any(String) } });
+
+    const review = await post("get", { task }, reviewer.cookie);
+    expect(review).toMatchObject({
+      status: 200,
+      body: { completion: { history: [
+        { submission: secondID, submitter: "submitter-sam" },
+        { submission: firstID, submitter: "submitter-alice" },
+      ] } },
+    });
+    const personal = await post("get", { task }, sam.cookie);
+    expect(personal.body.completion.history.map(({ submission }: { submission: string }) => submission)).toEqual([secondID]);
+    expect(personal.body.completion.history[0]).not.toHaveProperty("submitter");
+  });
+
   test("takes the session from the cookie and conceals tasks and queues from other users", async () => {
     const { completion, alice, reviewer, sam, otherReviewer } = await setup("access");
     const { post } = completion();

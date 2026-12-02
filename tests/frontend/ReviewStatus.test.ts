@@ -6,6 +6,7 @@ test("displays the recorded submission status in the review queue", () => {
   const pending: Attempt = {
     id: "submission",
     taskId: "task",
+    submitter: "resident",
     photo: { url: "/api/photos/submission", alt: "Submitted photo" },
     submittedAt: new Date(0),
   };

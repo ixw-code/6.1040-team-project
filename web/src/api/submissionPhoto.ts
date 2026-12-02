@@ -3,7 +3,7 @@ const maxPhotoBytes = 1_048_576;
 const uploadTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 export async function prepareSubmissionPhoto(file: File): Promise<File> {
-  if (!file.size) throw new Error("The selected photo is empty. Choose another image.");
+  if (!file.size) throw new Error("The photo was empty. Retake it and try again.");
 
   const url = URL.createObjectURL(file);
   const image = new Image();
@@ -29,9 +29,9 @@ export async function prepareSubmissionPhoto(file: File): Promise<File> {
       }
     }
   } catch {
-    throw new Error("Couldn't open this image. Choose a JPEG, PNG, or WebP photo.");
+    throw new Error("Couldn't prepare the photo. Retake it and try again.");
   } finally {
     URL.revokeObjectURL(url);
   }
-  throw new Error("The photo is too large. Choose a smaller image.");
+  throw new Error("The photo is too large. Retake it and try again.");
 }

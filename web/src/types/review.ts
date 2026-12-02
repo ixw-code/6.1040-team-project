@@ -4,14 +4,13 @@ export type ReviewStatus = "pending" | Decision;
 
 export type Chore = {
   title: string;
-  resident: string;
-  initials: string;
   criteria: string;
 };
 
 export type Attempt = {
   id: string;
   taskId: string;
+  submitter: string;
   photo: Photo;
   submittedAt: Date;
   review?: { decision: Decision; feedback: string; reviewedAt: Date };

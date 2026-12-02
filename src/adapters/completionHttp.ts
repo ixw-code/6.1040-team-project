@@ -1,8 +1,9 @@
 import type { assembleApplication } from "../assembly.ts";
+import type { User } from "../concepts/Registering/Registering.ts";
 import { allowsAppOrigin, signedInPerson } from "../http.ts";
 import { photoResponse, type PhotoStore } from "./photos.ts";
 
-type CompletionConcepts = Pick<ReturnType<typeof assembleApplication>["concepts"], "PhotoChecking" | "Ranking" | "Sessioning">;
+type CompletionConcepts = Pick<ReturnType<typeof assembleApplication>["concepts"], "PhotoChecking" | "Ranking" | "Registering" | "Sessioning">;
 type HouseholdRole = "RESIDENT" | "OVERSEER";
 
 export type CompletionTask = {
@@ -143,7 +144,7 @@ function parseInput(operation: string, input: unknown) {
 }
 
 export function createCompletionHandler(
-  { PhotoChecking, Ranking, Sessioning }: CompletionConcepts,
+  { PhotoChecking, Ranking, Registering, Sessioning }: CompletionConcepts,
   photos: PhotoStore,
   hooks?: CompletionHooks,
 ) {
@@ -152,15 +153,25 @@ export function createCompletionHandler(
     const latest = attempts[0]?.submission;
     const history = [];
     const current = [];
+    const usernames = new Map<string, string | null>();
 
     for (const attempt of attempts) {
       const { submission } = attempt;
-      const [details] = role === "RESIDENT" || submission === latest
-        ? await PhotoChecking._submission({ submission }) : [];
+      const [details] = await PhotoChecking._submission({ submission });
       // An assignee can see the task. A resident can only read evidence they submitted.
       if (role === "RESIDENT" && details?.person !== person) continue;
       const { status, feedback, submittedAt, reviewedAt = null } = details ?? attempt;
-      history.push({ submission, status, feedback, submittedAt, reviewedAt });
+      const row = { submission, status, feedback, submittedAt, reviewedAt };
+      if (role === "OVERSEER") {
+        const author = details?.person;
+        if (author && !usernames.has(author)) {
+          const [account] = await Registering._username({ user: author as User });
+          usernames.set(author, account?.username ?? null);
+        }
+        history.push({ ...row, submitter: author ? usernames.get(author) ?? null : null });
+      } else {
+        history.push(row);
+      }
       if (submission === latest && details) {
         const { person, photo, criteria, baseline, reviewer = null } = details;
         current.push({ submission, person, photo, criteria, baseline, status, feedback, submittedAt, reviewedAt, reviewer });

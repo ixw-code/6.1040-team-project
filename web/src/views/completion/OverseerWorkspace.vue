@@ -50,7 +50,7 @@ const dateTime = new Intl.DateTimeFormat("en-US", {
               <span class="thumbnail"><PhotoBox :url="attempt.photo.url" :label="attempt.photo.alt" /></span>
               <span class="queue-item-info">
                 <strong>{{ choresById[attempt.taskId].title }}</strong>
-                <span>{{ choresById[attempt.taskId].resident }}</span>
+                <span>{{ attempt.submitter }}</span>
                 <span v-if="attempt.review" class="queue-item-status" :data-status="attempt.review.decision">
                   {{ statusLabels[attempt.review.decision] }}
                 </span>
@@ -67,8 +67,7 @@ const dateTime = new Intl.DateTimeFormat("en-US", {
           <div>
             <h2 id="review-title" class="rs-heading">{{ chore.title }}</h2>
             <div class="byline">
-              <span v-if="chore.initials" class="avatar byline-avatar" aria-hidden="true">{{ chore.initials }}</span>
-              <span>{{ chore.resident }}</span>
+              <span>{{ selected.submitter }}</span>
               <time :datetime="selected.submittedAt.toISOString()">{{ dateTime.format(selected.submittedAt) }}</time>
             </div>
           </div>
@@ -104,8 +103,26 @@ const dateTime = new Intl.DateTimeFormat("en-US", {
           ></textarea>
           <p v-if="noteError" id="feedback-error" class="field-error" role="alert">{{ noteError }}</p>
           <div class="form-actions">
-            <button class="button button-danger" type="button" @click="saveReview('rejected')"><span aria-hidden="true">×</span> Reject</button>
-            <button class="button button-primary" type="submit"><span class="check-icon" aria-hidden="true"></span> Approve</button>
+            <StickyNote
+              class="review-note reject-note"
+              compact
+              clickable
+              color="var(--rs-redo)"
+              tilt="-0.7deg"
+              pin-key="review-reject"
+              :disabled="saving"
+              @open="saveReview('rejected')"
+            ><span aria-hidden="true">×</span> Reject</StickyNote>
+            <StickyNote
+              class="review-note"
+              compact
+              clickable
+              button-type="submit"
+              color="var(--rs-submitted)"
+              tilt="0.7deg"
+              pin-key="review-approve"
+              :disabled="saving"
+            ><span class="check-icon" aria-hidden="true"></span> Approve</StickyNote>
           </div>
         </form>
 
@@ -152,6 +169,8 @@ const dateTime = new Intl.DateTimeFormat("en-US", {
 
 <style scoped>
 .review-home { --paper-angle: 0deg; color: var(--ink); }
+.form-actions .review-note { flex-direction: row; gap: .4rem; }
+.form-actions .reject-note { color: var(--red); }
 .member-panel {
   --paper-angle: -0.65deg;
   margin-top: 1rem;
