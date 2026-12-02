@@ -347,7 +347,7 @@ async function removeCategory(category: Category) {
     <ConfirmDialog ref="confirmation" />
     <div class="cw-shell">
       <header class="cw-header cw-pin-paper" :style="{ '--pin-offset': pinOffset(`heading-${tab}`) }">
-        <button type="button" class="cw-back" @click="route.close()">← Back to dashboard</button>
+        <button v-if="tab === 'catalog'" type="button" class="cw-back" @click="route.close()">← Back to dashboard</button>
         <p class="cw-household">{{ name || "Household" }}</p>
         <div class="cw-heading-row">
           <h1 class="cw-title">{{ tab === "catalog" ? "Chore Catalog" : "Weekly Calendar" }}</h1>

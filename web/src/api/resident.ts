@@ -1,22 +1,11 @@
 // Data adapters for resident screens.
-//
-// Many functions below are placeholders that read and write the in-memory data in mockData.ts.
-// Each one has a TODO(backend) naming the concept action/query it should call. When an endpoint lands:
-//   1. run `bun run generate` so it appears on `api` (web/src/api/client.ts),
-//   2. replace the function body with the real `api.<route>(...)` call,
-//   3. map the wire output into the shapes in types/resident.ts, so the screens don't change.
-// These changes are currently in-progress.
-import * as mock from "./residentMockData.ts";
 import type {
-  Attempt, AvailabilityBlock, AvailabilityChange, Person, SwapOverview, SwapRequest, Task, TaskDetail, TaskStatus, TaskSummary,
+  Attempt, AvailabilityBlock, Person, SwapOverview, SwapRequest, Task, TaskDetail, TaskStatus, TaskSummary,
 } from "../types/resident.ts";
 import { api } from "./client.ts";
 import { useSession } from "../composables/useSession.ts";
 import { colorFor } from "../components/resident/display.ts";
 import { CompletionRequestError, completionRequest, readCompletion, submissionImage, taskBaselineImage, type ReviewStatus } from "./completion.ts";
-
-const delay = (ms = 120) => new Promise((resolve) => setTimeout(resolve, ms));
-const clone = <T>(value: T): T => structuredClone(value);
 
 /** The residents of the selected household, with the signed-in user marked. */
 export async function getPeople(): Promise<Person[]> {
@@ -104,13 +93,6 @@ export async function getMyTasks(): Promise<Task[]> {
   }));
 }
 
-/** Task details for the calendar's swap preview. */
-export async function getSwapTask(taskId: string): Promise<Task | null> {
-  const now = Date.now();
-  const tasks = await getSchedule(new Date(now - 30 * DAY), new Date(now + 60 * DAY));
-  return tasks.find((t) => t.id === taskId) ?? null;
-}
-
 export async function uploadPhoto(file: File): Promise<string> {
   try {
     const { photo } = await completionRequest<{ photo: string }>("/photos", file);
@@ -141,75 +123,29 @@ export async function submitPhoto(task: string, photo: string): Promise<void> {
   }
 }
 
-/** Everyone's tasks between two times, for the Calendar. */
-export async function getSchedule(from: Date, until: Date): Promise<Task[]> {
-  const { household } = useSession();
-  const result = await api.assignments.schedule({ household: household.value, from: from.toISOString(), until: until.toISOString() });
+export async function getAvailability(household: string, person: string): Promise<AvailabilityBlock[]> {
+  const result = await api.assignments.availability({ household, person });
   if ("error" in result) throw new Error(result.error);
-  // The calendar shows who does what, so unassigned tasks are left off.
-  return result.tasks.filter((row) => row.assignee).map((row) => ({
-    id: row.task,
-    title: row.chore?.name ?? "Chore",
-    ownerId: row.assignee ?? "",
-    start: row.interval?.start ?? row.deadline ?? "",
-    due: row.interval?.end ?? row.deadline ?? "",
-    status: uiStatus(row.status === "COMPLETED" || row.status === "COMPLETED_LATE"),
-    instructions: row.chore?.description ?? "",
-    criteria: "",
-    references: [],
-    attempts: [],
+  return result.availability.map(({ availability, interval }) => ({
+    id: availability, personId: person, ...interval,
   }));
 }
 
-/** Everyone's free time between two times, for Availability. */
-export async function getAvailability(from: Date, until: Date): Promise<AvailabilityBlock[]> {
-  // TODO(backend): TaskScheduling._availability(group, person) for each resident.
-  await delay();
-  return clone(mock.availability.filter((a) => new Date(a.end) > from && new Date(a.start) < until));
+export async function addAvailability(
+  household: string,
+  person: string,
+  interval: Pick<AvailabilityBlock, "start" | "end">,
+): Promise<AvailabilityBlock> {
+  const result = await api.assignments.availability.add({ household, person, ...interval });
+  if ("error" in result) throw new Error(result.error);
+  return { id: result.availability, personId: person, ...interval };
 }
 
-function blocksFor(change: AvailabilityChange): { start: Date; end: Date }[] {
-  const count = change.repeat === "daily" ? 7 : change.repeat === "weekly" ? 4 : 1;
-  const step = change.repeat === "weekly" ? 7 : 1;
-  return Array.from({ length: count }, (_, i) => {
-    const start = new Date(`${change.date}T${change.from}`);
-    const end = new Date(`${change.date}T${change.until}`);
-    start.setDate(start.getDate() + i * step);
-    end.setDate(end.getDate() + i * step);
-    return { start, end };
-  });
+export async function removeAvailability(household: string, person: string, availability: string) {
+  const result = await api.assignments.availability.remove({ household, person, availability });
+  if ("error" in result) throw new Error(result.error);
+  return result.freed.length;
 }
-
-/** Adds free time for the signed-in resident (once, daily or weekly). */
-export async function addAvailability(change: AvailabilityChange): Promise<void> {
-  // TODO(backend): TaskScheduling.addAvailability(group, me, start, end). The concept has no repeat,
-  // so either the sync expands daily/weekly into blocks (as done here for the next 7 days / 4 weeks) or
-  // the concept gains an interval. Decide with Ada.
-  await delay();
-  for (const { start, end } of blocksFor(change)) {
-    mock.availability.push({ id: `av-${Date.now()}-${start.getTime()}`, personId: mock.ME, start: start.toISOString(), end: end.toISOString() });
-  }
-}
-
-/** Removes free time. Removal wins over everything, including repeating availability. */
-export async function removeAvailability(change: AvailabilityChange): Promise<void> {
-  // TODO(backend): TaskScheduling.removeAvailability(availability). The concept removes whole blocks;
-  // removing part of a block (and "removal takes precedence") needs a split/trim in the sync. Here
-  // overlapping blocks are trimmed.
-  await delay();
-  for (const { start, end } of blocksFor(change)) {
-    const next: AvailabilityBlock[] = [];
-    for (const block of mock.availability) {
-      const s = new Date(block.start), e = new Date(block.end);
-      if (block.personId !== mock.ME || e <= start || s >= end) { next.push(block); continue; }
-      if (s < start) next.push({ ...block, id: block.id + "-a", end: start.toISOString() });
-      if (e > end) next.push({ ...block, id: block.id + "-b", start: end.toISOString() });
-    }
-    mock.availability.splice(0, mock.availability.length, ...next);
-  }
-}
-
-const DAY = 86_400_000;
 
 type SwapRow = Extract<Awaited<ReturnType<typeof api.swaps.mine>>, { swaps: unknown }>["swaps"][number];
 const swapState = { PENDING: "pending", ACCEPTED: "accepted", DECLINED: "declined", WITHDRAWN: "cancelled" } as const;

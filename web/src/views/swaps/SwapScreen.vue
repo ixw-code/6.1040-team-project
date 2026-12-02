@@ -5,34 +5,39 @@ import BackLink from "../../components/navigation/BackLink.vue";
 import SwapPair from "../../components/swaps/SwapPair.vue";
 import { formatDateTime, isOpen } from "../../components/resident/display.ts";
 import { useNav } from "../../router/residentNavigation.ts";
-import { getMyTasks, getPeople, getSwapTask, requestSwap } from "../../api/resident.ts";
-import type { Person, Task } from "../../types/resident.ts";
+import { getMyTasks, getPeople, requestSwap } from "../../api/resident.ts";
+import type { Person, Task, TaskSummary } from "../../types/resident.ts";
 
-const props = defineProps<{ taskId: string }>();
+const props = defineProps<{ task: TaskSummary }>();
 const nav = useNav();
-const theirs = ref<Task | null>(null);
 const mineOpen = ref<Task[]>([]);
 const people = ref<Person[]>([]);
 const pickedId = ref("");
+const loading = ref(true);
 const state = ref<"idle" | "sending" | "sent" | "error">("idle");
 const problem = ref("");
 
 onMounted(async () => {
-  const [task, mine, folks] = await Promise.all([getSwapTask(props.taskId), getMyTasks(), getPeople()]);
-  theirs.value = task;
-  people.value = folks;
-  mineOpen.value = mine.filter((t) => isOpen(t.status)).sort((a, b) => a.due.localeCompare(b.due));
-  pickedId.value = mineOpen.value[0]?.id ?? "";
+  try {
+    const [mine, folks] = await Promise.all([getMyTasks(), getPeople()]);
+    people.value = folks;
+    mineOpen.value = mine.filter((t) => isOpen(t.status)).sort((a, b) => a.due.localeCompare(b.due));
+    pickedId.value = mineOpen.value[0]?.id ?? "";
+  } catch {
+    problem.value = "Couldn't load swap options. Go back and try again.";
+  } finally {
+    loading.value = false;
+  }
 });
 
-const owner = computed(() => people.value.find((p) => p.id === theirs.value?.ownerId));
+const owner = computed(() => people.value.find((p) => p.id === props.task.ownerId));
 const picked = computed(() => mineOpen.value.find((t) => t.id === pickedId.value));
 
 async function send() {
-  if (!theirs.value || !picked.value) return;
+  if (!picked.value || state.value === "sending") return;
   state.value = "sending";
   try {
-    await requestSwap(theirs.value.id, picked.value.id);
+    await requestSwap(props.task.id, picked.value.id);
     state.value = "sent";
   } catch (error) {
     problem.value = error instanceof Error ? error.message : "Couldn't send. Try again.";
@@ -46,10 +51,11 @@ async function send() {
     <BackLink :label="owner ? `${owner.name}'s task` : undefined" />
     <h1 class="rs-title rs-heading">Swap Task</h1>
 
-    <p v-if="!theirs || !owner" class="rs-status-line rs-hand">Loading…</p>
+    <p v-if="loading" class="rs-status-line rs-hand">Loading…</p>
+    <p v-else-if="!owner" class="rs-status-line rs-hand rs-error" role="alert">{{ problem || "The assignee is no longer available." }}</p>
     <p v-else-if="mineOpen.length === 0" class="rs-status-line rs-hand">You have no open tasks to swap.</p>
     <template v-else>
-      <SwapPair v-if="picked" :get="theirs" :give="picked" :other-name="owner.name" :people="people" />
+      <SwapPair v-if="picked" :get="task" :give="picked" :other-name="owner.name" :people="people" />
 
       <label class="pick">
         <span class="rs-heading rs-label">{{ owner.name }} Gets:</span>

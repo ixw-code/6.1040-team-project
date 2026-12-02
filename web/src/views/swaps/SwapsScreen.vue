@@ -69,8 +69,8 @@ const RESULT_COLOR: Record<string, string> = { Accepted: "#3d6b1f", Declined: "v
         <!-- They offer `offered` (you get it) and want `wanted` (they get it). -->
         <SwapPair :get="swap.offered" :give="swap.wanted" :other-name="name(swap.fromId)" :people="people" />
         <div class="buttons">
-          <button type="button" class="rs-pill rs-pill--approve rs-heading" :disabled="busy === swap.id" @click="act(swap, 'accept')">Accept</button>
-          <button type="button" class="rs-pill rs-pill--decline rs-heading" :disabled="busy === swap.id" @click="act(swap, 'decline')">Decline</button>
+          <button type="button" class="button button-primary" :disabled="busy === swap.id" @click="act(swap, 'accept')">Accept</button>
+          <button type="button" class="button button-danger" :disabled="busy === swap.id" @click="act(swap, 'decline')">Decline</button>
         </div>
       </article>
 
@@ -79,7 +79,7 @@ const RESULT_COLOR: Record<string, string> = { Accepted: "#3d6b1f", Declined: "v
       <article v-for="swap in swaps.outgoing" :key="swap.id" class="rs-paper card">
         <span class="rs-hand from">To {{ name(swap.toId) }}</span>
         <SwapPair :get="swap.wanted" :give="swap.offered" :other-name="name(swap.toId)" :people="people" />
-        <button type="button" class="rs-pill rs-pill--light rs-heading" :disabled="busy === swap.id" @click="act(swap, 'cancel')">Cancel</button>
+        <button type="button" class="button button-secondary" :disabled="busy === swap.id" @click="act(swap, 'cancel')">Cancel</button>
       </article>
 
       <h2 class="rs-heading rs-section-title">History</h2>
@@ -99,10 +99,10 @@ const RESULT_COLOR: Record<string, string> = { Accepted: "#3d6b1f", Declined: "v
 .card { max-width: 500px; display: flex; flex-direction: column; gap: 14px; }
 .from { font-size: 21px; }
 .buttons { display: flex; gap: 10px; }
-.buttons .rs-pill { flex: 1; }
+.buttons .button { flex: 1; }
 .none { margin: 0; font-size: 19px; }
 .history { max-width: 500px; margin: 0; padding: 4px 16px; list-style: none; }
-.history li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid #c9d8ec; }
+.history li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
 .history li:last-child { border-bottom: 0; }
 .top { display: flex; justify-content: space-between; gap: 8px; font-size: 19px; }
 .what { font-size: 17px; }

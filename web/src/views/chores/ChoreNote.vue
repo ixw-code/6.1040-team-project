@@ -94,7 +94,7 @@ defineEmits<{ activate: []; details: [] }>();
 }
 /* Draw the selection border inside the edge of the note. */
 .cw-card.cw-selected {
-  outline: 4px solid #07533a;
+  outline: 4px solid var(--ink);
   outline-offset: -4px;
 }
 .cw-card-hit:focus-visible {
@@ -175,17 +175,17 @@ defineEmits<{ activate: []; details: [] }>();
   position: relative;
   z-index: 2;
   margin-left: auto;
-  border: 1px solid #3e513e;
+  border: 1px solid var(--field-line);
   border-radius: 99px;
   padding: 4px 12px;
-  background: #fffdf8;
-  color: #143f30;
+  background: var(--paper);
+  color: var(--ink);
   font-weight: 700;
 }
 .cw-card-actions button:hover {
-  border-color: #07533a;
-  background: #e2f1dd;
-  box-shadow: 0 2px 5px #143f3040;
+  border-color: var(--muted);
+  background: var(--paper-wash);
+  box-shadow: var(--paper-shadow);
 }
 
 @media (max-width: 540px) {

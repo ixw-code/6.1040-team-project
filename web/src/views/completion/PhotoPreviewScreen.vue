@@ -68,13 +68,13 @@ async function submit() {
 </script>
 
 <template>
-  <section class="preview">
+  <section class="rs-screen preview">
     <header>
-      <BackLink light :disabled="busy" />
+      <BackLink :disabled="busy" />
       <h1 class="rs-heading">Compare your photo</h1>
     </header>
     <div class="comparison">
-      <figure>
+      <figure class="panel">
         <figcaption>Your photo</figcaption>
         <div class="evidence">
           <img v-if="photoUrl" :src="photoUrl" alt="Your selected photo" />
@@ -82,7 +82,7 @@ async function submit() {
           <p v-else>Choose another photo to continue.</p>
         </div>
       </figure>
-      <figure>
+      <figure class="panel">
         <figcaption>Baseline photo</figcaption>
         <div class="evidence">
           <img v-if="baseline && !baselineUnavailable" :src="baseline" alt="Baseline photo" @error="baselineUnavailable = true" />
@@ -90,14 +90,14 @@ async function submit() {
         </div>
       </figure>
     </div>
-    <section v-if="criteria">
+    <section v-if="criteria" class="panel preview-criteria">
       <h2 class="rs-heading">Completion criteria</h2>
       <p class="criteria">{{ criteria }}</p>
     </section>
     <p v-if="error" role="alert" class="rs-hand error">{{ error }}</p>
     <div class="actions">
-      <button type="button" class="rs-pill rs-pill--retake rs-heading" :disabled="busy" @click="camera?.click()">Retake or choose another</button>
-      <button type="button" class="rs-pill rs-pill--submit rs-heading" :disabled="busy || !preparedPhoto" @click="submit">
+      <button type="button" class="button button-secondary" :disabled="busy" @click="camera?.click()">Retake or choose another</button>
+      <button type="button" class="button button-primary" :disabled="busy || !preparedPhoto" @click="submit">
         {{ busy ? "Submitting…" : "Submit for review" }}
       </button>
       <input ref="camera" type="file" accept="image/*" capture="environment" hidden @change="replacePhoto" />
@@ -106,16 +106,17 @@ async function submit() {
 </template>
 
 <style scoped>
-.preview { flex: 1; display: grid; align-content: start; gap: 18px; padding: 18px; background: #111; color: #fffaf0; }
-.preview h1 { font-size: clamp(24px, 5vw, 36px); }
+.preview { gap: 18px; }
+.preview h1 { margin-top: .45rem; font-size: clamp(1.75rem, 5vw, 2.5rem); }
 .preview h2 { font-size: 19px; }
 .comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-figure { margin: 0; }
-figcaption { margin-bottom: 6px; }
-.evidence { display: grid; place-items: center; height: min(44vh, 400px); min-height: 160px; background: #242424; }
+figure { min-width: 0; padding: clamp(.45rem, 2vw, .85rem); }
+figcaption { margin-bottom: 6px; font-weight: 500; }
+.evidence { display: grid; place-items: center; height: clamp(10rem, 35vw, 25rem); border: 1px solid var(--rule); background: var(--paper-wash); }
 .evidence img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
 .evidence p { padding: 10px; text-align: center; }
+.preview-criteria { padding: .75rem 1rem; }
 .criteria { margin: 4px 0 0; white-space: pre-line; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; }
-.error { margin: 0; font-size: 20px; color: #ffb4a8; }
+.error { align-self: flex-start; padding: .35rem .7rem; border-radius: var(--paper-radius); background: var(--paper); color: var(--red); font-size: 20px; }
 </style>

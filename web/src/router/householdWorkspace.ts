@@ -22,8 +22,8 @@ export function useHouseholdWorkspace() {
     window.scrollTo(0, 0);
   }
 
-  function close() {
-    if (window.history.state?.fromDashboard) {
+  function close({ replace = false } = {}) {
+    if (!replace && window.history.state?.fromDashboard) {
       window.history.back();
     } else {
       window.history.replaceState(null, "", "/" + window.location.search);

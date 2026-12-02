@@ -5,8 +5,8 @@ import type { Attempt, Chore, Decision, Photo } from "../types/review.ts";
 import { useSession } from "./useSession.ts";
 
 // The shell owns this state so the workspace can unmount without resetting its filters.
-export function useOverseerWorkspace(role: Ref<"overseer" | "resident">) {
-  const { me, household } = useSession();
+export function useOverseerWorkspace(isOverseer: Readonly<Ref<boolean>>) {
+  const { household } = useSession();
 
   const filter = ref<"pending" | "reviewed">("pending");
   const attempts = ref<Attempt[]>([]);
@@ -15,28 +15,34 @@ export function useOverseerWorkspace(role: Ref<"overseer" | "resident">) {
   const noteError = ref("");
   const noteField = ref<HTMLTextAreaElement>();
   const announcement = ref("");
-  const homes = ref<{ household: string; name: string; overseer: string }[]>([]);
-  const choresById = ref<Record<string, Pick<Chore, "title" | "resident" | "initials" | "criteria">>>({});
+  const choresById = ref<Record<string, Chore>>({});
   const busy = ref(false);
   const saving = ref(false);
-  const householdName = ref("");
   const memberId = ref("");
+  const memberProblem = ref("");
   const problem = ref("");
+  let refreshId = 0;
 
   async function refresh() {
-    if (!household.value) return;
+    const home = household.value;
+    if (!home || !isOverseer.value) return;
+    const request = ++refreshId;
+    const current = () => request === refreshId && home === household.value && isOverseer.value;
     busy.value = true;
     problem.value = "";
     try {
       const from = new Date(Date.now() - 30 * 86_400_000).toISOString();
       const until = new Date(Date.now() + 30 * 86_400_000).toISOString();
-      const input = { household: household.value, from, until };
+      const input = { household: home, from, until };
       const queue = await completionRequest<{ queue: { items: { task: string }[] } }>("/completion/review-queue", { household: input.household });
+      if (!current()) return;
       const rows = await api.assignments.schedule(input);
+      if (!current()) return;
       if ("error" in rows) throw new Error(rows.error);
       const taskIds = new Set(rows.tasks.filter((row) => row.assignee || row.completedBy).map(({ task }) => task));
       for (const item of queue.queue.items) taskIds.add(item.task);
       const tasks = await Promise.all([...taskIds].map(readCompletion));
+      if (!current()) return;
       const photo = (url: string, alt: string): Photo => ({ url, alt });
       choresById.value = Object.fromEntries(tasks.map(({ task }) => [task.task, {
         title: task.title, resident: task.assignee, initials: "", criteria: task.criteria,
@@ -50,53 +56,20 @@ export function useOverseerWorkspace(role: Ref<"overseer" | "resident">) {
         } } : {}),
       })));
     } catch (error) {
-      problem.value = String(error);
+      if (current()) problem.value = String(error);
     } finally {
-      busy.value = false;
-    }
-  }
-
-  watch(me, async (user) => {
-    if (!user) {
-      role.value = "resident";
-      homes.value = [];
-      household.value = "";
-      return;
-    }
-    try {
-      const result = await api.households.mine();
-      if (me.value !== user) return;
-      if ("error" in result) throw new Error(result.error);
-      homes.value = result.households;
-      household.value = homes.value[0]?.household ?? "";
-    } catch (error) {
-      problem.value = String(error);
-    }
-  });
-  async function createHousehold() {
-    saving.value = true;
-    problem.value = "";
-    try {
-      const name = householdName.value.trim();
-      const result = await api.households.create({ name });
-      if ("error" in result) throw new Error(result.error);
-      homes.value = [...homes.value, { household: result.household, name, overseer: me.value?.user ?? "" }];
-      household.value = result.household;
-      householdName.value = "";
-    } catch (error) {
-      problem.value = String(error);
-    } finally {
-      saving.value = false;
+      if (current()) busy.value = false;
     }
   }
 
   async function addMember() {
     saving.value = true;
-    problem.value = "";
+    memberProblem.value = "";
+    announcement.value = "";
     const result = await api.households.residents.add({ household: household.value, person: memberId.value.trim() });
     saving.value = false;
     if ("error" in result) {
-      problem.value = result.error === "NOT_FOUND" ? "No account has that ID." : result.error === "CONFLICT"
+      memberProblem.value = result.error === "NOT_FOUND" ? "No account has that ID." : result.error === "CONFLICT"
         ? "They're already in this household." : "Couldn't add them. Try again.";
       return;
     }
@@ -104,10 +77,17 @@ export function useOverseerWorkspace(role: Ref<"overseer" | "resident">) {
     memberId.value = "";
   }
 
-  watch([household, role], () => {
+  watch([household, isOverseer], () => {
+    refreshId++;
     attempts.value = [];
     choresById.value = {};
-    if (role.value === "overseer") void refresh();
+    filter.value = "pending";
+    selectAttempt("");
+    memberId.value = "";
+    memberProblem.value = "";
+    announcement.value = "";
+    problem.value = "";
+    busy.value = false;
   });
 
   const pending = computed(() => attempts.value.filter((attempt) => !attempt.review));
@@ -115,12 +95,6 @@ export function useOverseerWorkspace(role: Ref<"overseer" | "resident">) {
   const queue = computed(() => filter.value === "pending" ? pending.value : reviewed.value);
   const selected = computed(() => queue.value.find((attempt) => attempt.id === selectedId.value) ?? queue.value[0]);
   const chore = computed(() => selected.value && choresById.value[selected.value.taskId]);
-
-  function setRole(nextRole: "overseer" | "resident") {
-    if (busy.value || saving.value) return;
-    if (role.value !== nextRole) announcement.value = "";
-    role.value = nextRole;
-  }
 
   function selectAttempt(id: string) {
     selectedId.value = id;
@@ -157,8 +131,7 @@ export function useOverseerWorkspace(role: Ref<"overseer" | "resident">) {
   }
 
   return {
-    household, homes, householdName, memberId, createHousehold, addMember,
-    busy, saving, problem, announcement, setRole,
+    household, memberId, memberProblem, addMember, busy, saving, problem, announcement, refresh,
     pending, reviewed, filter, queue, selected, chore, choresById, selectAttempt, showQueue,
     note, noteError, noteField, saveReview,
   };

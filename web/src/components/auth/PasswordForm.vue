@@ -43,6 +43,7 @@ function switchMode() {
       <!-- Browsers compile `pattern` with the v flag, which needs the hyphen escaped. -->
       <input
         v-model="username"
+        class="paper-input"
         autocomplete="username"
         autocapitalize="off"
         spellcheck="false"
@@ -55,6 +56,7 @@ function switchMode() {
       Password
       <input
         v-model="password"
+        class="paper-input"
         type="password"
         :autocomplete="creating ? 'new-password' : 'current-password'"
         required
@@ -62,7 +64,7 @@ function switchMode() {
       />
       <span v-if="creating" class="hint">8 to 128 characters</span>
     </label>
-    <button type="submit" class="button outline large" :disabled="working">{{ words.action }}</button>
+    <button type="submit" class="button button-primary" :disabled="working">{{ words.action }}</button>
     <p class="switch">
       {{ words.other }} <button type="button" class="text-button" @click="switchMode">{{ words.switchTo }}</button>
     </p>
@@ -75,8 +77,11 @@ function switchMode() {
   flex-direction: column;
   gap: 18px;
 }
+.field { display: grid; gap: .25rem; }
+.hint { color: var(--muted); font-size: .9rem; }
 .switch {
   text-align: center;
-  color: var(--color-text-muted);
+  color: var(--muted);
 }
+.text-button { border: 0; padding: .3rem .15rem; background: none; color: var(--ink); text-decoration: underline; }
 </style>

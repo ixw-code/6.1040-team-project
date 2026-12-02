@@ -1,27 +1,20 @@
 <script setup lang="ts">
-import { computed } from "vue";
 import { submissionBaselineImage } from "../../api/completion.ts";
 import PhotoBox from "../../components/completion/PhotoBox.vue";
+import { pinOffset } from "../../components/resident/display.ts";
+import StickyNote from "../../components/ui/StickyNote.vue";
 import type { useOverseerWorkspace } from "../../composables/useOverseerWorkspace.ts";
 import type { ReviewStatus } from "../../types/review.ts";
 import PreferencesOverview from "../preferences/PreferencesOverview.vue";
 import { statusOf } from "./reviewStatus.ts";
-import { useHouseholdWorkspace } from "../../router/householdWorkspace.ts";
-import { useSession } from "../../composables/useSession.ts";
 
 const { workspace } = defineProps<{ workspace: ReturnType<typeof useOverseerWorkspace> }>();
-const householdWorkspace = useHouseholdWorkspace();
-const { me } = useSession();
 const {
-  household, homes, householdName, memberId, createHousehold, addMember,
+  household, memberId, memberProblem, addMember,
   busy, saving, problem, announcement,
   pending, reviewed, filter, queue, selected, chore, choresById, selectAttempt, showQueue,
   note, noteError, noteField, saveReview,
 } = workspace;
-
-const isOverseer = computed(() => homes.value.some(
-  home => home.household === household.value && home.overseer === me.value?.user,
-));
 
 const statusLabels: Record<ReviewStatus | "unsubmitted", string> = {
   pending: "Pending review",
@@ -36,41 +29,13 @@ const dateTime = new Intl.DateTimeFormat("en-US", {
 </script>
 
 <template>
-  <main class="workspace">
-    <div class="page-heading">
-      <div>
-        <select v-model="household" aria-label="Household" :disabled="busy || saving">
-          <option value="" disabled>Select a household</option>
-          <option v-for="home in homes" :key="home.household" :value="home.household">{{ home.name }}</option>
-        </select>
-        <h1>Review queue</h1>
-        <p class="page-description">
-          Compare resident photos with the baseline before making a decision.
-        </p>
-        <nav v-if="isOverseer" class="household-shortcuts" aria-label="Household workspace">
-          <button type="button" class="button button-primary" @click="householdWorkspace.open('catalog')">Manage Chores</button>
-          <button type="button" class="button button-secondary" @click="householdWorkspace.open('calendar')">Manage Calendar</button>
-        </nav>
-      </div>
-    </div>
-
-    <div class="notice" :class="{ 'notice-visible': announcement }" role="status">{{ announcement }}</div>
-
-    <form @submit.prevent="createHousehold">
-      <label>New household <input v-model="householdName" required /></label>
-      <button type="submit" :disabled="busy || saving">Create household</button>
-    </form>
-    <form v-if="household" @submit.prevent="addMember">
-      <label>Add member by ID <input v-model="memberId" autocomplete="off" required /></label>
-      <button type="submit" :disabled="busy || saving">Add member</button>
-    </form>
-    <PreferencesOverview v-if="isOverseer" :key="household" :household="household" />
+  <div class="review-home">
     <p v-if="problem" role="alert">{{ problem }}</p>
     <p v-if="busy" role="status">Loading…</p>
     <div v-else class="review-layout">
-      <aside class="panel queue-panel" aria-labelledby="submissions-heading">
+      <aside class="panel queue-panel cw-pin-paper" :style="{ '--pin-offset': pinOffset('review-queue') }" aria-labelledby="submissions-heading">
         <div class="queue-heading">
-          <h2 id="submissions-heading">Submissions</h2>
+          <h2 id="submissions-heading" class="rs-heading">Submission queue</h2>
           <div class="queue-filters" aria-label="Filter submissions">
             <button type="button" :aria-pressed="filter === 'pending'" @click="showQueue('pending')">
               Pending <span class="queue-count">{{ pending.length }}</span>
@@ -82,7 +47,7 @@ const dateTime = new Intl.DateTimeFormat("en-US", {
         <ul v-if="queue.length" class="queue-list">
           <li v-for="attempt in queue" :key="attempt.id">
             <button type="button" class="queue-item" :aria-pressed="selected?.id === attempt.id" @click="selectAttempt(attempt.id)">
-              <span class="thumbnail"><PhotoBox :url="'url' in attempt.photo ? attempt.photo.url : null" :label="attempt.photo.alt" /></span>
+              <span class="thumbnail"><PhotoBox :url="attempt.photo.url" :label="attempt.photo.alt" /></span>
               <span class="queue-item-info">
                 <strong>{{ choresById[attempt.taskId].title }}</strong>
                 <span>{{ choresById[attempt.taskId].resident }}</span>
@@ -97,12 +62,12 @@ const dateTime = new Intl.DateTimeFormat("en-US", {
         <p v-else class="queue-empty">{{ filter === 'pending' ? 'No pending submissions.' : 'No reviewed submissions yet.' }}</p>
       </aside>
 
-      <article v-if="selected && chore" class="panel detail-card" aria-labelledby="review-title">
+      <article v-if="selected && chore" class="panel detail-card cw-pin-paper" :style="{ '--pin-offset': pinOffset('review-detail') }" aria-labelledby="review-title">
         <div class="detail-heading">
           <div>
-            <h2 id="review-title">{{ chore.title }}</h2>
+            <h2 id="review-title" class="rs-heading">{{ chore.title }}</h2>
             <div class="byline">
-              <span class="avatar byline-avatar" aria-hidden="true">{{ chore.initials }}</span>
+              <span v-if="chore.initials" class="avatar byline-avatar" aria-hidden="true">{{ chore.initials }}</span>
               <span>{{ chore.resident }}</span>
               <time :datetime="selected.submittedAt.toISOString()">{{ dateTime.format(selected.submittedAt) }}</time>
             </div>
@@ -113,7 +78,7 @@ const dateTime = new Intl.DateTimeFormat("en-US", {
         <div class="photo-grid">
           <figure>
             <figcaption>Submitted photo</figcaption>
-            <PhotoBox :url="'url' in selected.photo ? selected.photo.url : null" :label="selected.photo.alt" />
+            <PhotoBox :url="selected.photo.url" :label="selected.photo.alt" />
           </figure>
           <figure>
             <figcaption>Baseline photo</figcaption>
@@ -151,13 +116,51 @@ const dateTime = new Intl.DateTimeFormat("en-US", {
         </section>
       </article>
 
-      <section v-else class="panel empty-state">
+      <section v-else class="panel empty-state cw-pin-paper" :style="{ '--pin-offset': pinOffset('review-detail') }">
         <span class="criteria-icon" aria-hidden="true"><span class="check-icon"></span></span>
-        <h2>{{ filter === 'pending' ? 'You’re all caught up' : 'No reviews yet' }}</h2>
+        <h2 class="rs-heading">{{ filter === 'pending' ? 'You’re all caught up' : 'No reviews yet' }}</h2>
         <p>{{ filter === 'pending' ? 'New resident submissions will appear here.' : 'Approved and rejected submissions will appear here.' }}</p>
         <button v-if="filter === 'pending' && reviewed.length" type="button" class="button button-secondary" @click="showQueue('reviewed')">See reviewed submissions</button>
       </section>
     </div>
 
-  </main>
+    <div class="panel member-panel cw-pin-paper" :style="{ '--pin-offset': pinOffset('add-member') }">
+      <form @submit.prevent="addMember">
+        <label>Add member by ID <input v-model="memberId" class="paper-input" autocomplete="off" required /></label>
+        <StickyNote
+          class="member-submit"
+          compact
+          clickable
+          button-type="submit"
+          color="var(--rs-todo)"
+          tilt="0.85deg"
+          pin-key="home-submit-member"
+          :disabled="busy || saving"
+        >Add member</StickyNote>
+      </form>
+      <p v-if="memberProblem" class="field-error" role="alert">{{ memberProblem }}</p>
+      <p role="status">{{ announcement }}</p>
+    </div>
+    <PreferencesOverview
+      :key="household"
+      :household="household"
+      class="cw-pin-paper"
+      :style="{ '--pin-offset': pinOffset('review-preferences') }"
+    />
+  </div>
 </template>
+
+<style scoped>
+.review-home { --paper-angle: 0deg; color: var(--ink); }
+.member-panel {
+  --paper-angle: -0.65deg;
+  margin-top: 1rem;
+  padding: 1rem 1.25rem;
+  transform-origin: calc(50% + var(--pin-offset)) top;
+}
+.member-panel form { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; }
+.member-panel label { display: grid; gap: .2rem; max-width: 100%; font-weight: 650; }
+.member-panel input { width: min(100%, 20rem); }
+.member-panel .member-submit { min-height: 2.75rem; padding-block: .7rem .45rem; }
+.member-panel p:not(:empty) { margin-top: .4rem; }
+</style>

@@ -41,31 +41,34 @@ async function load(event: Event) {
 
 <template>
   <details class="panel preferences-overview" @toggle="load">
-    <summary>Resident preferences</summary>
+    <summary class="rs-heading">Resident preferences</summary>
     <p v-if="loading" role="status">Loading…</p>
     <p v-else-if="failed" role="alert">Couldn't load preferences. Close and reopen to try again.</p>
     <p v-else-if="!rows[0]?.choices.length">This household has no chores yet.</p>
-    <table v-else>
-      <caption class="table-caption">Chore preferences by resident</caption>
-      <thead>
-        <tr>
-          <th scope="col">Resident</th>
-          <th v-for="choice in rows[0].choices" :key="choice.chore" scope="col">{{ choice.name }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="row in rows" :key="row.person">
-          <th scope="row">{{ row.name }}</th>
-          <td v-for="choice in row.choices" :key="choice.chore" :data-level="choice.level">{{ preferenceLabels[choice.level] }}</td>
-        </tr>
-      </tbody>
-    </table>
+    <div v-else class="table-scroll">
+      <table>
+        <caption class="table-caption">Chore preferences by resident</caption>
+        <thead>
+          <tr>
+            <th scope="col">Resident</th>
+            <th v-for="choice in rows[0].choices" :key="choice.chore" scope="col">{{ choice.name }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in rows" :key="row.person">
+            <th scope="row">{{ row.name }}</th>
+            <td v-for="choice in row.choices" :key="choice.chore" :data-level="choice.level">{{ preferenceLabels[choice.level] }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </details>
 </template>
 
 <style scoped>
-.preferences-overview { padding: 1rem 1.25rem; margin: 1rem 0; overflow-x: auto; }
-summary { cursor: pointer; font-weight: 700; }
+.preferences-overview { padding: 1rem 1.25rem; margin: 1rem 0; }
+summary { cursor: pointer; font-size: 1.25rem; }
+.table-scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; margin-top: .75rem; }
 .table-caption { text-align: left; padding-bottom: .4rem; }
 th, td { padding: .4rem .6rem; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }

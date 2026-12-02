@@ -1,31 +1,30 @@
 // In-app navigation for the resident screens: a stack of screens under the current tab.
 // Kept dependency-free on purpose (no vue-router) so it drops into App.vue without touching main.ts.
 import { computed, hasInjectionContext, inject, ref } from "vue";
-import type { TaskDetail } from "../types/resident.ts";
+import type { TaskSummary } from "../types/resident.ts";
 
-export type Tab = "tasks" | "calendar" | "availability" | "prefs" | "swaps";
-export const TABS: Tab[] = ["tasks", "calendar", "availability", "prefs", "swaps"];
+export type AppTab = "home" | "calendar" | "swaps" | "me";
+type Tab = "tasks" | "calendar" | "swaps" | "me";
 
 export type Screen =
-  | { name: Tab }
-  | { name: "task"; taskId: string; calendarPreview?: TaskDetail }
+  | { name: Tab | "availability" | "prefs" }
+  | { name: "task"; taskId: string }
   | { name: "photo"; taskId: string; file: File; baseline: string | null; criteria: string }
   | { name: "attempt"; taskId: string; attemptId: string }
   | { name: "image"; url: string | null; label: string }
-  | { name: "availabilityForm" }
-  | { name: "swap"; taskId: string };
+  | { name: "swap"; task: TaskSummary };
 
 const BACK_LABEL: Record<Screen["name"], string> = {
-  tasks: "My Tasks",
+  tasks: "Home",
   calendar: "Calendar",
   availability: "Availability",
   prefs: "Prefs",
   swaps: "Swaps",
+  me: "Me",
   task: "Task",
   photo: "Photo",
   attempt: "Attempt",
   image: "Back",
-  availabilityForm: "Availability",
   swap: "Swap",
 };
 
