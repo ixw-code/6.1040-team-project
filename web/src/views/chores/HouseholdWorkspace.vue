@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { pinOffset } from "../../components/resident/display.ts";
 import ConfirmDialog from "../../components/ui/ConfirmDialog.vue";
+import StickyNote from "../../components/ui/StickyNote.vue";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { choreCatalog, type CatalogChore, type Category, type ChoreFields } from "../../api/choreCatalog.ts";
 import { useHouseholdWorkspace, type WorkspaceTab } from "../../router/householdWorkspace.ts";
@@ -23,8 +24,7 @@ const categories = ref<Category[]>([]);
 const enabled = ref<string[]>([]);
 const search = ref("");
 const selected = ref<string | null>(null);
-const taskChore = ref<string>();
-const taskOrigin = ref<CatalogChore>();
+const taskEditor = ref<{ initialChore?: string; origin?: CatalogChore }>();
 const selectedChore = computed(() => chores.value.find(({ chore }) => chore === selected.value));
 const active = ref<CatalogChore | null>(null);
 const mode = ref<"details" | "create" | "edit" | null>(null);
@@ -127,26 +127,27 @@ watch(household, () => {
   categories.value = [];
   enabled.value = [];
   selected.value = null;
-  taskChore.value = undefined;
-  taskOrigin.value = undefined;
+  taskEditor.value = undefined;
   void load();
 });
 
 async function openTask(chore: CatalogChore | null | undefined, fromDetails = false) {
-  if (!canManage.value || !chore) return;
+  if (!canManage.value || !chores.value.length) return;
+  const home = household.value;
   await close();
-  if (mode.value) return;
-  taskOrigin.value = fromDetails ? chore : undefined;
-  taskChore.value = chore.chore;
+  if (mode.value || household.value !== home || !canManage.value) return;
+  taskEditor.value = {
+    initialChore: chore?.chore,
+    origin: fromDetails ? chore ?? undefined : undefined,
+  };
 }
 
 function closeTask() {
-  taskChore.value = undefined;
-  taskOrigin.value = undefined;
+  taskEditor.value = undefined;
 }
 
 function cancelTask() {
-  const origin = taskOrigin.value;
+  const origin = taskEditor.value?.origin;
   closeTask();
   if (origin) details(origin);
 }
@@ -208,7 +209,6 @@ async function close() {
   if (dirty.value && !(await confirmDiscard())) return;
   mode.value = null;
   active.value = null;
-  taskOrigin.value = undefined;
   error.value = "";
 }
 function setRequirements(event: Event) {
@@ -347,7 +347,7 @@ async function removeCategory(category: Category) {
     <ConfirmDialog ref="confirmation" />
     <div class="cw-shell">
       <header class="cw-header cw-pin-paper" :style="{ '--pin-offset': pinOffset(`heading-${tab}`) }">
-        <button type="button" class="cw-back" @click="route.close()">← Back to dashboard</button>
+        <button v-if="tab === 'catalog'" type="button" class="cw-back" @click="route.close()">← Back to dashboard</button>
         <p class="cw-household">{{ name || "Household" }}</p>
         <div class="cw-heading-row">
           <h1 class="cw-title">{{ tab === "catalog" ? "Chore Catalog" : "Weekly Calendar" }}</h1>
@@ -422,34 +422,41 @@ async function removeCategory(category: Category) {
           </div>
         </div>
         <div v-if="canManage" class="cw-floating-actions">
-          <button
-            type="button"
-            class="cw-task-create"
-            :disabled="!selectedChore"
-            :title="selectedChore ? 'Create a task' : 'Select a chore to create a task'"
-            @click="openTask(selectedChore)"
+          <StickyNote
+            compact
+            clickable
+            color="#f5e79a"
+            tilt="-1deg"
+            pin-key="catalog-create-task"
+            :disabled="!chores.length"
+            :title="chores.length ? 'Create a task' : 'Add a chore before creating a task'"
+            @open="openTask(selectedChore)"
           >
             Create a task
-          </button>
-          <button
-            type="button"
+          </StickyNote>
+          <StickyNote
             class="cw-create"
+            square
+            clickable
+            color="#b9d7f2"
+            tilt="0.9deg"
+            pin-key="catalog-add-chore"
             title="Add a new chore"
-            aria-label="Add a new chore"
-            @click="create"
+            label="Add a new chore"
+            @open="create"
           >
             +
-          </button>
+          </StickyNote>
         </div>
       </section>
     </div>
     <TaskDialog
-      v-if="taskChore"
+      v-if="taskEditor"
       mode="create"
       :household="household"
       :chores="chores"
       :categories="categories"
-      :initial-chore="taskChore"
+      :initial-chore="taskEditor.initialChore"
       @close="closeTask"
       @cancel="cancelTask"
       @saved="taskSaved"

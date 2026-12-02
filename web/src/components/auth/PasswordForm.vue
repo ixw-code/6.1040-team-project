@@ -2,9 +2,10 @@
 import { computed, ref } from "vue";
 import { api } from "../../api/client.ts";
 import { useSession } from "../../composables/useSession.ts";
+import StickyNote from "../ui/StickyNote.vue";
 
 const { enter, error } = useSession();
-const creating = ref(false);
+const creating = defineModel<boolean>("creating", { required: true });
 const username = ref("");
 const password = ref("");
 const working = ref(false);
@@ -43,6 +44,7 @@ function switchMode() {
       <!-- Browsers compile `pattern` with the v flag, which needs the hyphen escaped. -->
       <input
         v-model="username"
+        class="paper-input"
         autocomplete="username"
         autocapitalize="off"
         spellcheck="false"
@@ -55,6 +57,7 @@ function switchMode() {
       Password
       <input
         v-model="password"
+        class="paper-input"
         type="password"
         :autocomplete="creating ? 'new-password' : 'current-password'"
         required
@@ -62,7 +65,16 @@ function switchMode() {
       />
       <span v-if="creating" class="hint">8 to 128 characters</span>
     </label>
-    <button type="submit" class="button outline large" :disabled="working">{{ words.action }}</button>
+    <StickyNote
+      class="auth-submit"
+      compact
+      clickable
+      button-type="submit"
+      color="var(--rs-submitted)"
+      tilt="-0.8deg"
+      pin-key="auth-submit"
+      :disabled="working"
+    >{{ words.action }}</StickyNote>
     <p class="switch">
       {{ words.other }} <button type="button" class="text-button" @click="switchMode">{{ words.switchTo }}</button>
     </p>
@@ -75,8 +87,12 @@ function switchMode() {
   flex-direction: column;
   gap: 18px;
 }
+.field { display: grid; gap: .25rem; }
+.hint { color: var(--muted); font-size: .9rem; }
+.auth-submit { align-self: center; }
 .switch {
   text-align: center;
-  color: var(--color-text-muted);
+  color: var(--muted);
 }
+.text-button { border: 0; padding: .3rem .15rem; background: none; color: var(--ink); text-decoration: underline; }
 </style>

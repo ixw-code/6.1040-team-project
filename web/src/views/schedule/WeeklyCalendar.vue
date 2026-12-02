@@ -9,6 +9,7 @@ import { pinOffset } from "../../components/resident/display.ts";
 import ScopeToggle from "../../components/ui/ScopeToggle.vue";
 import ConfirmDialog from "../../components/ui/ConfirmDialog.vue";
 import QuietAction from "../../components/ui/QuietAction.vue";
+import StickyNote from "../../components/ui/StickyNote.vue";
 import { useSession } from "../../composables/useSession.ts";
 import { coversInterval } from "../tasks/taskTiming.ts";
 import { calendarProofNav } from "../../router/residentNavigation.ts";
@@ -22,7 +23,7 @@ const { household, me } = useSession();
 const now = ref(new Date());
 const week = ref(startOfWeek(now.value));
 const days = computed(() => localDays(week.value));
-const onlyMine = ref(!props.canManage);
+const onlyMine = ref(false);
 const chores = ref<CatalogChore[]>([]);
 const categories = ref<Category[]>([]);
 const residents = ref<{ person: string; username: string | null }[]>([]);
@@ -150,12 +151,6 @@ watch([shown, () => props.canManage], ([rows]) => {
   );
 });
 
-watch(
-  () => props.canManage,
-  (allowed) => {
-    onlyMine.value = !allowed;
-  },
-);
 watch(household, () => {
   tasks.value = [];
   reviews.value = {};
@@ -260,6 +255,31 @@ function submitProof(taskId: string) {
   calendarProofNav.go({ name: "task", taskId });
 }
 
+function canSwap(task: ScheduledTask) {
+  return Boolean(
+    me.value && task.assignee && task.assignee !== me.value.user && task.interval &&
+    !task.completedAt && task.status !== "COMPLETED" && task.status !== "COMPLETED_LATE",
+  );
+}
+
+function requestSwap() {
+  const current = editor.value;
+  if (current?.mode !== "readonly") return;
+  const { task } = current;
+  if (!canSwap(task) || !task.assignee || !task.interval) return;
+  closeEditor();
+  calendarProofNav.go({
+    name: "swap",
+    task: {
+      id: task.task,
+      ownerId: task.assignee,
+      title: task.chore?.name ?? choresById.value.get(task.item)?.name ?? "Chore",
+      due: task.interval.end,
+      status: "todo",
+    },
+  });
+}
+
 function formatInterval(interval: { start: string; end: string }) {
   const format = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   return `${format.format(new Date(interval.start))} – ${format.format(new Date(interval.end))}`;
@@ -331,15 +351,19 @@ watch(calendarProofNav.isTabScreen, (atCalendar) => {
       </div>
       <div class="week-controls">
         <ScopeToggle v-model="onlyMine" what="tasks" personal-label="My Tasks" />
-        <button
+        <StickyNote
           v-if="canManage"
-          type="button"
-          class="cw-primary"
+          class="create-task-note"
+          compact
+          clickable
+          color="#f5e79a"
+          tilt="-0.8deg"
+          pin-key="calendar-create-task"
           :disabled="!metaReady || !chores.length"
-          @click="editor = { mode: 'create' }"
+          @open="editor = { mode: 'create' }"
         >
           + Create Task
-        </button>
+        </StickyNote>
       </div>
     </div>
     <div class="week-legend">
@@ -384,6 +408,7 @@ watch(calendarProofNav.isTabScreen, (atCalendar) => {
       :key="editor.mode"
       :mode="editor.mode"
       :can-edit="editor.mode === 'readonly' && canEdit(editor.task)"
+      :can-swap="editor.mode === 'readonly' && canSwap(editor.task)"
       :task="'task' in editor ? editor.task : undefined"
       :household="household"
       :chores="chores"
@@ -396,6 +421,7 @@ watch(calendarProofNav.isTabScreen, (atCalendar) => {
       @removed="removed"
       @changed="changed"
       @submit-proof="submitProof"
+      @request-swap="requestSwap"
     />
   </section>
 </template>
@@ -419,6 +445,11 @@ watch(calendarProofNav.isTabScreen, (atCalendar) => {
   justify-content: space-between;
   --paper-angle: -0.2deg;
   padding: 10px;
+}
+.week-controls .create-task-note {
+  --rs-pin: #c8402f;
+  min-height: 2.75rem;
+  padding-block: .7rem .45rem;
 }
 .drag-choice-backdrop {
   position: fixed;
@@ -453,14 +484,14 @@ watch(calendarProofNav.isTabScreen, (atCalendar) => {
 .week-navigation button {
   min-height: 38px;
   padding: 4px 12px;
-  border: 1px solid #d2b994;
+  border: 1px solid var(--line);
   border-radius: 20px;
-  background: #fffdf6;
-  color: #126644;
+  background: var(--paper-field);
+  color: var(--ink);
   font-weight: 700;
 }
 .week-navigation button:hover {
-  background: #edf5e8;
+  background: var(--paper-wash);
 }
 .week-legend {
   display: flex;

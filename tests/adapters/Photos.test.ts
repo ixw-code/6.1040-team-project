@@ -5,11 +5,9 @@ import { createPhotoHandler, createPhotoStore } from "../../src/adapters/photos.
 import { maxRequestBodyBytes, policy, sessionCookieName } from "../../src/http.ts";
 import { accountRequests } from "../helpers/accounts.ts";
 import { useMongoTestDb } from "../helpers/mongo.ts";
+import { submittedPng as png } from "../helpers/photoFixtures.ts";
 
 const url = "http://127.0.0.1";
-const png = Uint8Array.from(Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2QAAAAASUVORK5CYII=", "base64",
-));
 
 function requests(database: () => Db) {
   const application = assembleApplication(database);

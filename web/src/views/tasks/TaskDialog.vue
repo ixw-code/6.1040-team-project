@@ -25,6 +25,7 @@ const props = defineProps<{
   mode: "create" | "edit" | "readonly";
   household: string;
   canEdit?: boolean;
+  canSwap?: boolean;
   chores: CatalogChore[];
   categories: Category[];
   initialChore?: string;
@@ -40,6 +41,7 @@ const emit = defineEmits<{
   removed: [id: string];
   changed: [id: string];
   submitProof: [id: string];
+  requestSwap: [];
 }>();
 
 const { me } = useSession();
@@ -356,6 +358,9 @@ function displayTime(value?: string | null) {
           @click="emit('submitProof', taskId)"
         >
           Submit proof of completion
+        </button>
+        <button v-if="readOnly && canSwap" type="button" class="cw-green-action" @click="emit('requestSwap')">
+          Swap Task
         </button>
         <p v-if="partial" class="cw-error" role="status">{{ partial }}</p>
         <p v-if="error" class="cw-error" role="alert">{{ error }}</p>

@@ -8,11 +8,13 @@ const props = withDefaults(defineProps<{
   tilt?: string;
   /** Square note (My Tasks, swaps). Calendar notes stretch to their slot instead. */
   square?: boolean;
+  compact?: boolean;
   clickable?: boolean;
+  buttonType?: "button" | "submit";
   pin?: boolean;
   pinKey?: string;
   label?: string;
-}>(), { tilt: "0deg", square: false, clickable: false, pin: true, label: undefined });
+}>(), { tilt: "0deg", square: false, clickable: false, buttonType: "button", pin: true, label: undefined });
 
 const note = ref<HTMLElement>();
 const longestSide = ref(0);
@@ -33,15 +35,16 @@ onMounted(() => {
 onBeforeUnmount(() => sizeObserver?.disconnect());
 
 defineEmits<{ open: [] }>();
+defineExpose({ focus: () => note.value?.focus() });
 </script>
 
 <template>
   <component
     :is="clickable ? 'button' : 'div'"
-    :type="clickable ? 'button' : undefined"
+    :type="clickable ? buttonType : undefined"
     ref="note"
     class="note rs-hand"
-    :class="{ square, clickable }"
+    :class="{ square, compact, clickable }"
     :style="{ background: color, transform: rotation, '--pin-offset': pinOffset(pinKey ?? fallbackPinKey) }"
     :aria-label="label"
     @click="clickable && $emit('open')"
@@ -71,6 +74,17 @@ defineEmits<{ open: [] }>();
   box-shadow: 0 6px 10px rgba(0, 0, 0, .3), inset 0 -10px 18px rgba(0, 0, 0, .05);
 }
 .square { aspect-ratio: 1; }
+.compact {
+  width: fit-content;
+  min-width: 5.5rem;
+  min-height: 3.25rem;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem .5rem .75rem;
+  font-size: 1rem;
+  text-align: center;
+}
+.compact:disabled { opacity: .6; cursor: default; }
 .clickable { cursor: pointer; }
 .clickable:hover { box-shadow: 0 9px 14px rgba(0, 0, 0, .35); }
 .pin {

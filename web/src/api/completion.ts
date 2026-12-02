@@ -43,6 +43,7 @@ type Completion = {
   current: { status: ReviewStatus }[];
   history: {
     submission: string; status: ReviewStatus; submittedAt: string; reviewedAt: string | null; feedback: string;
+    submitter?: string | null;
   }[];
 };
 

@@ -5,20 +5,10 @@ import { STATUS_COLOR, STATUS_LABEL, formatDateTime, isOverdue, tilt } from "../
 import { useNav } from "../../router/residentNavigation.ts";
 import { getMyTasks } from "../../api/resident.ts";
 import type { Task } from "../../types/resident.ts";
-import { api } from "../../api/client.ts";
-import { useSession } from "../../composables/useSession.ts";
-import { useHouseholdWorkspace } from "../../router/householdWorkspace.ts";
 
 const nav = useNav();
-const householdWorkspace = useHouseholdWorkspace();
 const tasks = ref<Task[] | null>(null);
 const failed = ref(false);
-const householdName = ref("Your household");
-
-onMounted(async () => {
-  const result = await api.households.get({ household: useSession().household.value });
-  if (!("error" in result)) householdName.value = result.household.name;
-});
 
 onMounted(async () => {
   try {
@@ -33,15 +23,8 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="rs-screen">
-    <header>
-      <h1 class="rs-title rs-heading">My Tasks</h1>
-      <p class="rs-body-text">{{ householdName }} · this week</p>
-      <nav class="household-shortcuts" aria-label="Household workspace">
-        <button type="button" class="rs-pill rs-hand" @click="householdWorkspace.open('catalog')">View Chores</button>
-        <button type="button" class="rs-pill rs-pill--light rs-hand" @click="householdWorkspace.open('calendar')">View Calendar</button>
-      </nav>
-    </header>
+  <section aria-labelledby="assigned-chores-heading">
+    <h2 id="assigned-chores-heading" class="rs-section-title rs-heading">Assigned chores</h2>
 
     <p v-if="failed" class="rs-status-line rs-hand rs-error">Couldn't load your tasks. Try again.</p>
     <p v-else-if="!tasks" class="rs-status-line rs-hand">Loading…</p>

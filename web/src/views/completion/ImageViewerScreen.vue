@@ -14,9 +14,9 @@ defineProps<{ url: string | null; label: string }>();
 </template>
 
 <style scoped>
-.viewer { flex: 1; display: flex; flex-direction: column; background: #0d0d0d; color: #fffaf0; }
+.viewer { flex: 1; display: flex; flex-direction: column; background: var(--ink); color: var(--paper); }
 .top { padding: 14px 18px; }
 .image { flex: 1; min-height: 0; display: flex; }
-.image :deep(.photo) { object-fit: contain; background-color: #3a3a3a; color: #d8d8d8; }
+.image :deep(.photo) { object-fit: contain; background-color: #34291f; color: var(--paper); }
 .caption { margin: 0; padding: 18px; text-align: center; font-size: 17px; }
 </style>

@@ -25,16 +25,16 @@ const attempt = computed(() => task.value?.attempts.find((a) => a.id === props.a
 </script>
 
 <template>
-  <section class="page" :style="{ background: attempt ? ATTEMPT_COLOR[attempt.status] : undefined }">
+  <section class="page">
     <div class="rs-screen">
       <BackLink :label="task?.title ?? 'Task'" />
       <p v-if="loading" class="rs-status-line rs-hand">Loading…</p>
       <p v-else-if="failed" role="alert" class="rs-status-line rs-hand rs-error">Couldn't load this submission. Try again.</p>
       <p v-else-if="!attempt" class="rs-status-line rs-hand rs-error">This submission is no longer available.</p>
       <template v-else>
-        <dl class="facts">
+        <dl class="facts rs-paper">
           <dt class="rs-heading">Status:</dt>
-          <dd class="rs-hand">{{ ATTEMPT_LABEL[attempt.status] }}</dd>
+          <dd class="rs-hand"><span class="attempt-status" :style="{ background: ATTEMPT_COLOR[attempt.status] }">{{ ATTEMPT_LABEL[attempt.status] }}</span></dd>
           <dt class="rs-heading">Submitted:</dt>
           <dd class="rs-hand">{{ formatDateTime(attempt.submittedAt) }}</dd>
           <template v-if="attempt.reviewedAt">
@@ -45,7 +45,7 @@ const attempt = computed(() => task.value?.attempts.find((a) => a.id === props.a
         <button type="button" class="photo" @click="nav.go({ name: 'image', url: attempt.photoUrl, label: 'Submitted photo' })">
           <PhotoBox :url="attempt.photoUrl" label="Submitted photo, view full screen" text="Submitted photo" />
         </button>
-        <section v-if="attempt.comment">
+        <section v-if="attempt.comment" class="rs-paper">
           <h2 class="rs-heading sub">Comments:</h2>
           <p class="rs-body-text">{{ attempt.comment }}</p>
         </section>
@@ -59,6 +59,7 @@ const attempt = computed(() => task.value?.attempts.find((a) => a.id === props.a
 .facts { margin: 0; display: grid; grid-template-columns: max-content 1fr; column-gap: 12px; row-gap: 8px; align-items: baseline; }
 .facts dt { font-size: 20px; }
 .facts dd { margin: 0; font-size: 21px; }
-.photo { display: flex; width: 100%; max-width: 480px; aspect-ratio: 3 / 4; padding: 0; overflow: hidden; border: 2px solid rgba(0, 0, 0, .3); background: none; cursor: pointer; }
+.attempt-status { padding: .1rem .55rem; border-radius: var(--paper-radius); }
+.photo { display: flex; width: 100%; max-width: 480px; aspect-ratio: 3 / 4; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--paper-radius); background: var(--paper-wash); cursor: pointer; }
 .sub { margin: 0 0 4px; font-size: 20px; font-weight: 500; }
 </style>

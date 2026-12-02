@@ -1,5 +1,4 @@
-// Shapes the resident screens work with. The placeholder API in residentApi.ts returns these;
-// when real endpoints land, map their wire output into these shapes there, not in the screens.
+// View models mapped from the API responses for the resident screens.
 
 /** A task's status from its assignee's side. */
 export type TaskStatus = "todo" | "submitted" | "approved" | "redo";
@@ -17,7 +16,7 @@ export interface Person {
 
 export interface Attempt {
   id: string;
-  /** Null until real photo storage exists; screens show a placeholder. */
+  /** Null when there is no photo to display. */
   photoUrl: string | null;
   submittedAt: string;
   status: AttemptStatus;
@@ -49,15 +48,6 @@ export interface AvailabilityBlock {
   personId: string;
   start: string;
   end: string;
-}
-
-export type Repeat = "once" | "daily" | "weekly";
-
-export interface AvailabilityChange {
-  date: string; // yyyy-mm-dd
-  from: string; // hh:mm
-  until: string; // hh:mm
-  repeat: Repeat;
 }
 
 /** Enough of a task to draw it on a swap card. */

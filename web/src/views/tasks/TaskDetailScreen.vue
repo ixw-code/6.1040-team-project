@@ -2,25 +2,26 @@
 import { computed, onMounted, ref } from "vue";
 import { useSession } from "../../composables/useSession.ts";
 import BackLink from "../../components/navigation/BackLink.vue";
+import LiveCamera from "../../components/completion/LiveCamera.vue";
 import PhotoBox from "../../components/completion/PhotoBox.vue";
 import { ATTEMPT_BORDER, ATTEMPT_LABEL, formatDate, formatDateTime, isOpen, noteColor, pinOffset, statusText } from "../../components/resident/display.ts";
 import { useNav } from "../../router/residentNavigation.ts";
 import { getPeople, getTask } from "../../api/resident.ts";
 import type { Person, TaskDetail } from "../../types/resident.ts";
 
-const props = defineProps<{ taskId: string; calendarPreview?: TaskDetail }>();
+const props = defineProps<{ taskId: string }>();
 const nav = useNav();
 const { me } = useSession();
 const task = ref<TaskDetail | null>(null);
 const people = ref<Person[]>([]);
 const loaded = ref(false);
 const failed = ref(false);
-const camera = ref<HTMLInputElement>();
+const showCamera = ref(false);
 
 onMounted(async () => {
   try {
     [task.value, people.value] = await Promise.all([
-      props.calendarPreview ?? getTask(props.taskId),
+      getTask(props.taskId),
       getPeople(),
     ]);
   } catch {
@@ -36,11 +37,9 @@ const open = computed(() => (task.value ? isOpen(task.value.status) : false));
 const color = computed(() => (task.value ? noteColor(task.value.status, owner.value) : "var(--rs-paper)"));
 const latestFeedback = computed(() => task.value?.status === "redo" ? task.value.attempts[0]?.comment : undefined);
 
-function onPhoto(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  input.value = "";
-  if (!file || !task.value || !mine.value || !open.value || props.calendarPreview) return;
+function onPhoto(file: File) {
+  showCamera.value = false;
+  if (!task.value || !mine.value || !open.value) return;
   const { id: taskId, references, criteria } = task.value;
   nav.go({ name: "photo", taskId, file, baseline: references[0] ?? null, criteria });
 }
@@ -92,26 +91,18 @@ function onPhoto(event: Event) {
           </button>
         </div>
       </section>
-      <section v-if="!calendarPreview && latestFeedback">
+      <section v-if="latestFeedback">
         <h2 class="rs-heading sub">Feedback on your last photo</h2>
         <p class="rs-body-text">{{ latestFeedback }}</p>
       </section>
-      <template v-if="open && mine && !calendarPreview">
-        <button type="button" class="rs-pill rs-pill--big rs-heading" @click="camera?.click()">
+      <template v-if="open && mine">
+        <button type="button" class="rs-pill rs-pill--big rs-heading" @click="showCamera = true">
           Take Photo
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
         </button>
-        <input ref="camera" type="file" accept="image/*" capture="environment" hidden @change="onPhoto" />
+        <LiveCamera v-if="showCamera" @capture="onPhoto" @cancel="showCamera = false" />
       </template>
-      <button
-        v-else-if="open && !mine && calendarPreview"
-        type="button" class="rs-pill rs-pill--big rs-heading"
-        @click="nav.go({ name: 'swap', taskId: task.id })"
-      >
-        Swap Task
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h14l-3-3M20 16H6l3 3" /></svg>
-      </button>
-      <section v-if="!calendarPreview && task.attempts.length">
+      <section v-if="task.attempts.length">
         <h2 class="rs-heading sub">Submission history</h2>
         <div class="thumbs">
           <button
