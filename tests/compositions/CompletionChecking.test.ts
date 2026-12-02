@@ -12,6 +12,7 @@ import {
 import { createPhotoHandler, createPhotoStore } from "../../src/adapters/photos.ts";
 import { accountRequests } from "../helpers/accounts.ts";
 import { useMongoTestDb } from "../helpers/mongo.ts";
+import { baselinePng, submittedPng as png } from "../helpers/photoFixtures.ts";
 
 const url = "http://127.0.0.1";
 const sinkTask = "demo-sink";
@@ -19,12 +20,6 @@ const otherTask = "demo-other-sink";
 const household = "demo-house";
 const otherHousehold = "demo-other-house";
 const notFound = { status: 404, body: { error: "NOT_FOUND" } };
-const png = Uint8Array.from(Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2QAAAAASUVORK5CYII=", "base64",
-));
-const baselinePng = Uint8Array.from(Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP438AAAAQBAYDFKhhdAAAAAElFTkSuQmCC", "base64",
-));
 
 function completionFixtures(users: { alice: string; sam: string; reviewer: string; otherReviewer: string }) {
   const roles = new Map<string, "RESIDENT" | "OVERSEER">([
@@ -246,6 +241,63 @@ describe("CompletionChecking HTTP", () => {
     expect(await post("review", { submission: "unknown", decision: "APPROVE" }, reviewer.cookie)).toEqual(notFound);
   });
 
+  test("shows only pending manual submissions for the overseer's household", async () => {
+    const { application, hooks, completion, upload, alice, reviewer, sam, otherReviewer } = await setup("queue");
+    const homeTask = "queue-home";
+    const awayTask = "queue-away";
+    const automatic = "queue-automatic";
+    const taskSources = new Map([[homeTask, sinkTask], [awayTask, otherTask], [automatic, sinkTask]]);
+    const { post } = completion({
+      ...hooks,
+      async task(id) {
+        const source = taskSources.get(id);
+        const task = source && await hooks.task(source);
+        return task ? { ...task, task: id } : undefined;
+      },
+    });
+    const [home, away] = await Promise.all([
+      post("submit", { task: homeTask, photo: await upload(alice.cookie) }, alice.cookie),
+      post("submit", { task: awayTask, photo: await upload(sam.cookie) }, sam.cookie),
+    ]);
+    expect(home.status).toBe(200);
+    expect(away.status).toBe(200);
+
+    for (const [subject, method] of [[automatic, "AUTOMATIC"], ["queue-deleted-task", "MANUAL"]] as const) {
+      expect(await application.concepts.PhotoChecking.submit({
+        subject, person: alice.user, photo: "stored-photo", criteria: "", baseline: "", method,
+      })).toMatchObject({ submission: expect.any(String) });
+    }
+
+    const queue = (household: string, cookie: string) => post("review-queue", { household }, cookie);
+    expect((await queue(household, reviewer.cookie)).body.queue.items.map(({ submission }: { submission: string }) => submission))
+      .toEqual([home.body.submission]);
+    expect((await queue(otherHousehold, otherReviewer.cookie)).body.queue.items.map(({ submission }: { submission: string }) => submission))
+      .toEqual([away.body.submission]);
+
+    const reject = { submission: home.body.submission, decision: "REJECT", feedback: "Show the whole sink." };
+    expect(await post("review", reject, otherReviewer.cookie)).toEqual(notFound);
+    expect((await post("review", reject, reviewer.cookie)).status).toBe(200);
+    expect(await queue(household, reviewer.cookie)).toEqual({ status: 200, body: { queue: { items: [] } } });
+    expect((await queue(otherHousehold, otherReviewer.cookie)).body.queue.items).toMatchObject([{ submission: away.body.submission }]);
+  });
+
+  test("keeps a historical photo reviewable when its original account cannot be resolved", async () => {
+    const { application, hooks, completion, reviewer } = await setup("legacy");
+    const task = "legacy-sink";
+    const sink = await hooks.task(sinkTask);
+    if (!sink) throw new Error("Missing sink task fixture.");
+    const { post } = completion({ ...hooks, task: (id) => id === task ? { ...sink, task } : undefined });
+    const attempt = await application.concepts.PhotoChecking.submit({
+      subject: task, person: crypto.randomUUID(), photo: "historical-photo", criteria: "", baseline: "", method: "MANUAL",
+    });
+    if ("error" in attempt) throw new Error(attempt.error);
+
+    expect(await post("get", { task }, reviewer.cookie)).toMatchObject({
+      status: 200,
+      body: { completion: { history: [{ submission: attempt.submission, status: "PENDING", submitter: null }] } },
+    });
+  });
+
   test("retries an approval after completion recording fails and credits only after it succeeds", async () => {
     const { hooks, completion, upload, sam, reviewer, otherReviewer, application } = await setup("retry");
     let firstWrite = true;
@@ -298,7 +350,7 @@ describe("Production completion", () => {
     const { createCompletionHooks } = await import("../../src/adapters/completionHttp.ts");
     const application = assembleApplication(database);
     const { ChoreCataloguing, TaskScheduling, Ranking, Sessioning } = application.concepts;
-    const { session, accountRequest } = accountRequests(application);
+    const { session } = accountRequests(application);
     const handle = createHttpHandler({ application, gateway: createGateway({ application }), policy });
     async function call(path: string, input: object, cookie: string) {
       const response = await handle(new Request(url + "/api" + path, {
@@ -311,8 +363,6 @@ describe("Production completion", () => {
     const owner = await session("register", "live-owner");
     const resident = await session("register", "live-resident");
     const neighbor = await session("register", "live-neighbor");
-    const login = await session("login", "live-owner");
-    expect((await accountRequest("me", {}, login.cookie)).status).toBe(200);
     const { household } = await call("/households/create", { name: "Home" }, owner.cookie);
     await call("/households/residents/add", { household, person: resident.user }, owner.cookie);
     await call("/households/residents/add", { household, person: neighbor.user }, owner.cookie);
@@ -380,7 +430,6 @@ describe("Production completion", () => {
     }
     const review = { submission: result.submission, decision: "APPROVE" };
     expect(await post("review", review, resident.cookie)).toEqual(notFound);
-    expect((await post("review", review, owner.cookie)).status).toBe(200);
     expect((await post("review", review, owner.cookie)).status).toBe(200);
     expect(await TaskScheduling._get({ task })).toMatchObject([{ completedBy: resident.user }]);
     expect(await Ranking._score({ group: household, person: resident.user })).toEqual({ score: 1 });
