@@ -12,6 +12,34 @@ export async function readWeek(household: string, from: Date, until: Date) {
   return response.tasks;
 }
 
+export function autoAssignmentWindow(firstDate: string, lastDate: string) {
+  function localMidnight(value: string) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+    const [year, month, day] = value.split("-").map(Number);
+    const date = new Date(`${value}T00:00`);
+    if (date.getFullYear() === year && date.getMonth() + 1 === month && date.getDate() === day) return date;
+  }
+  const from = localMidnight(firstDate);
+  const until = localMidnight(lastDate);
+  if (!from || !until) throw new Error("Choose valid From and Until dates.");
+  if (until < from) throw new Error("Until must be on or after From.");
+
+  // The picker includes its last date. The endpoint excludes its upper bound.
+  until.setDate(until.getDate() + 1);
+  until.setHours(0, 0, 0, 0);
+  return { from, until };
+}
+
+export async function autoAssignWeek(household: string, from: Date, until: Date) {
+  const response = await api.assignments.weekly({
+    household,
+    from: from.toISOString(),
+    until: until.toISOString(),
+  });
+  if ("error" in response) throw new Error(response.error);
+  return response;
+}
+
 export async function readCalendarReviews(
   household: string,
   tasks: ScheduledTask[],

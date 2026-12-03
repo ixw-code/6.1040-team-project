@@ -5,10 +5,12 @@ import { pinOffset } from "../../components/resident/display.ts";
 import StickyNote from "../../components/ui/StickyNote.vue";
 import type { useOverseerWorkspace } from "../../composables/useOverseerWorkspace.ts";
 import type { ReviewStatus } from "../../types/review.ts";
+import { useNav } from "../../router/residentNavigation.ts";
 import PreferencesOverview from "../preferences/PreferencesOverview.vue";
 import { statusOf } from "./reviewStatus.ts";
 
-const { workspace } = defineProps<{ workspace: ReturnType<typeof useOverseerWorkspace> }>();
+const { workspace, canManage } = defineProps<{ workspace: ReturnType<typeof useOverseerWorkspace>; canManage: boolean }>();
+const nav = useNav();
 const {
   household, memberId, memberProblem, addMember,
   busy, saving, problem, announcement,
@@ -30,9 +32,9 @@ const dateTime = new Intl.DateTimeFormat("en-US", {
 
 <template>
   <div class="review-home">
-    <p v-if="problem" role="alert">{{ problem }}</p>
-    <p v-if="busy" role="status">Loading…</p>
-    <div v-else class="review-layout">
+    <p v-if="canManage && problem" role="alert">{{ problem }}</p>
+    <p v-if="canManage && busy" role="status">Loading…</p>
+    <div v-else-if="canManage" class="review-layout">
       <aside class="panel queue-panel cw-pin-paper" :style="{ '--pin-offset': pinOffset('review-queue') }" aria-labelledby="submissions-heading">
         <div class="queue-heading">
           <h2 id="submissions-heading" class="rs-heading">Submission queue</h2>
@@ -141,24 +143,40 @@ const dateTime = new Intl.DateTimeFormat("en-US", {
       </section>
     </div>
 
-    <div class="panel member-panel cw-pin-paper" :style="{ '--pin-offset': pinOffset('add-member') }">
-      <form @submit.prevent="addMember">
-        <label>Add member by ID <input v-model="memberId" class="paper-input" autocomplete="off" required /></label>
+    <section
+      class="panel member-panel cw-pin-paper"
+      :style="{ '--pin-offset': pinOffset('add-member') }"
+      aria-label="Household members"
+    >
+      <div class="member-actions">
+        <form v-if="canManage" @submit.prevent="addMember">
+          <label>Add member by ID <input v-model="memberId" class="paper-input" autocomplete="off" required /></label>
+          <StickyNote
+            class="member-action"
+            compact
+            clickable
+            button-type="submit"
+            color="var(--rs-todo)"
+            tilt="0.85deg"
+            pin-key="home-submit-member"
+            :disabled="busy || saving"
+          >Add member</StickyNote>
+        </form>
         <StickyNote
-          class="member-submit"
+          class="member-action"
           compact
           clickable
-          button-type="submit"
-          color="var(--rs-todo)"
+          color="#f6c79a"
           tilt="0.85deg"
-          pin-key="home-submit-member"
-          :disabled="busy || saving"
-        >Add member</StickyNote>
-      </form>
-      <p v-if="memberProblem" class="field-error" role="alert">{{ memberProblem }}</p>
-      <p role="status">{{ announcement }}</p>
-    </div>
+          pin-key="home-view-members"
+          @open="nav.go({ name: 'members' })"
+        >View Members</StickyNote>
+      </div>
+      <p v-if="canManage && memberProblem" class="field-error" role="alert">{{ memberProblem }}</p>
+      <p v-if="canManage" role="status">{{ announcement }}</p>
+    </section>
     <PreferencesOverview
+      v-if="canManage"
       :key="household"
       :household="household"
       class="cw-pin-paper"
@@ -177,9 +195,23 @@ const dateTime = new Intl.DateTimeFormat("en-US", {
   padding: 1rem 1.25rem;
   transform-origin: calc(50% + var(--pin-offset)) top;
 }
-.member-panel form { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; }
+.member-actions,
+.member-panel form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .5rem;
+}
+
+.member-actions {
+  gap: .75rem;
+}
+
 .member-panel label { display: grid; gap: .2rem; max-width: 100%; font-weight: 650; }
 .member-panel input { width: min(100%, 20rem); }
-.member-panel .member-submit { min-height: 2.75rem; padding-block: .7rem .45rem; }
+.member-action {
+  min-height: 2.75rem;
+  padding-block: .7rem .45rem;
+}
 .member-panel p:not(:empty) { margin-top: .4rem; }
 </style>

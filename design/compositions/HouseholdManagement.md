@@ -82,7 +82,7 @@ HouseholdManagement.CreateChore at /households/chores/create
 HouseholdManagement.UpdateChore at /households/chores/update
 ```
 
-The [RemoveChore endpoint](reaction:HouseholdManagement.RemoveChore) checks overseer access and chore ownership before it invokes `ChoreCataloguing.remove`. A missing or foreign chore returns `NOT_FOUND`. The [ClearRemovedChorePreferences reaction](reaction:HouseholdManagement.ClearRemovedChorePreferences) clears choices for the removed chore. Existing tasks retain their snapshots.
+The [RemoveChore endpoint](reaction:HouseholdManagement.RemoveChore) checks overseer access and chore ownership before it invokes `ChoreCataloguing.remove`. It then deactivates recurring task rules for that chore through `TaskScheduling`, so later generation cannot create tasks from a removed chore. A missing or foreign chore returns `NOT_FOUND`. The [ClearRemovedChorePreferences reaction](reaction:HouseholdManagement.ClearRemovedChorePreferences) clears choices for the removed chore. Existing tasks retain their snapshots.
 
 ```endpoints
 HouseholdManagement.RemoveChore at /households/chores/remove

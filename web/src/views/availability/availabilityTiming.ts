@@ -62,3 +62,28 @@ export function isAllDayAvailability(start: Date, end: Date): boolean {
   const midnight = startOfDay(start);
   return +start === +midnight && +end === +startOfDay(shiftDays(midnight, 1));
 }
+
+export function availabilityCovers(
+  periods: { kind: "AVAILABLE" | "UNAVAILABLE"; interval: Interval }[],
+  target: Interval,
+): boolean {
+  const positive = periods.filter((period) => period.kind === "AVAILABLE").map(({ interval }) => interval)
+    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+  const negative = periods.filter((period) => period.kind === "UNAVAILABLE").map(({ interval }) => interval);
+  let cursor = Date.parse(target.start);
+  const targetEnd = Date.parse(target.end);
+  while (cursor < targetEnd) {
+    const covering = positive.filter((interval) => Date.parse(interval.start) <= cursor && Date.parse(interval.end) > cursor);
+    if (!covering.length) return false;
+    let coveredUntil = Math.max(...covering.map(({ end }) => Date.parse(end)));
+    while (true) {
+      const adjacent = positive.filter((interval) => Date.parse(interval.start) <= coveredUntil && Date.parse(interval.end) > coveredUntil);
+      if (!adjacent.length) break;
+      coveredUntil = Math.max(coveredUntil, ...adjacent.map(({ end }) => Date.parse(end)));
+    }
+    const segmentEnd = Math.min(coveredUntil, targetEnd);
+    if (negative.some((interval) => Date.parse(interval.start) < segmentEnd && Date.parse(interval.end) > cursor)) return false;
+    cursor = segmentEnd;
+  }
+  return true;
+}

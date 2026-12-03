@@ -19,7 +19,7 @@ const props = defineProps<{
 }>();
 defineEmits<{
   "update:household": [id: string];
-  newHousehold: []; signOut: []; availability: []; preferences: []; members: []; retryHouseholds: [];
+  newHousehold: []; signOut: []; availability: []; preferences: []; retryHouseholds: [];
 }>();
 const copyStatus = ref("");
 const confirmation = ref<InstanceType<typeof ConfirmDialog>>();
@@ -171,17 +171,6 @@ async function confirmDelete(home: Household) {
           :disabled="householdActionsDisabled"
           @open="$emit('preferences')"
         >Add preferences</StickyNote>
-        <StickyNote
-          v-if="household"
-          class="action-note"
-          square
-          clickable
-          color="#f6c79a"
-          tilt="0.85deg"
-          pin-key="me-members"
-          :disabled="householdActionsDisabled"
-          @open="$emit('members')"
-        >Members</StickyNote>
       </div>
 
       <div class="account-actions session-actions">

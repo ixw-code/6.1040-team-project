@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import {
-  availabilityIntervals, dateInputValue, DAY_END, DAY_START, defaultRepeatEnd, isAllDayAvailability,
+  availabilityCovers, availabilityIntervals, dateInputValue, DAY_END, DAY_START, defaultRepeatEnd, isAllDayAvailability,
 } from "../../web/src/views/availability/availabilityTiming.ts";
 
 test("repeats on local calendar dates through the selected end", () => {
@@ -13,6 +13,19 @@ test("repeats on local calendar dates through the selected end", () => {
   expect(dates("weekly", "2026-12-16")).toEqual(["2026-12-01", "2026-12-08", "2026-12-15"]);
   expect(defaultRepeatEnd(draft.date)).toBe("2026-12-28");
   expect(() => dates("daily", "2026-11-30")).toThrow("Repeat through must be on or after the start date.");
+});
+
+test("effective coverage unions adjacent available periods and subtracts unavailable periods", () => {
+  const available = [
+    { kind: "AVAILABLE" as const, interval: { start: "2026-12-02T14:00:00Z", end: "2026-12-02T15:00:00Z" } },
+    { kind: "AVAILABLE" as const, interval: { start: "2026-12-02T15:00:00Z", end: "2026-12-02T17:00:00Z" } },
+  ];
+  const target = { start: "2026-12-02T14:00:00Z", end: "2026-12-02T17:00:00Z" };
+  expect(availabilityCovers(available, target)).toBe(true);
+  expect(availabilityCovers([
+    ...available,
+    { kind: "UNAVAILABLE" as const, interval: { start: "2026-12-02T15:30:00Z", end: "2026-12-02T16:00:00Z" } },
+  ], target)).toBe(false);
 });
 
 test("an all-day window covers every minute on a daylight saving transition", () => {

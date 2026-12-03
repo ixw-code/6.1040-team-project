@@ -17,6 +17,8 @@ import {
   resizeInterval,
   snapToQuarterHour,
   sameInterval,
+  selectionTimeAtPosition,
+  selectedInterval,
 } from "../../web/src/views/schedule/weekLayout.ts";
 
 const date = (day: number, hour = 0, minute = 0) => new Date(2027, 0, day, hour, minute);
@@ -144,6 +146,15 @@ test("drag targets cross midnight and preserve local DST day boundaries", () => 
 test("drag threshold distinguishes a click from a pointer drag", () => {
   expect(dragThresholdPassed(10, 10, 15, 13)).toBe(false);
   expect(dragThresholdPassed(10, 10, 16, 10)).toBe(true);
+});
+
+test("calendar selections snap local day positions and support reverse drags", () => {
+  expect(selectionTimeAtPosition(date(4), date(5), 8.2 / 24)).toBe(date(4, 8, 15).getTime());
+  expect(selectedInterval(date(4, 10).getTime(), date(4, 8).getTime())).toEqual({
+    start: date(4, 8).toISOString(),
+    end: date(4, 10).toISOString(),
+  });
+  expect(selectedInterval(date(4, 8).getTime(), date(4, 8, 5).getTime())).toBeNull();
 });
 
 test("resizing changes only the selected edge and keeps a 15-minute minimum", () => {

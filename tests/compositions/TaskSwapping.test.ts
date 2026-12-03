@@ -42,10 +42,10 @@ async function setup() {
   const [dishes, trash] = [await chore("Dishes"), await chore("Trash")];
 
   const assignments = (path: string, body: object, cookie = owner.cookie) => post(`/assignments/${path}`, { ...body, household }, cookie);
-  const swaps = (path: string, body: object, cookie: string) => post(`/swaps/${path}`, { ...body, household }, cookie);
+  const swaps = (path: string, body: object, cookie: string) => post(`/assignments/swap/${path}`, { ...body, household }, cookie);
   // The invoker exposes the exact refusal code; HTTP only exposes its category.
   const refusal = async (path: string, body: object, cookie: string) => {
-    const result = await application.invoker.invoke(`/swaps/${path}`, { ...body, household, session: cookie.split("=")[1] }, { timeoutMs: 2000 });
+    const result = await application.invoker.invoke(`/assignments/swap/${path}`, { ...body, household, session: cookie.split("=")[1] }, { timeoutMs: 2000 });
     return "error" in result ? (result.error as { value: string }).value : "ok";
   };
   const task = async (item: string, start: number, assignee: string) => {

@@ -18,10 +18,15 @@ instantiate ChoreCataloguing with
   Photo is PhotoReference
 
 instantiate TaskScheduling with
+  AvailabilityRule is AvailabilityTracking.AvailabilityRule
   Person is Registering.User
   Group is HouseholdManaging.Household
   Category is HouseholdManaging.Category
   Item is ChoreCataloguing.Chore
+
+instantiate AvailabilityTracking with
+  Group is HouseholdManaging.Household
+  Person is Registering.User
 
 instantiate ChorePreferring with
   Group is HouseholdManaging.Household
@@ -67,8 +72,13 @@ instantiate ChoreCataloguing with
   Photo is PhotoReference
 
 instantiate TaskScheduling with
+  AvailabilityRule is AvailabilityTracking.AvailabilityRule
   Person is Person
   Group is HouseholdManaging.Household
   Category is HouseholdManaging.Category
   Item is ChoreCataloguing.Chore
+
+instantiate AvailabilityTracking with
+  Group is HouseholdManaging.Household
+  Person is Person
 ```

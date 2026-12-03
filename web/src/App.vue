@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { api } from "./api/client.ts";
 import TabBar from "./components/navigation/TabBar.vue";
+import { pinOffset } from "./components/resident/display.ts";
 import StickyNote from "./components/ui/StickyNote.vue";
 import { useHouseholds } from "./composables/useHouseholds.ts";
 import { useOverseerWorkspace } from "./composables/useOverseerWorkspace.ts";
@@ -32,6 +33,7 @@ const workspacePage = computed<WorkspaceTab | undefined>(() => {
   if (activeTab.value === "calendar") return "calendar";
 });
 const showingCalendarDetail = computed(() => workspacePage.value === "calendar" && page.value.name !== "calendar");
+const calendarSelectionActive = ref(false);
 const showingHome = computed(() => page.value.name === "home");
 const overseerUsername = ref<string | null>(null);
 
@@ -99,8 +101,7 @@ async function joinHousehold() {
       :household="household" :user="me" :households="households" :household-controls-disabled="saving || loading"
       :households-loading="loading" :household-load-error="problem" :remove-household="removeHousehold"
       @update:household="selectHousehold" @new-household="nav.go({ name: 'newHousehold' })" @sign-out="signOut"
-      @availability="nav.go({ name: 'availability' })" @preferences="nav.go({ name: 'prefs' })" @retry-households="loadHouseholds"
-      @members="nav.go({ name: 'members' })"
+      @availability="nav.go({ name: 'availability' }, { scope: 'me' })" @preferences="nav.go({ name: 'prefs' })" @retry-households="loadHouseholds"
     />
     <main v-else-if="loading" class="workspace"><p role="status">Loading households…</p></main>
     <main v-else-if="problem" class="workspace">
@@ -124,38 +125,40 @@ async function joinHousehold() {
       :transfer-ownership="transferOwnership"
     />
     <template v-else-if="workspacePage">
-      <HouseholdWorkspace v-show="!showingCalendarDetail" :key="household" :tab="workspacePage" />
+      <HouseholdWorkspace
+        v-show="!showingCalendarDetail" :key="household" :tab="workspacePage"
+        @selection-active="calendarSelectionActive = $event"
+      />
       <ResidentApp v-if="showingCalendarDetail" :key="household" />
     </template>
     <main v-else-if="showingHome" :key="household" class="resident rs-cork">
       <div class="rs-screen">
-        <header class="home-heading">
+        <header class="home-heading rs-paper cw-pin-paper" :style="{ '--pin-offset': pinOffset('home-heading') }">
           <div class="home-title">
             <h1 class="rs-title rs-heading">{{ selected.name }}</h1>
-            <p v-if="overseerUsername" class="rs-body-text home-overseer">Overseer: {{ overseerUsername }}</p>
+            <p v-if="overseerUsername" class="rs-heading home-overseer">Overseer: {{ overseerUsername }}</p>
           </div>
           <div class="home-actions">
             <StickyNote
-              v-if="isOverseer"
               compact
               clickable
               color="var(--rs-submitted)"
               tilt="0.8deg"
               pin-key="home-manage-chores"
               @open="nav.go({ name: 'catalog' })"
-            >Manage Chores</StickyNote>
+            >{{ isOverseer ? "Manage Chores" : "View Chores" }}</StickyNote>
             <StickyNote
               compact
               clickable
-              color="var(--rs-submitted)"
-              tilt="-1deg"
-              pin-key="home-view-chores"
-              @open="nav.switchTab('calendar')"
-            >View Chores</StickyNote>
+              color="var(--rs-todo)"
+              tilt="1deg"
+              pin-key="home-view-availability"
+              @open="nav.go({ name: 'availability' }, { scope: 'everyone' })"
+            >View Availabilities</StickyNote>
           </div>
         </header>
         <MyTasksScreen />
-        <OverseerWorkspace v-if="isOverseer" :workspace="workspace" />
+        <OverseerWorkspace :can-manage="isOverseer" :workspace="workspace" />
       </div>
     </main>
     <main v-else-if="page.name === 'notFound'" class="resident rs-cork">
@@ -165,13 +168,38 @@ async function joinHousehold() {
       </section>
     </main>
     <ResidentApp v-else :key="household" :can-view-household-availability="isOverseer" />
-    <TabBar :active="activeTab" :has-household="Boolean(selected)" @navigate="nav.switchTab" />
+    <TabBar
+      :active="page.name === 'newHousehold' && !selected ? 'home' : activeTab"
+      :has-household="Boolean(selected)"
+      :selection-emphasis="calendarSelectionActive && workspacePage === 'calendar'"
+      @navigate="nav.switchTab"
+    />
   </div>
 </template>
 
 <style scoped>
-.home-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
-.home-title { min-width: 0; overflow-wrap: anywhere; }
-.home-overseer { margin-top: .3rem; }
-.home-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+.home-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+}
+
+.home-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.home-overseer {
+  margin: .4rem 0 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem;
+}
 </style>

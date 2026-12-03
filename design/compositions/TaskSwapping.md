@@ -8,10 +8,10 @@ Every swap endpoint requires a signed-in resident of the household, checked by t
 
 The [ProposeSwap endpoint](reaction:TaskSwapping.ProposeSwap) takes the task the requester offers and the task they want. The [HoldsOpenTask view](view:TaskSwapping.HoldsOpenTask) confirms that the offered task is incomplete and assigned to the requester, and the [OpenTaskHolder view](view:TaskSwapping.OpenTaskHolder) finds who holds the wanted task, which makes that person the recipient. Either check failing returns `SWAP_TASK_INVALID`.
 
-Availability is checked up front with `TaskScheduling._isAvailable`, because `setSchedule` would refuse the exchange later anyway: the requester must be available for the wanted task and the recipient for the offered task, or the request returns `PERSON_NOT_AVAILABLE`. `Trading.propose` refuses a trade with yourself or of a task for itself (`TRADE_INVALID`) and an identical offer that is already pending (`TRADE_DUPLICATE`).
+Both residents must be available for the task they would receive. Proposing or accepting an exchange without full coverage returns `PERSON_NOT_AVAILABLE`. `Trading.propose` refuses a trade with yourself or of a task for itself (`TRADE_INVALID`) and an identical offer that is already pending (`TRADE_DUPLICATE`).
 
 ```endpoints
-TaskSwapping.ProposeSwap at /swaps/propose
+TaskSwapping.ProposeSwap at /assignments/swap/propose
 ```
 
 ## Answering a swap
@@ -25,12 +25,16 @@ When every check passes, the [swapEntries computation](computation:swapEntries) 
 The [DeclineSwap endpoint](reaction:TaskSwapping.DeclineSwap) and [WithdrawSwap endpoint](reaction:TaskSwapping.WithdrawSwap) settle a pending offer without touching the schedule. `Trading` refuses an offer that is no longer pending with `OFFER_NOT_PENDING`.
 
 ```endpoints
-TaskSwapping.AcceptSwap at /swaps/accept
-TaskSwapping.DeclineSwap at /swaps/decline
-TaskSwapping.WithdrawSwap at /swaps/withdraw
+TaskSwapping.AcceptSwap at /assignments/swap/accept
+TaskSwapping.DeclineSwap at /assignments/swap/decline
+TaskSwapping.WithdrawSwap at /assignments/swap/withdraw
 ```
 
 ```computations
+intervalBounds(interval: Interval) : Interval
+  Exposes the start and end of the task interval.
+availabilityCovers(start: DateTime, end: DateTime, legacyPeriods: AvailabilityPeriods, trackedPeriods: AvailabilityPeriods) : AvailabilityResult
+  Checks for full coverage when both sources are combined.
 swapEntries(offered: String, requested: String, proposer: String, recipient: String) : ScheduleEntries
   Returns two schedule entries: the offered task assigned to the recipient and the requested task assigned to the proposer.
 ```
@@ -40,5 +44,5 @@ swapEntries(offered: String, requested: String, proposer: String, recipient: Str
 The [ListSwaps endpoint](reaction:TaskSwapping.ListSwaps) returns every offer the requester proposed or received in the household, newest first, using the [MySwaps former](former:TaskSwapping.MySwaps). Each row is formed by the [SwapDetails former](former:TaskSwapping.SwapDetails): the offer's people, status, and timestamps, plus a card for each task from the [SwapTask former](former:TaskSwapping.SwapTask) with its chore name, timing, and current status. A task that was removed since the offer was made appears as blank.
 
 ```endpoints
-TaskSwapping.ListSwaps at /swaps/mine
+TaskSwapping.ListSwaps at /assignments/swap/mine
 ```

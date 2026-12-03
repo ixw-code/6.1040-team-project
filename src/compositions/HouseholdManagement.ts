@@ -2,7 +2,7 @@ import { endpoint, receive, respond } from "@mit-sdg/sync-engine/boundary";
 import { each, former, is, no, reaction, view, when, where, whether } from "@mit-sdg/sync-engine/language";
 import { concepts } from "../concepts.ts";
 
-const { HouseholdManaging, ChoreCataloguing, ChorePreferring, TaskScheduling, Registering, Sessioning } = concepts;
+const { HouseholdManaging, ChoreCataloguing, ChorePreferring, TaskScheduling, AvailabilityTracking, Registering, Sessioning } = concepts;
 
 const CanManageHousehold = view(
   "(requester) oversees (household)",
@@ -236,7 +236,7 @@ const SetPreference = signedIn("preferences/set", ["household", "person", "chore
     );
 });
 
-const RemoveChore = signedIn("chores/remove", ["household", "chore"], ({ session, requester, household, chore }) => {
+const RemoveChore = signedIn("chores/remove", ["household", "chore"], ({ session, requester, household, chore, deactivated }) => {
   const allowed = CanManageHousehold({ requester, household });
   const exists = choreExists(household, chore);
   return receive({ session, household, chore }).then(Sessioning.use({ session }).responds({ subject: requester })).then(
@@ -244,6 +244,7 @@ const RemoveChore = signedIn("chores/remove", ["household", "chore"], ({ session
     accessDenied(household, allowed),
     where(allowed, no(exists)).then(respond({ error: "NOT_FOUND" })).named("missingChore"),
     where(allowed, exists).then(ChoreCataloguing.remove({ group: household, chore }).responds({ chore }))
+      .then(TaskScheduling.deactivateTaskSeriesForItem({ group: household, item: chore }).responds({ deactivated }))
       .then(respond({ chore })).named("removed"),
   );
 });
@@ -382,13 +383,15 @@ const RemoveHousehold = signedIn("remove", ["household"], ({ session, requester,
   const chores = ChoreCataloguing._chores({ group: household, sortByDifficulty: false }).is({});
   const tasks = TaskScheduling._tasks({ group: household }).is({});
   const availability = TaskScheduling._hasAvailability({ group: household }).is({ available: true });
+  const trackedAvailability = AvailabilityTracking._hasAvailability({ group: household }).is({ available: true });
   return receive({ session, household }).then(Sessioning.use({ session }).responds({ subject: requester })).then(
     missingHousehold(household),
     accessDenied(household, allowed),
     where(allowed, chores).then(respond({ error: "HOUSEHOLD_IN_USE" })).named("hasChores"),
     where(allowed, no(chores), tasks).then(respond({ error: "HOUSEHOLD_IN_USE" })).named("hasTasks"),
     where(allowed, no(chores), no(tasks), availability).then(respond({ error: "HOUSEHOLD_IN_USE" })).named("hasAvailability"),
-    where(allowed, no(chores), no(tasks), no(availability))
+    where(allowed, no(chores), no(tasks), no(availability), trackedAvailability).then(respond({ error: "HOUSEHOLD_IN_USE" })).named("hasTrackedAvailability"),
+    where(allowed, no(chores), no(tasks), no(availability), no(trackedAvailability))
       .then(HouseholdManaging.remove({ household }).responds({ household }))
       .then(respond({ household })).named("removed"),
   );

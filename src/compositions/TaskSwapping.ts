@@ -2,8 +2,8 @@ import { endpoint, receive, respond } from "@mit-sdg/sync-engine/boundary";
 import { compute, each, former, no, now, view, where, whether } from "@mit-sdg/sync-engine/language";
 import { concepts, computations } from "../concepts.ts";
 
-const { HouseholdManaging, ChoreCataloguing, TaskScheduling, Trading, Sessioning } = concepts;
-const { swapEntries } = computations;
+const { HouseholdManaging, ChoreCataloguing, TaskScheduling, AvailabilityTracking, Trading, Sessioning } = concepts;
+const { swapEntries, availabilityCovers, intervalBounds } = computations;
 
 const CanSwapIn = view("(requester) may swap tasks in (household)", ({ requester, household }) =>
   where(HouseholdManaging._residents({ household }).is({ person: requester })),
@@ -60,7 +60,7 @@ const object = (value: unknown): value is Record<string, unknown> =>
 
 function route(path: string, fields: Record<string, (value: unknown) => boolean>, build: Parameters<typeof endpoint>[1]) {
   const validators = { session: (value: unknown) => value === null || text(value), household: text, ...fields };
-  return endpoint(`/swaps/${path}`, build, {
+  return endpoint(`/assignments/swap/${path}`, build, {
     input: { required: Object.keys(validators), defaults: {} },
     validators: {
       input: (value) => object(value) && Object.entries(value).every(([key, field]) =>
@@ -75,8 +75,21 @@ const missingHousehold = (household: symbol) =>
   where(no(householdExists(household))).then(respond({ error: "NOT_FOUND" })).named("missingHousehold");
 const denied = (household: symbol, allowed: ReturnType<typeof CanSwapIn>) =>
   where(householdExists(household), no(allowed)).then(respond({ error: "ACCESS_DENIED" })).named("denied");
-const available = (person: symbol, task: symbol, value: boolean) =>
-  TaskScheduling._isAvailable({ task, person }).is({ available: value });
+const IsAvailable = view(
+  "(person) has availability coverage for (task) in (household)",
+  ({ person, task, household }, _outputs, { interval, start, end, legacyPeriods, trackedPeriods }) => where(
+    TaskScheduling._get({ task }).is({ group: household, interval }),
+    compute(intervalBounds, { interval }, { start, end }),
+    TaskScheduling._availabilityPeriods({ group: household, person, from: start, until: end }).is({ periods: legacyPeriods }),
+    AvailabilityTracking._availabilityPeriods({ group: household, person, from: start, until: end }).is({ periods: trackedPeriods }),
+    compute(availabilityCovers, { start, end, legacyPeriods, trackedPeriods }, { available: true }),
+  ),
+).holds();
+
+const available = (person: symbol, task: symbol, household: symbol, value: boolean) => {
+  const coverage = IsAvailable({ person, task, household });
+  return value ? coverage : no(coverage);
+};
 
 const ListSwaps = route("mine", {}, ({ session, requester, household, asOf }) => {
   const allowed = CanSwapIn({ requester, household });
@@ -96,11 +109,11 @@ const ProposeSwap = route("propose", { offered: text, requested: text }, (
     missingHousehold(household), denied(household, allowed),
     where(allowed, no(mine)).then(respond({ error: "SWAP_TASK_INVALID" })).named("notYourTask"),
     where(allowed, mine, no(theirs.is({}))).then(respond({ error: "SWAP_TASK_INVALID" })).named("notTheirTask"),
-    where(allowed, mine, theirs.is({}), available(requester, requested, false))
+    where(allowed, mine, theirs.is({}), available(requester, requested, household, false))
       .then(respond({ error: "PERSON_NOT_AVAILABLE" })).named("proposerUnavailable"),
-    where(allowed, mine, theirs.is({ holder: recipient }), available(requester, requested, true), available(recipient, offered, false))
+    where(allowed, mine, theirs.is({ holder: recipient }), available(requester, requested, household, true), available(recipient, offered, household, false))
       .then(respond({ error: "PERSON_NOT_AVAILABLE" })).named("recipientUnavailable"),
-    where(allowed, mine, theirs.is({ holder: recipient }), available(requester, requested, true), available(recipient, offered, true))
+    where(allowed, mine, theirs.is({ holder: recipient }), available(requester, requested, household, true), available(recipient, offered, household, true))
       .then(Trading.propose({ group: household, proposer: requester, recipient, offered, requested }).responds({ offer }))
       .then(respond({ offer })).named("proposed"),
   );
@@ -123,14 +136,14 @@ const AcceptSwap = route("accept", { offer: text }, (
     where(allowed, pending.is({ proposer, recipient: requester, offered, requested }), theyHold, no(iHold))
       .then(respond({ error: "SWAP_OUT_OF_DATE" })).named("requestedChanged"),
     where(allowed, pending.is({ proposer, recipient: requester, offered, requested }), theyHold, iHold,
-      available(requester, offered, false))
+      available(requester, offered, household, false))
       .then(respond({ error: "PERSON_NOT_AVAILABLE" })).named("recipientUnavailable"),
     where(allowed, pending.is({ proposer, recipient: requester, offered, requested }), theyHold, iHold,
-      available(requester, offered, true), available(proposer, requested, false))
+      available(requester, offered, household, true), available(proposer, requested, household, false))
       .then(respond({ error: "PERSON_NOT_AVAILABLE" })).named("proposerUnavailable"),
     // Every check passes before anything changes, so a refusal cannot leave half a swap behind.
     where(allowed, pending.is({ proposer, recipient: requester, offered, requested }), theyHold, iHold,
-      available(requester, offered, true), available(proposer, requested, true),
+      available(requester, offered, household, true), available(proposer, requested, household, true),
       compute(swapEntries, { offered, requested, proposer, recipient: requester }, entries))
       .then(TaskScheduling.setSchedule({ group: household, entries }).responds({}))
       .then(Trading.accept({ offer }).responds({}))

@@ -4,7 +4,7 @@ import type { AppTab } from "../../router/residentNavigation.ts";
 import { useSession } from "../../composables/useSession.ts";
 import { getSwaps } from "../../api/resident.ts";
 
-const props = defineProps<{ active: AppTab; hasHousehold: boolean }>();
+const props = defineProps<{ active: AppTab; hasHousehold: boolean; selectionEmphasis?: boolean }>();
 defineEmits<{ navigate: [tab: AppTab] }>();
 const { household } = useSession();
 const newSwaps = ref(0);
@@ -32,7 +32,7 @@ const tabs: { id: AppTab; label: string; icon: string }[] = [
 </script>
 
 <template>
-  <nav class="tabbar" aria-label="Main navigation">
+  <nav class="tabbar" :class="{ 'selection-emphasis': props.selectionEmphasis }" aria-label="Main navigation">
     <button
       v-for="t in tabs"
       :key="t.id"
@@ -63,6 +63,11 @@ const tabs: { id: AppTab; label: string; icon: string }[] = [
   padding-bottom: env(safe-area-inset-bottom, 0px);
   background: var(--paper);
   border-top: 3px solid #5c3a17;
+}
+.tabbar.selection-emphasis {
+  opacity: 0.35;
+  filter: brightness(0.82);
+  pointer-events: none;
 }
 .tab { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; border: 0; background: none; color: #5a4a38; font-size: 15px; letter-spacing: 0; white-space: nowrap; }
 .tab[aria-current="page"] { color: var(--ink); box-shadow: inset 0 -4px 0 var(--focus); }
