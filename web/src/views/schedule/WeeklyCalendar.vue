@@ -4,14 +4,14 @@ import { choreCatalog, type CatalogChore, type Category } from "../../api/choreC
 import { api } from "../../api/client.ts";
 import type { ReviewStatus } from "../../api/completion.ts";
 import { taskManagement, type ScheduledTask } from "../../api/taskManagement.ts";
-import { readCalendarReviews, readWeek } from "../../api/weeklyCalendar.ts";
+import { autoAssignmentWindow, autoAssignWeek, readCalendarReviews, readWeek } from "../../api/weeklyCalendar.ts";
 import { pinOffset } from "../../components/resident/display.ts";
 import ScopeToggle from "../../components/ui/ScopeToggle.vue";
 import ConfirmDialog from "../../components/ui/ConfirmDialog.vue";
 import QuietAction from "../../components/ui/QuietAction.vue";
 import StickyNote from "../../components/ui/StickyNote.vue";
 import { useSession } from "../../composables/useSession.ts";
-import { coversInterval, type CalendarTimingSelection } from "../tasks/taskTiming.ts";
+import { coversInterval, toLocalInput, type CalendarTimingSelection } from "../tasks/taskTiming.ts";
 import { useNav } from "../../router/residentNavigation.ts";
 import TaskDialog from "../tasks/TaskDialog.vue";
 import WeeklyBoard from "./WeeklyBoard.vue";
@@ -39,7 +39,17 @@ const loading = ref(false);
 const error = ref("");
 const metadataError = ref("");
 const metaReady = ref(false);
-const notice = ref<{ message: string; warning?: boolean }>();
+const notice = ref<{
+  message: string;
+  warning?: boolean;
+  assignment?: { unassigned: number; details: { id: string; label: string }[] };
+}>();
+const autoDialog = ref<HTMLDialogElement>();
+const autoFrom = ref("");
+const autoUntil = ref("");
+const autoError = ref("");
+const autoBusy = ref(false);
+let autoVersion = 0;
 const editor = ref<
   | { mode: "create"; initialChore?: string; initialTiming?: { interval: { start: string; end: string } | null; deadline: string | null } }
   | { mode: "edit" | "readonly"; task: ScheduledTask }
@@ -73,6 +83,9 @@ const visibleRows = computed(() =>
     id: task.task,
     name: task.chore?.name ?? choresById.value.get(task.item)?.name ?? "Chore",
     assigneeName: task.assignee ? (people.value.get(task.assignee) ?? task.assignee) : "Unassigned",
+    assignmentLabel: task.assignee && task.source
+      ? (task.source === "MANUAL" ? "Manual" as const : "Auto" as const)
+      : undefined,
     interval: task.interval,
     deadline: task.deadline,
     color: calendarColor(onlyMine.value ? task.category : task.assignee),
@@ -165,6 +178,9 @@ watch([shown, () => props.canManage], ([rows]) => {
 });
 
 watch(household, () => {
+  ++autoVersion;
+  autoBusy.value = false;
+  autoDialog.value?.close();
   tasks.value = [];
   reviews.value = {};
   editor.value = undefined;
@@ -199,7 +215,75 @@ onBeforeUnmount(() => {
   ++refreshVersion;
   ++reviewVersion;
   ++metadataVersion;
+  ++autoVersion;
 });
+
+function openAutoAssignment() {
+  if (!props.canManage || !household.value || autoBusy.value) return;
+  autoFrom.value = toLocalInput(days.value[0].toISOString()).slice(0, 10);
+  autoUntil.value = toLocalInput(days.value[6].toISOString()).slice(0, 10);
+  autoError.value = "";
+  autoDialog.value?.showModal();
+}
+
+function closeAutoAssignment() {
+  if (!autoBusy.value) autoDialog.value?.close();
+}
+
+function taskCount(count: number) {
+  return `${count} ${count === 1 ? "task" : "tasks"}`;
+}
+
+async function submitAutoAssignment() {
+  const home = household.value;
+  if (!home || !props.canManage || autoBusy.value) return;
+  autoError.value = "";
+  let range: ReturnType<typeof autoAssignmentWindow>;
+  try {
+    range = autoAssignmentWindow(autoFrom.value, autoUntil.value);
+  } catch (cause) {
+    autoError.value = (cause as Error).message;
+    return;
+  }
+
+  const { from, until } = range;
+  const version = ++autoVersion;
+  autoBusy.value = true;
+  try {
+    const { scheduled, unassigned } = await autoAssignWeek(home, from, until);
+    if (version !== autoVersion) return;
+    const refreshCalendar = refresh();
+    let details: { id: string; label: string }[] = [];
+    if (unassigned.length) {
+      try {
+        const rows = await readWeek(home, from, until);
+        const byId = new Map(rows.map((row) => [row.task, row]));
+        details = unassigned.flatMap(({ task }) => {
+          const row = byId.get(task);
+          if (!row?.interval) return [];
+          const name = row.chore?.name ?? choresById.value.get(row.item)?.name ?? "Chore";
+          return [{ id: task, label: `${name} — ${weekFormat.format(new Date(row.interval.start))}` }];
+        });
+      } catch {
+        // The write succeeded. Keep the confirmed counts if the detail read fails.
+      }
+    }
+    await refreshCalendar;
+    if (version !== autoVersion) return;
+    notice.value = {
+      message: `${taskCount(scheduled.length)} assigned successfully.`,
+      assignment: { unassigned: unassigned.length, details },
+    };
+    autoDialog.value?.close();
+  } catch (cause) {
+    if (version !== autoVersion) return;
+    const reason = cause instanceof Error ? cause.message : "";
+    autoError.value = reason ? `Could not confirm automatic assignment. ${reason}` : "Could not confirm automatic assignment. Try again.";
+    void refresh();
+  } finally {
+    if (version === autoVersion) autoBusy.value = false;
+  }
+}
 
 function moveWeek(offset: number) {
   const date = new Date(week.value);
@@ -436,7 +520,19 @@ watch(nav.current, (page) => {
         <button type="button" aria-label="Next week" @click="moveWeek(1)">›</button>
       </div>
       <div class="week-controls">
-        <ScopeToggle v-model="onlyMine" what="tasks" personal-label="My Tasks" />
+        <StickyNote
+          v-if="canManage"
+          class="create-task-note"
+          compact
+          clickable
+          color="#cfe7be"
+          tilt="0.8deg"
+          pin-key="calendar-auto-assign"
+          :disabled="!household || autoBusy || selectionMode !== 'normal'"
+          @open="openAutoAssignment"
+        >
+          Auto-assign
+        </StickyNote>
         <StickyNote
           v-if="canManage"
           class="create-task-note"
@@ -448,8 +544,9 @@ watch(nav.current, (page) => {
           :disabled="!metaReady || !chores.length"
           @open="beginTaskSelection()"
         >
-          + Create Task
+          + Create a task
         </StickyNote>
+        <ScopeToggle v-model="onlyMine" what="tasks" personal-label="My Tasks" />
       </div>
     </div>
     <div class="week-legend">
@@ -461,7 +558,16 @@ watch(nav.current, (page) => {
       </ul>
     </div>
     <div v-if="notice" class="cw-notice" :class="{ 'cw-notice-deleted': notice.warning }" role="status">
-      <span>{{ notice.message }}</span>
+      <div class="notice-content" :tabindex="notice.assignment?.details.length ? 0 : undefined">
+        <div>{{ notice.message }}</div>
+        <template v-if="notice.assignment">
+          <div>{{ taskCount(notice.assignment.unassigned) }} unassigned{{ notice.assignment.details.length ? ":" : "." }}</div>
+          <ul v-if="notice.assignment.details.length">
+            <li v-for="entry in notice.assignment.details" :key="entry.id">{{ entry.label }}</li>
+          </ul>
+          <div v-if="notice.assignment.details.length < notice.assignment.unassigned">Some task details could not be loaded.</div>
+        </template>
+      </div>
       <button type="button" aria-label="Dismiss notification" @click="notice = undefined">×</button>
     </div>
     <p v-if="metadataError" class="cw-error" role="alert">{{ metadataError }}</p>
@@ -489,6 +595,32 @@ watch(nav.current, (page) => {
       @reschedule="requestReschedule"
     />
     <p v-if="dragError" class="cw-error" role="alert">{{ dragError }} <button type="button" @click="dragError = ''">Dismiss</button></p>
+    <dialog
+      v-if="canManage"
+      ref="autoDialog"
+      class="cw-dialog auto-assignment-dialog"
+      aria-labelledby="auto-assignment-heading"
+      @click.self="closeAutoAssignment"
+      @cancel.prevent="closeAutoAssignment"
+    >
+      <form novalidate @submit.prevent="submitAutoAssignment">
+        <header><h2 id="auto-assignment-heading">Auto-assign tasks</h2></header>
+        <div class="cw-dialog-body">
+          <p>Assign unassigned tasks with scheduled times using availability, chore preferences, and workload. Existing assignments are kept.</p>
+          <div class="auto-assignment-dates">
+            <label>From <input v-model="autoFrom" type="date" required :disabled="autoBusy" /></label>
+            <label>Until <input v-model="autoUntil" type="date" required :disabled="autoBusy" /></label>
+          </div>
+          <p v-if="autoError" class="cw-error" role="alert">{{ autoError }}</p>
+        </div>
+        <footer>
+          <QuietAction label="Cancel" :disabled="autoBusy" @click="closeAutoAssignment" />
+          <button type="submit" class="cw-primary" :disabled="autoBusy">
+            {{ autoBusy ? "Assigning…" : "Auto-assign" }}
+          </button>
+        </footer>
+      </form>
+    </dialog>
     <ConfirmDialog ref="confirmation" />
     <div v-if="dragProposal?.unavailable" class="drag-choice-backdrop" role="presentation" @click.self="dragProposal = undefined">
       <section class="drag-choice cw-dialog" role="alertdialog" aria-labelledby="availability-title" aria-modal="true">
@@ -580,6 +712,49 @@ watch(nav.current, (page) => {
   --rs-pin: #c8402f;
   min-height: 2.75rem;
   padding-block: .7rem .45rem;
+}
+.auto-assignment-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(calc(100% - 28px), 440px);
+  padding: 0;
+}
+.auto-assignment-dialog:not([open]) {
+  display: none;
+}
+.auto-assignment-dialog::backdrop {
+  background: rgb(29 23 16 / 55%);
+}
+.auto-assignment-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.auto-assignment-dates label {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 4px;
+}
+.auto-assignment-dates input {
+  padding: 6px;
+  border: 1px solid #cbbda6;
+  border-radius: 6px;
+  background: #fffdf8;
+  color: inherit;
+}
+.notice-content {
+  min-width: 0;
+  max-height: 10rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.notice-content ul {
+  padding-left: 1.4em;
+  list-style: disc;
+}
+.cw-notice button {
+  align-self: flex-start;
 }
 .drag-choice-backdrop {
   position: fixed;

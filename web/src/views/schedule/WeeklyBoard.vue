@@ -24,6 +24,7 @@ type Row = {
   id: string;
   name: string;
   assigneeName: string;
+  assignmentLabel?: "Manual" | "Auto";
   interval: { start: string; end: string } | null;
   deadline: string | null;
   color: string;
@@ -81,7 +82,7 @@ const banners = computed(() =>
     color: task.color,
     state: task.state,
     status: prominentStatus(task.state, false),
-    assigneeName: task.assigneeName,
+    assignmentLabel: task.assignmentLabel,
     label: [task.name, timeLabel(start, end), task.assigneeName, task.state.label].join(", "),
     tilt: calendarTilt(task.id + ":" + (task.interval?.start ?? start)),
   })),
@@ -115,6 +116,7 @@ const notesByDay = computed(() =>
             (fraction(segment.end, day) - fraction(segment.start, day)) * height >= 54,
           ),
           editable: row.editable,
+          assignmentLabel: row.assignmentLabel,
           style: noteStyle(segment, day, index),
           tilt: calendarTilt(`${segment.id}:${row.interval?.start ?? segment.start}`),
           label: [
@@ -122,7 +124,8 @@ const notesByDay = computed(() =>
             timeLabel(segment.start, segment.end),
             row.assigneeName,
             row.state.label,
-          ].join(", "),
+            row.assignmentLabel,
+          ].filter(Boolean).join(", "),
           lines: noteLines(segment, day, row),
         },
       ];
@@ -587,7 +590,7 @@ defineExpose({ scrollToNow, scrollToTop, scrollPosition, restoreScroll });
             :color="banner.color"
             :tilt="banner.tilt"
             :pin-key="banner.id"
-            :label="banner.label"
+            :label="[banner.label, banner.assignmentLabel].filter(Boolean).join(', ')"
             :class="[
               { muted: banner.state.muted, overdue: banner.state.overdue },
               banner.status ? `status-${banner.status.kind} status-dim` : undefined,
@@ -598,7 +601,10 @@ defineExpose({ scrollToNow, scrollToTop, scrollPosition, restoreScroll });
             }"
             @open="openNote(banner.id)"
           >
-            <span class="banner-fields">{{ banner.label }}</span>
+            <span class="banner-fields">
+              <span v-if="banner.assignmentLabel" class="assignment-label">{{ banner.assignmentLabel }}</span>
+              {{ banner.label }}
+            </span>
             <span v-if="banner.status" class="status-overlay" aria-hidden="true">
               <span>{{ banner.status.label }}</span>
             </span>
@@ -673,8 +679,10 @@ defineExpose({ scrollToNow, scrollToTop, scrollPosition, restoreScroll });
                   :key="lineIndex"
                   class="note-line"
                   :class="{ 'note-title': lineIndex === 0 }"
-                  >{{ line }}</span
                 >
+                  <span v-if="lineIndex === 0 && note.assignmentLabel" class="assignment-label">{{ note.assignmentLabel }}</span>
+                  {{ line }}
+                </span>
               </StickyNote>
             </div>
           </div>
@@ -740,7 +748,8 @@ defineExpose({ scrollToNow, scrollToTop, scrollPosition, restoreScroll });
               <time :datetime="pin.task.deadline!">{{ due.format(pin.time) }}</time>
               <small
                 >{{ pin.task.state.label
-                }}<template v-if="pin.task.assigneeName === 'Unassigned'"> · Unassigned</template></small
+                }}<template v-if="pin.task.assigneeName === 'Unassigned'"> · Unassigned</template
+                ><template v-else-if="pin.task.assignmentLabel"> · {{ pin.task.assignmentLabel }}</template></small
               >
             </span>
           </button>
@@ -1048,6 +1057,16 @@ defineExpose({ scrollToNow, scrollToTop, scrollPosition, restoreScroll });
 .note-title {
   padding-right: 12px;
   font-weight: 700;
+}
+.assignment-label {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 72%);
+  color: #241b13;
+  font-size: 0.67rem;
+  font-weight: 700;
+  vertical-align: top;
 }
 .status-mark {
   position: absolute;

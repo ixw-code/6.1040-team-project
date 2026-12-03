@@ -591,3 +591,117 @@ test("retries a failed submission without uploading the same capture twice", asy
   expect(uploads).toBe(1);
   await resident.getByText("Submitted", { exact: true }).waitFor();
 });
+
+test("auto-assigns a selected local date and reports results without changing weeks", async () => {
+  const overseer = await newPage({ timezoneId: "America/New_York", locale: "en-US" });
+  const resident = await newPage();
+  const { household, chore, user, title } = await setupTask(overseer, resident, false);
+  await overseer.goto(`${origin}/calendar#everyone`);
+  const { original, covered, uncovered, date, fromBoundary, untilBoundary } = await overseer.evaluate(() => {
+    const day = new Date();
+    day.setDate(day.getDate() - day.getDay() + 3);
+    const intervalAt = (hour: number) => {
+      const start = new Date(day);
+      start.setHours(hour, 0, 0, 0);
+      return { start: start.toISOString(), end: new Date(+start + 1_800_000).toISOString() };
+    };
+    const date = [
+      day.getFullYear(), String(day.getMonth() + 1).padStart(2, "0"), String(day.getDate()).padStart(2, "0"),
+    ].join("-");
+    day.setHours(0, 0, 0, 0);
+    const fromBoundary = day.toISOString();
+    const original = intervalAt(9);
+    const covered = intervalAt(10);
+    const uncovered = intervalAt(11);
+    day.setDate(day.getDate() + 1);
+    return { original, covered, uncovered, date, fromBoundary, untilBoundary: day.toISOString() };
+  });
+  await post(overseer.request, "/assignments/availability/add", {
+    household, person: user, start: original.start, end: covered.end,
+  });
+  const { task: manual } = await post(overseer.request, "/assignments/tasks/create", { household, chore, interval: original });
+  await post(overseer.request, "/assignments/set", { household, entries: [{ task: manual, assignee: user }] });
+  const { task: automatic } = await post(overseer.request, "/assignments/tasks/create", { household, chore, interval: covered });
+  const { task: unassigned } = await post(overseer.request, "/assignments/tasks/create", { household, chore, interval: uncovered });
+
+  await overseer.goto(`${origin}/calendar#everyone`);
+  const calendar = overseer.getByRole("region", { name: "Household weekly calendar" });
+  const week = calendar.locator(".week-range");
+  const displayedWeek = await week.innerText();
+  const toolbar = calendar.locator(".week-controls");
+  await toolbar.getByRole("button", { name: "Auto-assign" }).waitFor();
+  expect(await toolbar.locator("button").allTextContents()).toEqual([
+    expect.stringContaining("Auto-assign"), expect.stringContaining("Create a task"),
+    expect.any(String),
+  ]);
+  await toolbar.getByRole("switch").waitFor();
+  await toolbar.getByRole("button", { name: "Auto-assign" }).click();
+  const dialog = overseer.getByRole("dialog", { name: "Auto-assign tasks" });
+  const from = dialog.getByLabel("From", { exact: true });
+  const until = dialog.getByLabel("Until", { exact: true });
+  expect(new Date(`${await from.inputValue()}T12:00:00Z`).getUTCDay()).toBe(0);
+  expect(new Date(`${await until.inputValue()}T12:00:00Z`).getUTCDay()).toBe(6);
+  await from.fill("2026-12-20");
+  await until.fill("2026-12-19");
+  await dialog.getByRole("button", { name: "Auto-assign", exact: true }).click();
+  await dialog.getByRole("alert").getByText("Until must be on or after From.").waitFor();
+
+  await from.fill(date);
+  await until.fill(date);
+  const request = overseer.waitForRequest((entry) => entry.url().endsWith("/assignments/weekly"));
+  await dialog.getByRole("button", { name: "Auto-assign", exact: true }).click();
+  expect((await request).postDataJSON()).toMatchObject({ household, from: fromBoundary, until: untilBoundary });
+  const notice = calendar.getByRole("status").filter({ hasText: "task assigned successfully" });
+  await notice.getByText("1 task assigned successfully.", { exact: true }).waitFor();
+  await notice.getByText("1 task unassigned:", { exact: true }).waitFor();
+  const label = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric",
+  }).format(new Date(uncovered.start));
+  await notice.getByText(`${title} — ${label}`, { exact: true }).waitFor();
+  expect(await week.innerText()).toBe(displayedWeek);
+  const { tasks: refreshed } = await post(overseer.request, "/assignments/schedule", {
+    household, from: fromBoundary, until: untilBoundary,
+  });
+  expect(refreshed).toEqual(expect.arrayContaining([
+    expect.objectContaining({ task: manual, source: "MANUAL", interval: original }),
+    expect.objectContaining({ task: automatic, source: "AUTO", interval: covered }),
+    expect.objectContaining({ task: unassigned, assignee: null, source: null }),
+  ]));
+  await calendar.getByText("Auto", { exact: true }).waitFor();
+  expect(await calendar.getByText("Manual", { exact: true }).count()).toBeGreaterThan(0);
+  const unassignedNote = calendar.getByRole("button", { name: /Wash the dishes.*Unassigned/ });
+  await unassignedNote.waitFor();
+  expect(await unassignedNote.locator(".assignment-label").count()).toBe(0);
+  await notice.getByRole("button", { name: "Dismiss notification" }).click();
+  await notice.waitFor({ state: "hidden" });
+
+  await toolbar.getByRole("button", { name: "Auto-assign" }).click();
+  await from.fill("2099-01-01");
+  await until.fill("2099-01-01");
+  await dialog.getByRole("button", { name: "Auto-assign", exact: true }).click();
+  const empty = calendar.getByRole("status").filter({ hasText: "0 tasks assigned successfully." });
+  await empty.getByText("0 tasks unassigned.", { exact: true }).waitFor();
+  expect(await week.innerText()).toBe(displayedWeek);
+
+  await toolbar.getByRole("button", { name: "Auto-assign" }).click();
+  const failure = Promise.withResolvers<void>();
+  await overseer.route("**/assignments/weekly", async (route) => {
+    await failure.promise;
+    await route.abort("failed");
+  });
+  await dialog.getByRole("button", { name: "Auto-assign", exact: true }).click();
+  try {
+    expect(await dialog.getByRole("button", { name: "Assigning…" }).isDisabled()).toBe(true);
+    expect(await from.isDisabled()).toBe(true);
+  } finally {
+    failure.resolve();
+  }
+  await dialog.getByRole("alert").getByText(/Could not confirm automatic assignment/).waitFor();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.waitFor({ state: "hidden" });
+
+  await resident.goto(`${origin}/calendar#everyone`);
+  const residentCalendar = resident.getByRole("region", { name: "Household weekly calendar" });
+  await residentCalendar.getByText("Manual", { exact: true }).first().waitFor();
+  expect(await residentCalendar.getByRole("button", { name: "Auto-assign" }).count()).toBe(0);
+});
