@@ -11,14 +11,17 @@ import ConfirmDialog from "../../components/ui/ConfirmDialog.vue";
 import QuietAction from "../../components/ui/QuietAction.vue";
 import StickyNote from "../../components/ui/StickyNote.vue";
 import { useSession } from "../../composables/useSession.ts";
-import { coversInterval } from "../tasks/taskTiming.ts";
+import { coversInterval, type CalendarTimingSelection } from "../tasks/taskTiming.ts";
 import { calendarProofNav } from "../../router/residentNavigation.ts";
+import { useHouseholdWorkspace } from "../../router/householdWorkspace.ts";
 import TaskDialog from "../tasks/TaskDialog.vue";
 import WeeklyBoard from "./WeeklyBoard.vue";
 import { calendarColor, calendarStatus, localDays, scopedTasks, startOfWeek } from "./weekLayout.ts";
 import "../../assets/chore-workspace.css";
 
 const props = defineProps<{ canManage: boolean }>();
+const emit = defineEmits<{ selectionActive: [active: boolean] }>();
+const route = useHouseholdWorkspace();
 const { household, me } = useSession();
 const now = ref(new Date());
 const week = ref(startOfWeek(now.value));
@@ -35,7 +38,15 @@ const error = ref("");
 const metadataError = ref("");
 const metaReady = ref(false);
 const notice = ref<{ message: string; warning?: boolean }>();
-const editor = ref<{ mode: "create" } | { mode: "edit" | "readonly"; task: ScheduledTask }>();
+const editor = ref<
+  | { mode: "create"; initialChore?: string; initialTiming?: { interval: { start: string; end: string } | null; deadline: string | null } }
+  | { mode: "edit" | "readonly"; task: ScheduledTask }
+>();
+const selectionMode = ref<"normal" | "task-create" | "task-edit-start" | "task-edit-end" | "task-edit-deadline">("normal");
+const timingSelection = ref<(CalendarTimingSelection & { version: number })>();
+const selectionField = ref<"start" | "end" | "deadline">();
+const selectionChore = ref<string>();
+const returnToCatalogAfterCancel = ref(false);
 const confirmation = ref<InstanceType<typeof ConfirmDialog>>();
 const dragProposal = ref<{
   household: string;
@@ -160,17 +171,28 @@ watch(household, () => {
   void loadMetadata();
   void refresh();
 });
+watch(selectionMode, (mode) => emit("selectionActive", mode !== "normal"));
 
 watch(board, (element) => element?.scrollToNow(), { flush: "post" });
 
 onMounted(() => {
   void loadMetadata();
   void refresh();
+  window.addEventListener("keydown", onEscape);
+  const intent = route.intent();
+  if (intent.taskSelection && props.canManage) {
+    selectionChore.value = intent.taskSelection.chore;
+    returnToCatalogAfterCancel.value = true;
+    selectionMode.value = "task-create";
+    route.clearIntent();
+  }
   timer = setInterval(() => {
     now.value = new Date();
   }, 15_000);
 });
 onBeforeUnmount(() => {
+  emit("selectionActive", false);
+  window.removeEventListener("keydown", onEscape);
   clearInterval(timer);
   ++refreshVersion;
   ++reviewVersion;
@@ -202,8 +224,71 @@ function goToday() {
 }
 
 function openTask(id: string) {
+  if (selectionMode.value !== "normal") return;
   const task = tasks.value.find((row) => row.task === id);
   editor.value = task ? { mode: "readonly", task } : undefined;
+}
+
+function beginTaskSelection(chore?: string) {
+  if (!props.canManage || !metaReady.value || !chores.value.length) return;
+  selectionChore.value = chore;
+  selectionField.value = undefined;
+  selectionMode.value = "task-create";
+}
+
+function cancelSelection() {
+  if (selectionField.value && editor.value?.mode === "edit") {
+    selectionMode.value = "normal";
+    selectionField.value = undefined;
+    return;
+  }
+  selectionMode.value = "normal";
+  selectionField.value = undefined;
+  if (returnToCatalogAfterCancel.value && !editor.value) {
+    returnToCatalogAfterCancel.value = false;
+    window.history.back();
+    return;
+  }
+  if (editor.value?.mode === "create" && !editor.value.initialTiming) editor.value = undefined;
+}
+
+function requestTiming(field: "start" | "end" | "deadline") {
+  if (!props.canManage || !editor.value || editor.value.mode === "readonly") return;
+  selectionField.value = field;
+  selectionMode.value = `task-edit-${field}`;
+}
+
+function acceptCalendarSelection(value: { kind: "deadline" | "time" | "interval"; start: string; end?: string }) {
+  if (selectionMode.value === "task-create") {
+    editor.value = {
+      mode: "create",
+      initialChore: selectionChore.value,
+      initialTiming: value.kind === "interval" && value.end
+        ? { interval: { start: value.start, end: value.end }, deadline: null }
+        : { interval: null, deadline: value.start },
+    };
+    selectionMode.value = "normal";
+    return;
+  }
+  if (selectionField.value && value.kind === "time") {
+    timingSelection.value = { field: selectionField.value, kind: "time", value: value.start, version: (timingSelection.value?.version ?? 0) + 1 };
+    selectionField.value = undefined;
+    selectionMode.value = "normal";
+  } else if (selectionField.value && value.kind === "interval" && value.end) {
+    timingSelection.value = {
+      field: selectionField.value === "deadline" ? "start" : selectionField.value,
+      kind: "interval",
+      start: value.start,
+      end: value.end,
+      version: (timingSelection.value?.version ?? 0) + 1,
+    };
+    selectionField.value = undefined;
+    selectionMode.value = "normal";
+  }
+}
+
+function onEscape(event: KeyboardEvent) {
+  if (event.key === "Escape" && selectionMode.value !== "normal") cancelSelection();
 }
 
 function canEdit(task: ScheduledTask) {
@@ -242,6 +327,12 @@ function saved() {
 function removed() {
   closeEditor();
   notice.value = { message: "Task deleted.", warning: true };
+  void refresh();
+}
+
+function seriesStopped() {
+  closeEditor();
+  notice.value = { message: "Future occurrences stopped. Existing tasks remain on the calendar." };
   void refresh();
 }
 
@@ -294,7 +385,7 @@ async function requestReschedule(id: string, interval: { start: string; end: str
   let unavailable = false;
   if (task.assignee) {
     try {
-      unavailable = !coversInterval(await taskManagement.availability(targetHousehold, task.assignee), interval);
+      unavailable = !coversInterval(await taskManagement.availability(targetHousehold, task.assignee, interval), interval);
     } catch {
       dragError.value = "Could not check assignee availability.";
       return;
@@ -341,7 +432,7 @@ watch(calendarProofNav.isTabScreen, (atCalendar) => {
 </script>
 
 <template>
-  <section class="weekly-calendar" aria-label="Household weekly calendar">
+  <section class="weekly-calendar" :class="{ 'selection-active': selectionMode !== 'normal' }" aria-label="Household weekly calendar">
     <div class="week-toolbar cw-pin-paper" :style="{ '--pin-offset': pinOffset('calendar-toolbar') }">
       <div class="week-navigation">
         <button type="button" aria-label="Previous week" @click="moveWeek(-1)">‹</button>
@@ -360,7 +451,7 @@ watch(calendarProofNav.isTabScreen, (atCalendar) => {
           tilt="-0.8deg"
           pin-key="calendar-create-task"
           :disabled="!metaReady || !chores.length"
-          @open="editor = { mode: 'create' }"
+          @open="beginTaskSelection()"
         >
           + Create Task
         </StickyNote>
@@ -383,7 +474,25 @@ watch(calendarProofNav.isTabScreen, (atCalendar) => {
       {{ error }} <button class="cw-green-action" type="button" @click="refresh">Retry</button>
     </p>
     <p v-if="!household" class="week-loading" role="status">Select a household to see its schedule.</p>
-    <WeeklyBoard v-else ref="board" :days="days" :now="now" :rows="visibleRows" @open="openTask" @reschedule="requestReschedule" />
+    <div v-if="selectionMode !== 'normal'" class="timing-selection-prompt cw-pin-paper" role="status">
+      <strong>{{ selectionField === "deadline"
+        ? "Click to set the deadline"
+        : selectionField
+          ? `Click to set the ${selectionField} time or drag to set the interval`
+          : "Drag to select a time interval or click to set a deadline for your task" }}</strong>
+      <QuietAction label="Cancel" @click="cancelSelection" />
+    </div>
+    <WeeklyBoard
+      v-if="household"
+      ref="board"
+      :days="days"
+      :now="now"
+      :rows="visibleRows"
+      :selection-mode="selectionMode"
+      @select-time="acceptCalendarSelection"
+      @open="openTask"
+      @reschedule="requestReschedule"
+    />
     <p v-if="dragError" class="cw-error" role="alert">{{ dragError }} <button type="button" @click="dragError = ''">Dismiss</button></p>
     <ConfirmDialog ref="confirmation" />
     <div v-if="dragProposal?.unavailable" class="drag-choice-backdrop" role="presentation" @click.self="dragProposal = undefined">
@@ -407,6 +516,10 @@ watch(calendarProofNav.isTabScreen, (atCalendar) => {
       v-if="editor"
       :key="editor.mode"
       :mode="editor.mode"
+      :suspended="selectionMode !== 'normal'"
+      :initial-chore="editor.mode === 'create' ? editor.initialChore : undefined"
+      :initial-timing="editor.mode === 'create' ? editor.initialTiming : undefined"
+      :timing-selection="timingSelection"
       :can-edit="editor.mode === 'readonly' && canEdit(editor.task)"
       :can-swap="editor.mode === 'readonly' && canSwap(editor.task)"
       :task="'task' in editor ? editor.task : undefined"
@@ -422,6 +535,8 @@ watch(calendarProofNav.isTabScreen, (atCalendar) => {
       @changed="changed"
       @submit-proof="submitProof"
       @request-swap="requestSwap"
+      @select-timing="requestTiming"
+      @series-stopped="seriesStopped"
     />
   </section>
 </template>
@@ -432,6 +547,26 @@ watch(calendarProofNav.isTabScreen, (atCalendar) => {
   --rs-tab: #fffaf0;
   min-width: 0;
   margin-top: 20px;
+}
+.selection-active .week-legend,
+.selection-active > .cw-notice,
+.selection-active > .cw-error,
+.selection-active > .week-loading,
+.selection-active > .week-toolbar .week-controls {
+  opacity: 0.35;
+  pointer-events: none;
+}
+.selection-active .week-toolbar .week-navigation {
+  position: relative;
+  z-index: 5;
+}
+.timing-selection-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 8px 0;
+  padding: 10px 14px;
 }
 .week-toolbar,
 .week-navigation,

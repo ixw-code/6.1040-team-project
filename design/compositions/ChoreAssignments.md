@@ -18,15 +18,23 @@ ChoreAssignments.RetryResidentCleanup at /assignments/residents/cleanup
 
 ## Setting availability
 
-A signed-in resident can [add](reaction:ChoreAssignments.AddAvailability) and [remove](reaction:ChoreAssignments.RemoveAvailability) their own availability windows through `TaskScheduling`. Removing availability causes TaskScheduling to clear incomplete automatic assignments that are no longer valid. Completed tasks retain their assignment history. Requests are refused with `TASK_INTERVAL_INVALID` for invalid intervals or `NOT_FOUND` for nonexistent availability.
+A signed-in resident can add and remove one-time availability through the existing endpoints. Residents can also create weekly AVAILABLE and UNAVAILABLE rules with [AddAvailabilityRule](reaction:ChoreAssignments.AddAvailabilityRule), update the full rule with [UpdateAvailabilityRule](reaction:ChoreAssignments.UpdateAvailabilityRule), remove it with [RemoveAvailabilityRule](reaction:ChoreAssignments.RemoveAvailabilityRule), and edit or remove one occurrence with [SetAvailabilityException](reaction:ChoreAssignments.SetAvailabilityException). Overseers can read household availability but cannot edit another resident's rules through the resident-only UI. The composition authorizes writes against the requested person and household before calling TaskScheduling. Rules store local wall-clock times and an IANA timezone. The backend expands rules only for a bounded read window. Existing dated availability rows remain readable and are treated as available periods.
 
-The [can-edit-availability view](view:ChoreAssignments.CanEditAvailability) allows an overseer to edit any current resident's availability and allows residents to edit their own. Removal matches the supplied availability identity against the target resident's availability in that household. Unauthorized requests are refused with `ACCESS_DENIED`; unauthenticated requests with `UNAUTHENTICATED`.
+Effective availability is the union of positive windows minus all unavailable windows. The rule evaluation is independent of creation order. When a rule or occurrence changes, TaskScheduling clears incomplete AUTO assignments that are no longer fully covered. MANUAL assignments and completed tasks remain unchanged. Automatic scheduling uses this same effective availability calculation. Manual assignment remains allowed without availability coverage.
+
+The [can-edit-availability view](view:ChoreAssignments.CanEditAvailability) allows an overseer to edit any current resident's availability and allows residents to edit their own. Removal matches the supplied availability identity against the target resident's availability in that household. The [GetEffectiveAvailability endpoint](reaction:ChoreAssignments.GetEffectiveAvailability) returns merged, clipped positive intervals after unavailable periods are subtracted. Unauthorized requests are refused with `ACCESS_DENIED`; unauthenticated requests with `UNAUTHENTICATED`.
 
 Residents without availability cannot be assigned automatically. The schedule page can warn residents and the overseer when availability is missing. (Through UI behavior, Notifying concept currently isn't supported).
+
+The single-window operations remain available through [AddAvailability](reaction:ChoreAssignments.AddAvailability) and [RemoveAvailability](reaction:ChoreAssignments.RemoveAvailability). The bounded reads use [GetAvailability](reaction:ChoreAssignments.GetAvailability), [GetAvailabilityWindow](reaction:ChoreAssignments.GetAvailabilityWindow), and [GetTotal](reaction:ChoreAssignments.GetTotal).
 
 ```endpoints
 ChoreAssignments.AddAvailability at /assignments/availability/add
 ChoreAssignments.RemoveAvailability at /assignments/availability/remove
+ChoreAssignments.AddAvailabilityRule at /assignments/availability/rules/add
+ChoreAssignments.UpdateAvailabilityRule at /assignments/availability/rules/update
+ChoreAssignments.RemoveAvailabilityRule at /assignments/availability/rules/remove
+ChoreAssignments.SetAvailabilityException at /assignments/availability/occurrence
 ```
 
 ## Creating tasks from chores
@@ -35,7 +43,9 @@ Only the household overseer can create tasks for their household. The [CanManage
 
 The [create-a-task endpoint](reaction:ChoreAssignments.CreateTask) coordinates the permission checks and invokes `TaskScheduling.add` with the chore's identity, category, difficulty weight, and at least one of a deadline and interval. The endpoint reads category and difficulty from the catalogue rather than accepting them in the request. Omission or null clears timing on the respective update endpoint, subject to the task's timing invariants. Later changes to the chore's weight or category in its definition in `ChoreCataloguing` do not change tasks already created. A resident's total reflects the weight each task had when it was created.
 
-The overseer can also [remove incomplete tasks](reaction:ChoreAssignments.RemoveTask), [update deadlines](reaction:ChoreAssignments.UpdateDeadline), or [update scheduled intervals](reaction:ChoreAssignments.UpdateInterval). The [AssignmentIsModifiable view](view:ChoreAssignments.AssignmentIsModifiable) uses TaskScheduling._incomplete to check that the task belongs to the household and is incomplete before allowing modification, and the endpoints use the corresponding `TaskScheduling` actions.
+The overseer can also remove incomplete tasks through [RemoveTask](reaction:ChoreAssignments.RemoveTask), update deadlines through [UpdateDeadline](reaction:ChoreAssignments.UpdateDeadline), update scheduled intervals through [UpdateInterval](reaction:ChoreAssignments.UpdateInterval), or create a weekly task series through [CreateTaskSeries](reaction:ChoreAssignments.CreateTaskSeries). A series stores local timing templates and a finite date range. Creating a series creates its first occurrence. An external command generates later occurrences in a bounded rolling window. Each occurrence is recorded in the same TaskScheduling household state as the rule and task, so repeated or concurrent generation cannot create duplicate occurrences. [UpdateTaskSeries](reaction:ChoreAssignments.UpdateTaskSeries) updates incomplete generated occurrences and the template. It preserves completed tasks. [RemoveTaskSeries](reaction:ChoreAssignments.RemoveTaskSeries) deactivates future generation but keeps existing tasks. [SkipTaskOccurrence](reaction:ChoreAssignments.SkipTaskOccurrence) marks one local date as skipped. [DeleteTaskSeriesOccurrences](reaction:ChoreAssignments.DeleteTaskSeriesOccurrences) removes incomplete tasks from one occurrence forward or from the full series. Completed tasks remain on the schedule.
+
+The [AssignmentIsModifiable view](view:ChoreAssignments.AssignmentIsModifiable) uses TaskScheduling._incomplete to check that a task belongs to the household and is incomplete before allowing modification. Task-series management is overseer-only and validates chore ownership and any default assignee through this composition.
 
 Requests are refused with `TASK_WEIGHT_INVALID` for invalid weights, `TASK_INTERVAL_INVALID` for invalid timing, `NOT_FOUND` for nonexistent tasks, or `TASK_STATUS_CONFLICT` for modifications to completed tasks. Invalid chore references are refused with `NOT_FOUND`; unauthorized requests with `ACCESS_DENIED`, and unauthenticated requests with `UNAUTHENTICATED`.
 
@@ -44,13 +54,18 @@ ChoreAssignments.CreateTask at /assignments/tasks/create
 ChoreAssignments.RemoveTask at /assignments/tasks/remove
 ChoreAssignments.UpdateDeadline at /assignments/tasks/deadline
 ChoreAssignments.UpdateInterval at /assignments/tasks/interval
+ChoreAssignments.CreateTaskSeries at /assignments/tasks/series/add
+ChoreAssignments.UpdateTaskSeries at /assignments/tasks/series/update
+ChoreAssignments.RemoveTaskSeries at /assignments/tasks/series/remove
+ChoreAssignments.SkipTaskOccurrence at /assignments/tasks/series/skip
+ChoreAssignments.DeleteTaskSeriesOccurrences at /assignments/tasks/series/delete-occurrences
 ```
 
 ## Auto-scheduling
 
 Every Sunday night, the coming week is auto-scheduled for each household, so no one has to remember to do it. Scheduling gives each unassigned task to an available resident. The [WeeklyAutoSchedule endpoint](reaction:ChoreAssignments.WeeklyAutoSchedule) is triggered by an external scheduler using a current overseer session. The external scheduler supplies the household and the UTC week boundaries and invokes `TaskScheduling.autoSchedule` with `onlyUnassigned = true`, preserving existing assignments.
 
-The overseer can also auto-schedule a manually selected period on demand. The [CanManageSchedule view](view:ChoreAssignments.CanManageSchedule) verifies their permission. The [AutoSchedule endpoint](reaction:ChoreAssignments.AutoSchedule) invokes `TaskScheduling.autoSchedule` with the selected period and `onlyUnassigned` flag. When true, existing assignments are preserved; otherwise, automatic assignments are recalculated. Manual assignments and completed tasks always remain unchanged.
+The overseer can also auto-schedule a manually selected period on demand. The [CanManageSchedule view](view:ChoreAssignments.CanManageSchedule) verifies their permission. The [AutoSchedule endpoint](reaction:ChoreAssignments.AutoSchedule) invokes `TaskScheduling.autoSchedule` with the selected period and `onlyUnassigned` flag. The calendar action uses `onlyUnassigned = true`, so it preserves existing assignments. The scheduler considers interval tasks with effective availability, chore preferences, and workload. It excludes deadline-only tasks because they have no scheduled interval. Manual assignments and completed tasks always remain unchanged.
 
 Both endpoints read eligible residents, current chore identifiers, and saved choices. The composition passes only choices for those residents and chores to TaskScheduling. TaskScheduling matches each choice by the task’s item. Missing choices use `NEUTRAL`. Tasks without eligible assignees remain unassigned and are returned to the overseer for manual scheduling. Requests are refused with `SCHEDULE_WINDOW_INVALID` for invalid periods or `PREFERENCES_INVALID` for inconsistent preference inputs. Unauthorized requests are refused with `ACCESS_DENIED`; unauthenticated requests with `UNAUTHENTICATED`.
 
@@ -80,13 +95,13 @@ Residents swap assigned tasks one for one through the `TaskSwapping` composition
 
 ## Reading the schedule
 
-Signed-in residents see the whole household's schedule through the [GetSchedule endpoint](reaction:ChoreAssignments.GetSchedule). It uses a [HouseholdSchedule former](former:ChoreAssignments.HouseholdSchedule) combining `TaskScheduling._schedule` with chore details from `ChoreCataloguing` and category information from `HouseholdManaging`, returning each task's chore, deadline, scheduled interval, assignee, assignment source (`AUTO` or `MANUAL`), and completion status. The [ScheduleTaskDetails former](former:ChoreAssignments.ScheduleTaskDetails) preserves the task's category and weight snapshot and uses the [ChoreDetails former](former:ChoreAssignments.ChoreDetails) for current catalogue details. A missing catalogue entry or category name does not hide the task. A [CanReadSchedule view](view:ChoreAssignments.CanReadSchedule) verifies household membership. Requests from non-residents for another household's schedule return `ACCESS_DENIED`; unauthenticated requests return `UNAUTHENTICATED`.
+Signed-in residents see the whole household's schedule through the [GetSchedule endpoint](reaction:ChoreAssignments.GetSchedule). It uses a [HouseholdSchedule former](former:ChoreAssignments.HouseholdSchedule) combining `TaskScheduling._schedule` with chore details from `ChoreCataloguing` and category information from `HouseholdManaging`, returning each task's chore, deadline, scheduled interval, assignee, assignment source (`AUTO` or `MANUAL`), completion status, and recurring occurrence identity when present. The [ScheduleTaskDetails former](former:ChoreAssignments.ScheduleTaskDetails) preserves the task's category and weight snapshot and uses the [ChoreDetails former](former:ChoreAssignments.ChoreDetails) for current catalogue details. A missing catalogue entry or category name does not hide the task. A [CanReadSchedule view](view:ChoreAssignments.CanReadSchedule) verifies household membership. Requests from non-residents for another household's schedule return `ACCESS_DENIED`; unauthenticated requests return `UNAUTHENTICATED`.
 
 Residents can also see their own tasks through the [MyTasks endpoint](reaction:ChoreAssignments.GetMyTasks). It uses a [MyTasks former](former:ChoreAssignments.MyTasks) to retrieve tasks assigned to or completed by the requesting resident. The [PersonalTaskMatches view](view:ChoreAssignments.PersonalTaskMatches) selects assigned tasks, completed tasks, or both using the optional mode. Queries use a supplied UTC window and return `SCHEDULE_WINDOW_INVALID` if the start is not before the end.
 
 The overseer can view every resident's workload, availability, and chore preferences through the [GetHouseholdOverview endpoint](reaction:ChoreAssignments.GetHouseholdOverview). The [HouseholdOverview former](former:ChoreAssignments.HouseholdOverview) combines the resident list from `HouseholdManaging` with chore choices, workload, and availability. The [ResidentWorkload former](former:ChoreAssignments.ResidentWorkload), [PersonAvailability former](former:ChoreAssignments.PersonAvailability), and [ResidentPreferences former](former:HouseholdManagement.ResidentPreferences) supply these fields for each resident. The [CanManageSchedule view](view:ChoreAssignments.CanManageSchedule) verifies overseer authorization.
 
-Residents can see their own [availability](reaction:ChoreAssignments.GetAvailability) and [total](reaction:ChoreAssignments.GetTotal) workload. The overseer can read these for any current resident through the [CanReadHouseholdDetails view](view:ChoreAssignments.CanReadHouseholdDetails).
+Residents can see their own availability and total workload. The overseer can read these for any current resident through the [CanReadHouseholdDetails view](view:ChoreAssignments.CanReadHouseholdDetails). The bounded availability-window endpoint returns compatible dated periods and expanded rule occurrences, with the rule identity and local occurrence date needed by the availability editor.
 
 Requests are refused with `NOT_FOUND` when the household, task, or requested resident does not exist, `ACCESS_DENIED` when the requester lacks permission to access the information, or `UNAUTHENTICATED` when the requester is not signed in.
 
@@ -95,6 +110,8 @@ ChoreAssignments.GetSchedule at /assignments/schedule
 ChoreAssignments.GetMyTasks at /assignments/mine
 ChoreAssignments.GetTotal at /assignments/total
 ChoreAssignments.GetAvailability at /assignments/availability
+ChoreAssignments.GetAvailabilityWindow at /assignments/availability/window
+ChoreAssignments.GetEffectiveAvailability at /assignments/availability/effective
 ChoreAssignments.GetHouseholdOverview at /assignments/overview
 ```
 
@@ -102,7 +119,7 @@ ChoreAssignments.GetHouseholdOverview at /assignments/overview
 ### Assumptions
 The composition assumes that all household residents, including the overseer, are eligible for assignment. HouseholdManaging owns membership and oversight. ChorePreferring owns preferences. TaskScheduling owns availability, assignments, and completion state. Authorization is checked by the composition using `Sessioning.use` on the existing session cookie. Signed-out requests use the shared `NOT_SIGNED_IN` refusal for the unauthenticated case. The HTTP policy maps it to 401 and preserves the standard HTTP categories for the other domain refusals.
 
-We also assume that tasks are created manually for a given week by the overseer prior to assignment. Timing inputs use UTC ISO timestamps and intervals use start and end. The request flow supplies the timestamp used by TaskScheduling._status for display status.
+One-time task and availability records continue to use UTC ISO timestamps and half-open intervals. Recurring rules use local date and wall-clock templates plus an IANA timezone, and expand to UTC intervals only within requested windows. Task recurrence is stored in TaskScheduling so rule definition, occurrence identity, and generated task are committed by the same Mongo compare-and-swap state update. Sync Engine does not provide cross-concept transactions; this design avoids needing one for occurrence generation.
 
 ```computations
 assignmentDate(value: String) : DateTime
@@ -117,13 +134,13 @@ activeChorePreferences(people: ResidentRows, items: ItemSet, choices: ChoiceRows
   Returns the saved choices for the supplied people and items.
 ```
 
-Alpha supports the join/leave, availability-setting, task creation, weekly and manual scheduling, and schedule reading behavior for the current ChoreAssignment app. Beta adds swapping between residents through `TaskSwapping`.
+Alpha supports join/leave, availability-setting, task creation, weekly and manual scheduling, and schedule reading. Beta also supports weekly availability rules and exceptions, weekly task series, and task swapping through `TaskSwapping`.
 
 ### Extensions
 Beta will add the following:
 
 Roles are limited to one overseer and residents handled by `HouseholdManaging`, while a future `Roling` concept may make access to features more granular or give multiple residents overseer-level permissions.
 
-Currently, chores are manually created and scheduled, while the "auto-scheduler" only automatically assigns them. In the future, chores can be instantiated as tasks with an external scheduler that uses a new `Recurring` concept to store state about chores that recur every week, perhaps. Chores can then be differentiated as "recurring" or "one-time."
+Task series generation creates task instances but does not assign them automatically. The callable generator command must be scheduled by the deployment environment; this repository does not configure a production timer. The rolling generator is idempotent within the household state document and reports created, existing, and skipped occurrence counts. It does not claim exactly-once behavior across unrelated concept actions.
 
 In the future, a `Notifying` concept and/or a `Notifications` composition will react to the actions concerned in this `ChoreAssignments` composition to make the overall experience smoother.

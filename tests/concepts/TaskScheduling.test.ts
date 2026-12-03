@@ -10,6 +10,7 @@ import { useMongoTestDb } from "../helpers/mongo.ts";
 const database = useMongoTestDb("scheduling");
 const at = (hour: number) => new Date(Date.UTC(2026, 0, 1, hour));
 const interval = (start: number, end: number) => ({ start: at(start), end: at(end) });
+const intervalAt = (start: string, end: string) => ({ start: new Date(start), end: new Date(end) });
 const definition = { item: "chore", category: "kitchen", weight: 3 };
 
 describe("TaskScheduling task lifecycle", () => {
@@ -199,6 +200,64 @@ describe("TaskScheduling availability check", () => {
     expect(await concept._isAvailable({ task: deadlineOnly, person: "alice" })).toEqual({ available: false });
     expect(await concept._isAvailable({ task: "missing", person: "alice" })).toEqual({ available: false });
   });
+
+  test("expands weekly availability in local time and applies one-off unavailability exceptions", async () => {
+    const concept = new TaskSchedulingConcept(database);
+    const group = "weekly-availability-rules";
+    const { rule } = await concept.addAvailabilityRule({
+      group, person: "alice", kind: "AVAILABLE", recurrence: "WEEKLY",
+      firstDate: "2027-03-07", throughDate: "2027-03-21", startTime: "14:00", endTime: "17:00",
+      endDayOffset: 0, timeZone: "America/New_York",
+    });
+    const { rule: exceptionRule } = await concept.addAvailabilityRule({
+      group, person: "alice", kind: "UNAVAILABLE", recurrence: "ONCE",
+      firstDate: "2027-03-14", startTime: "15:00", endTime: "16:00", endDayOffset: 0,
+      timeZone: "America/New_York",
+    });
+    const window = { from: new Date("2027-03-07T05:00:00Z"), until: new Date("2027-03-22T04:00:00Z") };
+    const entries = await concept._availabilityWindow({ group, person: "alice", ...window });
+    expect(entries.filter(({ rule: owner }) => owner === rule).map(({ interval }) => interval)).toEqual([
+      intervalAt("2027-03-07T19:00:00Z", "2027-03-07T22:00:00Z"),
+      intervalAt("2027-03-14T18:00:00Z", "2027-03-14T21:00:00Z"),
+      intervalAt("2027-03-21T18:00:00Z", "2027-03-21T21:00:00Z"),
+    ]);
+    expect(entries.some(({ rule: owner }) => owner === exceptionRule)).toBe(true);
+    expect(await concept.setAvailabilityException({ group, person: "alice", rule, date: "2027-03-14", removed: true })).toMatchObject({ rule, date: "2027-03-14" });
+    const updated = await concept._availabilityWindow({ group, person: "alice", ...window });
+    expect(updated.filter(({ rule: owner }) => owner === rule).map(({ interval }) => interval)).toHaveLength(2);
+    expect(await concept._availability({ group, person: "alice" })).toEqual([]);
+  });
+
+  test("returns effective windows and clears only AUTO assignments after a recurring unavailable rule", async () => {
+    const concept = new TaskSchedulingConcept(database);
+    const group = "effective-availability-window";
+    await concept.addAvailabilityRule({
+      group, person: "alice", kind: "AVAILABLE", recurrence: "WEEKLY",
+      firstDate: "2027-03-07", throughDate: "2027-03-21", startTime: "14:00", endTime: "17:00",
+      endDayOffset: 0, timeZone: "America/New_York",
+    });
+    const interval = intervalAt("2027-03-14T19:00:00Z", "2027-03-14T20:00:00Z");
+    const automatic = (await concept.add({ group, ...definition, interval })).task;
+    const manual = (await concept.add({ group, ...definition, interval })).task;
+    await concept.setSchedule({ group, entries: [{ task: manual, assignee: "alice" }] });
+    expect(await concept.autoSchedule({
+      group, from: interval.start, until: interval.end, people: [{ person: "alice" }], preferences: [], onlyUnassigned: true,
+    })).toEqual({ scheduled: [{ task: automatic, person: "alice" }], unassigned: [] });
+
+    expect(await concept.addAvailabilityRule({
+      group, person: "alice", kind: "UNAVAILABLE", recurrence: "ONCE", firstDate: "2027-03-14",
+      startTime: "15:30", endTime: "16:00", endDayOffset: 0, timeZone: "America/New_York",
+    })).toMatchObject({ freed: [{ task: automatic }] });
+    expect(await concept._effectiveAvailability({
+      group, person: "alice", from: new Date("2027-03-14T18:00:00Z"), until: new Date("2027-03-14T22:00:00Z"),
+    })).toEqual([
+      { interval: intervalAt("2027-03-14T18:00:00Z", "2027-03-14T19:30:00Z") },
+      { interval: intervalAt("2027-03-14T20:00:00Z", "2027-03-14T21:00:00Z") },
+    ]);
+    expect((await concept._get({ task: automatic }))[0]).toMatchObject({ interval });
+    expect((await concept._get({ task: automatic }))[0]?.assignee).toBeUndefined();
+    expect((await concept._get({ task: manual }))[0]).toMatchObject({ interval, assignee: "alice", source: "MANUAL" });
+  });
 });
 
 describe("TaskScheduling automatic scheduling", () => {
@@ -290,5 +349,193 @@ describe("TaskScheduling automatic scheduling", () => {
     } finally {
       await client.close();
     }
+  });
+});
+
+describe("TaskScheduling recurring task rules", () => {
+  test("generates bounded weekly interval occurrences idempotently across DST", async () => {
+    const concept = new TaskSchedulingConcept(database);
+    const group = "weekly-task-series";
+    const { rule } = await concept.createTaskSeries({
+      group, item: "dishes", category: "kitchen", weight: 2,
+      firstDate: "2027-03-07", throughDate: "2027-03-28", timeZone: "America/New_York",
+      interval: { startTime: "14:00", endTime: "15:00", endDayOffset: 0 },
+    });
+    const window = { from: new Date("2027-03-07T05:00:00Z"), until: new Date("2027-03-29T04:00:00Z") };
+    const first = await concept.generateTaskOccurrences({ group, ...window });
+    expect(first.created).toHaveLength(3);
+    expect(first.existing).toHaveLength(1);
+    expect((await concept.generateTaskOccurrences({ group, ...window })).created).toEqual([]);
+    const tasks = await concept._tasks({ group });
+    expect(tasks.map(({ start }) => start?.toISOString())).toEqual([
+      "2027-03-07T19:00:00.000Z", "2027-03-14T18:00:00.000Z", "2027-03-21T18:00:00.000Z", "2027-03-28T18:00:00.000Z",
+    ]);
+  });
+
+  test("generates deadline-only occurrences and preserves edited or skipped instances", async () => {
+    const concept = new TaskSchedulingConcept(database);
+    const group = "deadline-series";
+    const { rule } = await concept.createTaskSeries({
+      group, item: "trash", category: "outside", weight: 1,
+      firstDate: "2026-12-01", throughDate: "2026-12-15", timeZone: "America/New_York",
+      deadline: { time: "20:00", dayOffset: 0 },
+    });
+    const window = { from: new Date("2026-12-01T05:00:00Z"), until: new Date("2026-12-16T05:00:00Z") };
+    const generated = await concept.generateTaskOccurrences({ group, ...window });
+    expect(generated.created).toHaveLength(2);
+    expect(generated.existing).toHaveLength(1);
+    const [first, second] = (await concept._tasks({ group }));
+    expect(first?.deadline?.toISOString()).toBe("2026-12-02T01:00:00.000Z");
+    await concept.updateDeadline({ task: first!.task, deadline: new Date("2026-12-02T02:00:00Z") });
+    await concept.skipTaskOccurrence({ group, rule, date: "2026-12-08" });
+    expect((await concept.generateTaskOccurrences({ group, ...window })).created).toEqual([]);
+    expect(await concept._tasks({ group })).toHaveLength(2);
+    expect((await concept._get({ task: first!.task }))[0]?.deadline?.toISOString()).toBe("2026-12-02T02:00:00.000Z");
+    expect(second?.deadline).toBeDefined();
+  });
+
+  test("updates incomplete series occurrences and leaves completed tasks unchanged", async () => {
+    const concept = new TaskSchedulingConcept(database);
+    const group = "update-series-template";
+    const { rule, task } = await concept.createTaskSeries({
+      group, item: "laundry", category: "bedroom", weight: 2,
+      firstDate: "2026-12-01", throughDate: "2026-12-15", timeZone: "America/New_York",
+      interval: { startTime: "14:00", endTime: "15:00", endDayOffset: 0 },
+      deadline: { time: "16:00", dayOffset: 0 }, defaultAssignee: "alice",
+    });
+    const window = { from: new Date("2026-12-01T05:00:00Z"), until: new Date("2026-12-16T05:00:00Z") };
+    await concept.generateTaskOccurrences({ group, ...window });
+    const [, completed, ...incomplete] = await concept._tasks({ group });
+    await concept.complete({ task: completed!.task, completedBy: "alice", completedAt: new Date("2026-12-09T20:00:00Z") });
+    const before = await concept._get({ task: completed!.task });
+    await concept.updateTaskSeries({
+      group, rule, item: "laundry", category: "bedroom", weight: 2,
+      firstDate: "2026-12-01", throughDate: "2026-12-22", timeZone: "America/New_York",
+      interval: { startTime: "10:00", endTime: "11:00", endDayOffset: 0 },
+      deadline: { time: "12:00", dayOffset: 0 }, defaultAssignee: null,
+    });
+    await expect(concept.updateTaskSeries({
+      group, rule, item: "laundry", category: "bedroom", weight: 2,
+      firstDate: "2026-12-01", throughDate: "2026-12-22", timeZone: "America/New_York",
+      interval: null, deadline: null, defaultAssignee: null,
+    })).rejects.toBeInstanceOf(TaskIntervalInvalid);
+    expect((await concept._get({ task }))[0]).toMatchObject({
+      interval: intervalAt("2026-12-01T15:00:00Z", "2026-12-01T16:00:00Z"),
+      deadline: new Date("2026-12-01T17:00:00Z"),
+    });
+    for (const row of incomplete!) {
+      expect((await concept._get({ task: row.task }))[0]).toMatchObject({
+        interval: intervalAt("2026-12-01T15:00:00Z", "2026-12-01T16:00:00Z"),
+        deadline: new Date("2026-12-01T17:00:00Z"),
+      });
+    }
+    expect((await concept._get({ task: completed!.task }))[0]).toMatchObject(before[0]!);
+    const [updated] = await concept._taskSeries({ group });
+    expect(updated).toMatchObject({ firstDate: "2026-12-01", throughDate: "2026-12-22", deadline: { time: "12:00", dayOffset: 0 } });
+    expect(updated?.interval).toEqual({ startTime: "10:00", endTime: "11:00", endDayOffset: 0 });
+    expect(updated?.defaultAssignee).toBeUndefined();
+  });
+
+  test("remaps every incomplete series occurrence to the new weekly weekday", async () => {
+    const concept = new TaskSchedulingConcept(database);
+    const group = "remap-series-weekday";
+    const { rule } = await concept.createTaskSeries({
+      group, item: "laundry", category: "bedroom", weight: 2,
+      firstDate: "2026-12-01", throughDate: "2026-12-15", timeZone: "America/New_York",
+      interval: { startTime: "14:00", endTime: "15:00", endDayOffset: 0 },
+    });
+    await concept.generateTaskOccurrences({
+      group, from: new Date("2026-12-01T05:00:00Z"), until: new Date("2026-12-16T05:00:00Z"),
+    });
+    await concept.updateTaskSeries({
+      group, rule, item: "laundry", category: "bedroom", weight: 2,
+      firstDate: "2026-12-03", throughDate: "2026-12-17", timeZone: "America/New_York",
+      interval: { startTime: "10:00", endTime: "11:00", endDayOffset: 0 },
+    });
+    const tasks = await concept._tasks({ group });
+    expect(tasks.map(({ series }) => series?.occurrenceDate)).toEqual(["2026-12-03", "2026-12-10", "2026-12-17"]);
+    expect(tasks.map(({ start, end }) => [start?.toISOString(), end?.toISOString()])).toEqual([
+      ["2026-12-03T15:00:00.000Z", "2026-12-03T16:00:00.000Z"],
+      ["2026-12-10T15:00:00.000Z", "2026-12-10T16:00:00.000Z"],
+      ["2026-12-17T15:00:00.000Z", "2026-12-17T16:00:00.000Z"],
+    ]);
+  });
+
+  test("deletes following incomplete occurrences and shortens the active series", async () => {
+    const concept = new TaskSchedulingConcept(database);
+    const group = "delete-following-series-occurrences";
+    const { rule } = await concept.createTaskSeries({
+      group, item: "laundry", category: "bedroom", weight: 2,
+      firstDate: "2026-12-01", throughDate: "2026-12-22", timeZone: "America/New_York",
+      deadline: { time: "16:00", dayOffset: 0 },
+    });
+    await concept.generateTaskOccurrences({
+      group, from: new Date("2026-12-01T05:00:00Z"), until: new Date("2026-12-23T05:00:00Z"),
+    });
+    const result = await concept.deleteTaskSeriesOccurrences({ group, rule, date: "2026-12-08", scope: "FOLLOWING" });
+    expect(result.deleted).toHaveLength(3);
+    expect((await concept._tasks({ group })).map(({ series }) => series?.occurrenceDate)).toEqual(["2026-12-01"]);
+    expect((await concept._taskSeries({ group })).find((entry) => entry.rule === rule)).toMatchObject({
+      active: true, throughDate: "2026-12-01",
+    });
+    expect(await concept.generateTaskOccurrences({
+      group, from: new Date("2026-12-01T05:00:00Z"), until: new Date("2026-12-23T05:00:00Z"),
+    })).toMatchObject({ created: [], existing: [{ task: expect.any(String) }] });
+  });
+
+  test("deletes all incomplete occurrences and deactivates the series while preserving completed tasks", async () => {
+    const concept = new TaskSchedulingConcept(database);
+    const group = "delete-all-series-occurrences";
+    const { rule } = await concept.createTaskSeries({
+      group, item: "laundry", category: "bedroom", weight: 2,
+      firstDate: "2026-12-01", throughDate: "2026-12-15", timeZone: "America/New_York",
+      deadline: { time: "16:00", dayOffset: 0 },
+    });
+    await concept.generateTaskOccurrences({
+      group, from: new Date("2026-12-01T05:00:00Z"), until: new Date("2026-12-16T05:00:00Z"),
+    });
+    const [, completed] = await concept._tasks({ group });
+    await concept.complete({ task: completed!.task, completedBy: "alice", completedAt: new Date("2026-12-08T20:00:00Z") });
+    const result = await concept.deleteTaskSeriesOccurrences({ group, rule, scope: "ALL" });
+    expect(result.deleted).toHaveLength(2);
+    expect(await concept._tasks({ group })).toHaveLength(1);
+    expect((await concept._taskSeries({ group })).find((entry) => entry.rule === rule)?.active).toBe(false);
+  });
+
+  test("resident cleanup clears recurring default assignees and chore cleanup stops generation", async () => {
+    const concept = new TaskSchedulingConcept(database);
+    const group = "series-reference-cleanup";
+    const first = await concept.createTaskSeries({
+      group, item: "broom", category: "kitchen", weight: 1,
+      firstDate: "2026-12-01", throughDate: "2026-12-15", timeZone: "America/New_York",
+      interval: { startTime: "09:00", endTime: "10:00", endDayOffset: 0 }, defaultAssignee: "alice",
+    });
+    await concept.removePerson({ group, person: "alice" });
+    const generated = await concept.generateTaskOccurrences({
+      group, from: new Date("2026-12-01T05:00:00Z"), until: new Date("2026-12-16T05:00:00Z"),
+    });
+    expect(generated.created).toHaveLength(2);
+    expect((await concept._tasks({ group })).every((task) => task.assignee === undefined)).toBe(true);
+    expect(await concept.deactivateTaskSeriesForItem({ group, item: "broom" })).toEqual({ deactivated: [{ rule: first.rule }] });
+    expect(await concept.generateTaskOccurrences({
+      group, from: new Date("2026-12-01T05:00:00Z"), until: new Date("2026-12-16T05:00:00Z"),
+    })).toMatchObject({ created: [], existing: [] });
+  });
+
+  test("concurrent generation creates one task per rule date and keeps manual assignments", async () => {
+    const first = new TaskSchedulingConcept(database);
+    const second = new TaskSchedulingConcept(database);
+    const group = "concurrent-task-series";
+    const { rule } = await first.createTaskSeries({
+      group, item: "kitchen", category: "kitchen", weight: 1,
+      firstDate: "2026-12-01", throughDate: "2026-12-15", timeZone: "America/New_York",
+      interval: { startTime: "14:00", endTime: "15:00", endDayOffset: 0 }, defaultAssignee: "alice",
+    });
+    const window = { from: new Date("2026-12-01T05:00:00Z"), until: new Date("2026-12-16T05:00:00Z") };
+    await Promise.all([first.generateTaskOccurrences({ group, ...window }), second.generateTaskOccurrences({ group, ...window })]);
+    const tasks = await first._tasks({ group });
+    expect(tasks).toHaveLength(3);
+    expect(tasks.every(({ assignee, source }) => assignee === "alice" && source === "MANUAL")).toBe(true);
+    expect((await first._taskSeries({ group })).find((entry) => entry.rule === rule)?.rule).toBe(rule);
   });
 });

@@ -236,7 +236,7 @@ const SetPreference = signedIn("preferences/set", ["household", "person", "chore
     );
 });
 
-const RemoveChore = signedIn("chores/remove", ["household", "chore"], ({ session, requester, household, chore }) => {
+const RemoveChore = signedIn("chores/remove", ["household", "chore"], ({ session, requester, household, chore, deactivated }) => {
   const allowed = CanManageHousehold({ requester, household });
   const exists = choreExists(household, chore);
   return receive({ session, household, chore }).then(Sessioning.use({ session }).responds({ subject: requester })).then(
@@ -244,6 +244,7 @@ const RemoveChore = signedIn("chores/remove", ["household", "chore"], ({ session
     accessDenied(household, allowed),
     where(allowed, no(exists)).then(respond({ error: "NOT_FOUND" })).named("missingChore"),
     where(allowed, exists).then(ChoreCataloguing.remove({ group: household, chore }).responds({ chore }))
+      .then(TaskScheduling.deactivateTaskSeriesForItem({ group: household, item: chore }).responds({ deactivated }))
       .then(respond({ chore })).named("removed"),
   );
 });

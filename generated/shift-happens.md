@@ -261,9 +261,32 @@ Defined in [TaskScheduling](../design/concepts/TaskScheduling.md), line 1.
   - Refuses `TASK_INTERVAL_INVALID`: Provide a valid interval that ends by the deadline, or keep a deadline when clearing the interval.
 - `addAvailability(group: Group, person: Person, start: DateTime, end: DateTime) : returns (availability: Availability)`
   - Refuses `TASK_INTERVAL_INVALID`: Availability interval must end after it starts.
+- `addAvailabilityRule(group: Group, person: Person, kind: AvailabilityKind, recurrence: Recurrence, firstDate: LocalDate, throughDate?: LocalDate, startTime: LocalTime, endTime: LocalTime, endDayOffset: Number, timeZone: String) : returns (rule: AvailabilityRule, freed: TaskSet)`
+  - Refuses `TASK_INTERVAL_INVALID`: Availability rule fields are invalid.
+- `updateAvailabilityRule(group: Group, rule: AvailabilityRule, person: Person, kind: AvailabilityKind, recurrence: Recurrence, firstDate: LocalDate, throughDate?: LocalDate, startTime: LocalTime, endTime: LocalTime, endDayOffset: Number, timeZone: String) : returns (rule: AvailabilityRule, freed: TaskSet)`
+  - Refuses `AVAILABILITY_NOT_FOUND`: There is no such availability rule.
+  - Refuses `TASK_INTERVAL_INVALID`: Availability rule fields are invalid.
+- `removeAvailabilityRule(group: Group, rule: AvailabilityRule, person: Person) : returns (rule: AvailabilityRule, freed: TaskSet)`
+  - Refuses `AVAILABILITY_NOT_FOUND`: There is no such availability rule.
+- `setAvailabilityException(group: Group, rule: AvailabilityRule, person: Person, date: LocalDate, removed?: Flag, kind?: AvailabilityKind, startTime?: LocalTime, endTime?: LocalTime, endDayOffset?: Number) : returns (rule: AvailabilityRule, date: LocalDate, freed: TaskSet)`
+  - Refuses `AVAILABILITY_NOT_FOUND`: There is no such availability occurrence.
+  - Refuses `TASK_INTERVAL_INVALID`: Availability exception fields are invalid.
 - `removeAvailability(availability: Availability) : returns (freed: TaskSet)`
   - Refuses `AVAILABILITY_NOT_FOUND`: There is no such availability.
 - `removePerson(group: Group, person: Person) : returns (freed: TaskSet)`
+- `createTaskSeries(group: Group, item: Item, category: Category, weight: Number, firstDate: LocalDate, throughDate: LocalDate, timeZone: String, interval?: LocalTimeTemplate, deadline?: LocalDeadlineTemplate, defaultAssignee?: Person) : returns (rule: TaskSeries, task: Task)`
+  - Refuses `TASK_INTERVAL_INVALID`: Task series fields are invalid.
+- `updateTaskSeries(group: Group, rule: TaskSeries, item: Item, category: Category, weight: Number, firstDate: LocalDate, throughDate: LocalDate, timeZone: String, interval?: LocalTimeTemplate, deadline?: LocalDeadlineTemplate, defaultAssignee?: Person) : returns (rule: TaskSeries)`
+  - Refuses `TASK_INTERVAL_INVALID`: Task series fields are invalid.
+- `deleteTaskSeriesOccurrences(group: Group, rule: TaskSeries, scope: TaskSeriesDeleteScope, date?: LocalDate) : returns (deleted: TaskSet)`
+  - Refuses `TASK_NOT_FOUND`: There is no such task occurrence series.
+- `deactivateTaskSeriesForItem(group: Group, item: Item) : returns (deactivated: TaskSeriesSet)`
+- `removeTaskSeries(group: Group, rule: TaskSeries) : returns (rule: TaskSeries)`
+  - Refuses `TASK_NOT_FOUND`: There is no such task series.
+- `skipTaskOccurrence(group: Group, rule: TaskSeries, date: LocalDate) : returns (rule: TaskSeries, date: LocalDate)`
+  - Refuses `TASK_STATUS_CONFLICT`: This occurrence cannot be skipped.
+- `generateTaskOccurrences(group: Group, from: DateTime, until: DateTime) : returns (created: TaskSet, existing: TaskSet, skipped: StringSet)`
+  - Refuses `SCHEDULE_WINDOW_INVALID`: The period must end after it starts.
 - `autoSchedule(group: Group, from: DateTime, until: DateTime, people: PersonSet, preferences: PreferenceSet, onlyUnassigned: Flag) : returns (scheduled: ScheduledTaskSet, unassigned: TaskSet)`
   - Refuses `SCHEDULE_WINDOW_INVALID`: The period must end after it starts.
   - Refuses `PREFERENCES_INVALID`: The supplied preferences are invalid.
@@ -285,17 +308,22 @@ Defined in [TaskScheduling](../design/concepts/TaskScheduling.md), line 1.
 
 #### Queries
 
-- `_get(task: Task) : optional (group: Group, item: Item, category: Category, weight: Number, deadline?: DateTime, interval?: Interval, assignee?: Person, source?: Source, completedBy?: Person, completedAt?: DateTime)`
+- `_get(task: Task) : optional (group: Group, item: Item, category: Category, weight: Number, deadline?: DateTime, interval?: Interval, assignee?: Person, source?: Source, completedBy?: Person, completedAt?: DateTime, series?: SeriesOccurrenceRef)`
 - `_completionContext(task: Task) : optional (group: Group, item: Item, assignee?: Person, dueAt: DateTime, completion: CompletionState)`
 - `_status(task: Task, asOf: DateTime) : optional (status: Status)`
 - `_incomplete(task: Task) : optional (group: Group)`
-- `_tasks(group: Group) : many (task: Task, item: Item, category: Category, weight: Number, deadline?: DateTime, start?: DateTime, end?: DateTime, assignee?: Person, source?: Source, completedBy?: Person, completedAt?: DateTime)`
-- `_schedule(group: Group, from: DateTime, until: DateTime) : many (task: Task, item: Item, category: Category, weight: Number, deadline?: DateTime, start?: DateTime, end?: DateTime, assignee?: Person, source?: Source, completedBy?: Person, completedAt?: DateTime)`
+- `_tasks(group: Group) : many (task: Task, item: Item, category: Category, weight: Number, deadline?: DateTime, start?: DateTime, end?: DateTime, assignee?: Person, source?: Source, completedBy?: Person, completedAt?: DateTime, series?: SeriesOccurrenceRef)`
+- `_schedule(group: Group, from: DateTime, until: DateTime) : many (task: Task, item: Item, category: Category, weight: Number, deadline?: DateTime, start?: DateTime, end?: DateTime, assignee?: Person, source?: Source, completedBy?: Person, completedAt?: DateTime, series?: SeriesOccurrenceRef, seriesDetails: OptionalTaskSeriesOccurrence)`
 - `_pending(group: Group, asOf: DateTime) : many (task: Task, item: Item, assignee?: Person, interval?: Interval, deadline?: DateTime, status: Status)`
 - `_completed(group: Group, asOf: DateTime) : many (task: Task, item: Item, completedBy: Person, completedAt: DateTime, status: Status)`
 - `_completedByPerson(group: Group, person: Person) : many (task: Task, completedAt: DateTime, status: Status)`
 - `_completedInInterval(group: Group, from: DateTime, until: DateTime) : many (task: Task, completedBy: Person, completedAt: DateTime, status: Status)`
 - `_availability(group: Group, person: Person) : many (availability: Availability, interval: Interval)`
+- `_availabilityWindow(group: Group, person: Person, from: DateTime, until: DateTime) : many (availability: Availability, person: Person, kind: AvailabilityKind, interval: Interval, rule?: AvailabilityRule, occurrenceDate?: LocalDate)`
+- `_availabilityRules(group: Group, person: Person, from: DateTime, until: DateTime) : many (rule: AvailabilityRule, person: Person, kind: AvailabilityKind, recurrence: Recurrence, firstDate: LocalDate, throughDate?: LocalDate, startTime: LocalTime, endTime: LocalTime, endDayOffset: Number, timeZone: String, exceptions: AvailabilityExceptionSet, occurrenceDate: LocalDate, interval: Interval)`
+- `_effectiveAvailability(group: Group, person: Person, from: DateTime, until: DateTime) : many (interval: Interval)`
+- `_taskSeries(group: Group) : many (rule: TaskSeries, item: Item, category: Category, weight: Number, firstDate: LocalDate, throughDate: LocalDate, timeZone: String, interval?: LocalTimeTemplate, deadline?: LocalDeadlineTemplate, defaultAssignee?: Person, skippedDates: StringSet, active: Flag)`
+- `_allTaskSeries() : many (group: Group, rule: TaskSeries, item: Item, category: Category, weight: Number, firstDate: LocalDate, throughDate: LocalDate, timeZone: String, interval?: LocalTimeTemplate, deadline?: LocalDeadlineTemplate, defaultAssignee?: Person, skippedDates: StringSet, active: Flag)`
 - `_isAvailable(task: Task, person: Person) : one (available: Flag)`
 - `_hasAvailability(group: Group) : one (available: Flag)`
 - `_workload(group: Group, person: Person) : one (workload: Number)`
@@ -348,12 +376,12 @@ Concrete types:
 
 ## Computations
 
-- `activeChorePreferences(people: ResidentRows, items: ItemSet, choices: ChoiceRows) : PreferenceSet` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 116.
-- `assignmentDate(value: String) : DateTime` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 108.
-- `assignmentInterval(value: IntervalInput) : Interval` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 110.
-- `assignmentPeople(entries: ScheduleEntries) : People` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 112.
+- `activeChorePreferences(people: ResidentRows, items: ItemSet, choices: ChoiceRows) : PreferenceSet` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 133.
+- `assignmentDate(value: String) : DateTime` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 125.
+- `assignmentInterval(value: IntervalInput) : Interval` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 127.
+- `assignmentPeople(entries: ScheduleEntries) : People` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 129.
 - `evidenceInstructions(requirements?: Requirements, references?: Photos) : EvidenceInstructions` — [Completion Checking](../design/compositions/CompletionChecking.md), line 70.
-- `matchesPersonalTask(person: String, assignee?: String, completedBy?: String, mode: String) : TaskMatch` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 114.
+- `matchesPersonalTask(person: String, assignee?: String, completedBy?: String, mode: String) : TaskMatch` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 131.
 - `swapEntries(offered: String, requested: String, proposer: String, recipient: String) : ScheduleEntries` — [TaskSwapping](../design/compositions/TaskSwapping.md), line 34.
 
 ## Views
@@ -363,7 +391,7 @@ _Views name reusable conditions. Multiple `where` blocks are alternatives._
 ### (chore) has a valid category in (household)
 
 Authored path: `ChoreAssignments.ValidHouseholdChore`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 34.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 42.
 
 ```view
 (chore) has a valid category in (household) — inputs (chore, household); outputs (category, difficulty); bindings () — answers at most one (category, difficulty)
@@ -412,7 +440,7 @@ Authored path: `TaskSwapping.HoldsOpenTask`.
 ### (requester) lives in (household)
 
 Authored path: `ChoreAssignments.CanReadSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 83.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 98.
 
 ```view
 (requester) lives in (household) — inputs (requester, household); outputs (); bindings ()
@@ -435,10 +463,10 @@ Authored path: `HouseholdManagement.CanEditPreference`.
 ### (requester) oversees (household)
 
 Authored path: `ChoreAssignments.CanManageSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 34.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 53.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 69.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 87.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 42.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 68.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 84.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 102.
 
 ```view
 (requester) oversees (household) — inputs (requester, household); outputs (); bindings ()
@@ -472,7 +500,7 @@ Authored path: `HouseholdManagement.CanReadPreferences`.
 ### (requester) may set availability for (person) in (household)
 
 Authored path: `ChoreAssignments.CanEditAvailability`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 23.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 25.
 
 ```view
 (requester) may set availability for (person) in (household) — inputs (requester, person, household); outputs (); bindings ()
@@ -486,7 +514,7 @@ Authored path: `ChoreAssignments.CanEditAvailability`.
 ### (requester) may read scheduling details for (person) in (household)
 
 Authored path: `ChoreAssignments.CanReadHouseholdDetails`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 104.
 
 ```view
 (requester) may read scheduling details for (person) in (household) — inputs (requester, person, household); outputs (); bindings ()
@@ -506,7 +534,7 @@ Authored path: `TaskSwapping.CanSwapIn`.
 ### (task) is an incomplete task in (household)
 
 Authored path: `ChoreAssignments.AssignmentIsModifiable`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 38.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 48.
 
 ```view
 (task) is an incomplete task in (household) — inputs (task, household); outputs (); bindings ()
@@ -516,7 +544,7 @@ Authored path: `ChoreAssignments.AssignmentIsModifiable`.
 ### (task) matches (mode) for (person)
 
 Authored path: `ChoreAssignments.PersonalTaskMatches`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 85.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 100.
 
 ```view
 (task) matches (mode) for (person) — inputs (task, person, mode); outputs (); bindings (assignee, completedBy)
@@ -556,7 +584,7 @@ _the authored explanation; this section records the generated shape._
 ### availability for (person) in (household)
 
 Authored path: `ChoreAssignments.PersonAvailability`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 87.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 102.
 
 ```former
 Former "availability for (person) in (household)" — inputs (household, person); bindings (availability, interval); promises exactly one record — forms:
@@ -566,10 +594,51 @@ Former "availability for (person) in (household)" — inputs (household, person)
       interval
 ```
 
+### availability periods for (person) in (household) from (from) until (until)
+
+```former
+Former "availability periods for (person) in (household) from (from) until (until)" — inputs (household, person, from, until); bindings (availability, kind, interval); promises exactly one record — forms:
+  each TaskScheduling._availabilityWindow (from, group: household, person, until) has (availability, interval, kind, person)
+    form a record of
+      availability
+      interval
+      kind
+      person
+```
+
+### availability rule occurrences for (person) in (household) from (from) until (until)
+
+```former
+Former "availability rule occurrences for (person) in (household) from (from) until (until)" — inputs (household, person, from, until); bindings (rule, kind, recurrence, firstDate, throughDate, startTime, endTime, endDayOffset, timeZone, exceptions, occurrenceDate, interval); promises exactly one record — forms:
+  each TaskScheduling._availabilityRules (from, group: household, person, until) has (endDayOffset, endTime, exceptions, firstDate, interval, kind, occurrenceDate, recurrence, rule, startTime, throughDate, timeZone)
+    form a record of
+      endDayOffset
+      endTime
+      exceptions
+      firstDate
+      interval
+      kind
+      occurrenceDate
+      recurrence
+      rule
+      startTime
+      throughDate
+      timeZone
+```
+
+### effective availability for (person) in (household) from (from) until (until)
+
+```former
+Former "effective availability for (person) in (household) from (from) until (until)" — inputs (household, person, from, until); bindings (interval); promises exactly one record — forms:
+  each TaskScheduling._effectiveAvailability (from, group: household, person, until) has (interval)
+    form a record of
+      interval
+```
+
 ### the details of the catalogue (item) in (household)
 
 Authored path: `ChoreAssignments.ChoreDetails`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 83.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 98.
 
 ```former
 Former "the details of the catalogue (item) in (household)" — inputs (item, household); bindings (name, description, requirements, references); promises at most one record — forms:
@@ -584,16 +653,17 @@ Former "the details of the catalogue (item) in (household)" — inputs (item, ho
 ### the display details of (task) in (household) at (asOf)
 
 Authored path: `ChoreAssignments.ScheduleTaskDetails`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 83.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 98.
 
 ```former
-Former "the display details of (task) in (household) at (asOf)" — inputs (task, household, asOf); bindings (item, category, name, deadline, interval, assignee, source, completedAt, completedBy, weight, status); promises exactly one record — forms:
+Former "the display details of (task) in (household) at (asOf)" — inputs (task, household, asOf); bindings (item, category, name, deadline, interval, assignee, source, completedAt, completedBy, weight, status, series); promises exactly one record — forms:
   a record of
     where TaskScheduling._get (task) has (category, group: household, item, weight)
     where whether TaskScheduling._get (task) has (deadline)
     where whether TaskScheduling._get (task) has (interval)
     where whether TaskScheduling._get (task) has (assignee, source)
     where whether TaskScheduling._get (task) has (completedAt, completedBy)
+    where whether TaskScheduling._get (task) has (series)
     where TaskScheduling._status (asOf, task) has (status)
     assignee
     category
@@ -604,6 +674,7 @@ Former "the display details of (task) in (household) at (asOf)" — inputs (task
     deadline
     interval
     item
+    series
     source
     status
     task
@@ -613,7 +684,7 @@ Former "the display details of (task) in (household) at (asOf)" — inputs (task
 ### the (mode) tasks of (person) in (household) from (from) until (until) at (asOf)
 
 Authored path: `ChoreAssignments.MyTasks`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 85.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 100.
 
 ```former
 Former "the (mode) tasks of (person) in (household) from (from) until (until) at (asOf)" — inputs (household, from, until, asOf, person, mode); bindings (task); promises exactly one record — forms:
@@ -693,7 +764,7 @@ Former "the households of (person)" — inputs (person); bindings (household, na
 ### the preferences of (person) in (household)
 
 Authored path: `HouseholdManagement.ResidentPreferences`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 87.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 102.
 - Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 101.
 
 ```former
@@ -722,20 +793,21 @@ Former "the residents of (household)" — inputs (household); bindings (person, 
 ### the schedule of (household) from (from) until (until) at (asOf)
 
 Authored path: `ChoreAssignments.HouseholdSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 67.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 83.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 82.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 98.
 
 ```former
-Former "the schedule of (household) from (from) until (until) at (asOf)" — inputs (household, from, until, asOf); bindings (task); promises exactly one record — forms:
-  each TaskScheduling._schedule (from, group: household, until) has (task)
+Former "the schedule of (household) from (from) until (until) at (asOf)" — inputs (household, from, until, asOf); bindings (task, seriesDetails); promises exactly one record — forms:
+  each TaskScheduling._schedule (from, group: household, until) has (seriesDetails, task)
     form a record of
+      seriesDetails
       … former "the display details of (task) in (household) at (asOf)" with (asOf, household, task)
 ```
 
 ### the workload of (person) in (household)
 
 Authored path: `ChoreAssignments.ResidentWorkload`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 87.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 102.
 
 ```former
 Former "the workload of (person) in (household)" — inputs (household, person); bindings (workload); promises exactly one record — forms:
@@ -747,7 +819,7 @@ Former "the workload of (person) in (household)" — inputs (household, person);
 ### the scheduling overview of (household)
 
 Authored path: `ChoreAssignments.HouseholdOverview`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 87.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 102.
 
 ```former
 Former "the scheduling overview of (household)" — inputs (household); bindings (person); promises exactly one record — forms:
@@ -816,8 +888,8 @@ Former "the swaps of (person) in (household) at (asOf)" — inputs (person, hous
 ### ChoreAssignments.AddAvailability
 
 Authored path: `ChoreAssignments.AddAvailability`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 28.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 32.
 
 ```reaction
 when RequestBoundary.request (end, household, path: "/assignments/availability/add", person, requestId, session, start)
@@ -828,8 +900,8 @@ then
 ### ChoreAssignments.AddAvailability:added#2
 
 Authored path: `ChoreAssignments.AddAvailability`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 28.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 32.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.AddAvailability
@@ -846,8 +918,8 @@ then
 ### ChoreAssignments.AddAvailability:added#3
 
 Authored path: `ChoreAssignments.AddAvailability`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 28.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 32.
 
 ```reaction
 when TaskScheduling.addAvailability (end: untilDate, group: household, person, start: fromDate, availability), asked by ChoreAssignments.AddAvailability:added#2
@@ -860,8 +932,8 @@ then
 ### ChoreAssignments.AddAvailability:denied#2
 
 Authored path: `ChoreAssignments.AddAvailability`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 28.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 32.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.AddAvailability
@@ -876,8 +948,8 @@ then
 ### ChoreAssignments.AddAvailability:missingHousehold#2
 
 Authored path: `ChoreAssignments.AddAvailability`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 28.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 32.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.AddAvailability
@@ -891,8 +963,8 @@ then
 ### ChoreAssignments.AddAvailability:missingResident#2
 
 Authored path: `ChoreAssignments.AddAvailability`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 28.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 32.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.AddAvailability
@@ -905,11 +977,101 @@ then
   RequestBoundary.respond (error: "NOT_FOUND", requestId)
 ```
 
+### ChoreAssignments.AddAvailabilityRule
+
+Authored path: `ChoreAssignments.AddAvailabilityRule`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 34.
+
+```reaction
+when RequestBoundary.request (endDayOffset, endTime, firstDate, household, kind, path: "/assignments/availability/rules/add", person, recurrence, requestId, session, startTime, throughDate, timeZone)
+then
+  Sessioning.use (session)
+```
+
+### ChoreAssignments.AddAvailabilityRule:addedRule#2
+
+Authored path: `ChoreAssignments.AddAvailabilityRule`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 34.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.AddAvailabilityRule
+where
+  earlier, RequestBoundary.request (endDayOffset, endTime, firstDate, household, kind, path: "/assignments/availability/rules/add", person, recurrence, requestId, session, startTime, throughDate, timeZone)
+  view "(requester) may set availability for (person) in (household)" with (household, person, requester)
+  HouseholdManaging._residents (household) has (person)
+then
+  TaskScheduling.addAvailabilityRule (endDayOffset, endTime, firstDate, group: household, kind, person, recurrence, startTime, throughDate, timeZone)
+```
+
+### ChoreAssignments.AddAvailabilityRule:addedRule#3
+
+Authored path: `ChoreAssignments.AddAvailabilityRule`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 34.
+
+```reaction
+when TaskScheduling.addAvailabilityRule (endDayOffset, endTime, firstDate, group: household, kind, person, recurrence, startTime, throughDate, timeZone, freed, rule), asked by ChoreAssignments.AddAvailabilityRule:addedRule#2
+where
+  earlier, RequestBoundary.request (endDayOffset, endTime, firstDate, household, kind, path: "/assignments/availability/rules/add", person, recurrence, requestId, session, startTime, throughDate, timeZone)
+then
+  RequestBoundary.respond (freed, requestId, rule)
+```
+
+### ChoreAssignments.AddAvailabilityRule:denied#2
+
+Authored path: `ChoreAssignments.AddAvailabilityRule`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 34.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.AddAvailabilityRule
+where
+  earlier, RequestBoundary.request (endDayOffset, endTime, firstDate, household, kind, path: "/assignments/availability/rules/add", person, recurrence, requestId, session, startTime, throughDate, timeZone)
+  HouseholdManaging._household (household)
+  no view "(requester) may set availability for (person) in (household)" with (household, person, requester)
+then
+  RequestBoundary.respond (error: "ACCESS_DENIED", requestId)
+```
+
+### ChoreAssignments.AddAvailabilityRule:missingHousehold#2
+
+Authored path: `ChoreAssignments.AddAvailabilityRule`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 34.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.AddAvailabilityRule
+where
+  earlier, RequestBoundary.request (endDayOffset, endTime, firstDate, household, kind, path: "/assignments/availability/rules/add", person, recurrence, requestId, session, startTime, throughDate, timeZone)
+  no HouseholdManaging._household (household)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
+### ChoreAssignments.AddAvailabilityRule:missingResident#2
+
+Authored path: `ChoreAssignments.AddAvailabilityRule`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 34.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.AddAvailabilityRule
+where
+  earlier, RequestBoundary.request (endDayOffset, endTime, firstDate, household, kind, path: "/assignments/availability/rules/add", person, recurrence, requestId, session, startTime, throughDate, timeZone)
+  view "(requester) may set availability for (person) in (household)" with (household, person, requester)
+  no HouseholdManaging._residents (household) has (person)
+  HouseholdManaging._household (household)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
 ### ChoreAssignments.AutoSchedule
 
 Authored path: `ChoreAssignments.AutoSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 53.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 60.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 68.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 75.
 
 ```reaction
 when RequestBoundary.request (from, household, onlyUnassigned, path: "/assignments/auto-schedule", requestId, session, until)
@@ -920,8 +1082,8 @@ then
 ### ChoreAssignments.AutoSchedule:denied#2
 
 Authored path: `ChoreAssignments.AutoSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 53.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 60.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 68.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 75.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.AutoSchedule
@@ -936,8 +1098,8 @@ then
 ### ChoreAssignments.AutoSchedule:missingHousehold#2
 
 Authored path: `ChoreAssignments.AutoSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 53.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 60.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 68.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 75.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.AutoSchedule
@@ -951,8 +1113,8 @@ then
 ### ChoreAssignments.AutoSchedule:scheduled#2
 
 Authored path: `ChoreAssignments.AutoSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 53.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 60.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 68.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 75.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.AutoSchedule
@@ -972,8 +1134,8 @@ then
 ### ChoreAssignments.AutoSchedule:scheduled#3
 
 Authored path: `ChoreAssignments.AutoSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 53.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 60.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 68.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 75.
 
 ```reaction
 when TaskScheduling.autoSchedule (from: fromDate, group: household, onlyUnassigned, people, preferences, until: untilDate, scheduled, unassigned), asked by ChoreAssignments.AutoSchedule:scheduled#2
@@ -986,8 +1148,8 @@ then
 ### ChoreAssignments.CreateTask
 
 Authored path: `ChoreAssignments.CreateTask`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 36.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 43.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 44.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 53.
 
 ```reaction
 when RequestBoundary.request (chore, deadline, household, interval, path: "/assignments/tasks/create", requestId, session)
@@ -998,8 +1160,8 @@ then
 ### ChoreAssignments.CreateTask:created#2
 
 Authored path: `ChoreAssignments.CreateTask`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 36.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 43.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 44.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 53.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.CreateTask
@@ -1016,8 +1178,8 @@ then
 ### ChoreAssignments.CreateTask:created#3
 
 Authored path: `ChoreAssignments.CreateTask`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 36.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 43.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 44.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 53.
 
 ```reaction
 when TaskScheduling.add (category, deadline: due, group: household, interval: scheduledInterval, item: chore, weight, task), asked by ChoreAssignments.CreateTask:created#2
@@ -1030,8 +1192,8 @@ then
 ### ChoreAssignments.CreateTask:denied#2
 
 Authored path: `ChoreAssignments.CreateTask`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 36.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 43.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 44.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 53.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.CreateTask
@@ -1046,8 +1208,8 @@ then
 ### ChoreAssignments.CreateTask:missingChore#2
 
 Authored path: `ChoreAssignments.CreateTask`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 36.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 43.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 44.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 53.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.CreateTask
@@ -1062,8 +1224,8 @@ then
 ### ChoreAssignments.CreateTask:missingHousehold#2
 
 Authored path: `ChoreAssignments.CreateTask`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 36.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 43.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 44.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 53.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.CreateTask
@@ -1074,11 +1236,189 @@ then
   RequestBoundary.respond (error: "NOT_FOUND", requestId)
 ```
 
+### ChoreAssignments.CreateTaskSeries
+
+Authored path: `ChoreAssignments.CreateTaskSeries`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 57.
+
+```reaction
+when RequestBoundary.request (chore, deadline, defaultAssignee, firstDate, household, interval, path: "/assignments/tasks/series/add", requestId, session, throughDate, timeZone)
+then
+  Sessioning.use (session)
+```
+
+### ChoreAssignments.CreateTaskSeries:createdSeries#2
+
+Authored path: `ChoreAssignments.CreateTaskSeries`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 57.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.CreateTaskSeries
+where
+  earlier, RequestBoundary.request (chore, deadline, defaultAssignee, firstDate, household, interval, path: "/assignments/tasks/series/add", requestId, session, throughDate, timeZone)
+  view "(requester) oversees (household)" with (household, requester)
+  view "(chore) has a valid category in (household)" with (chore, household) has (category, difficulty: weight)
+  HouseholdManaging._residents (household) has (person: defaultAssignee)
+then
+  TaskScheduling.createTaskSeries (category, deadline, defaultAssignee, firstDate, group: household, interval, item: chore, throughDate, timeZone, weight)
+```
+
+### ChoreAssignments.CreateTaskSeries:createdSeries#3
+
+Authored path: `ChoreAssignments.CreateTaskSeries`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 57.
+
+```reaction
+when TaskScheduling.createTaskSeries (category, deadline, defaultAssignee, firstDate, group: household, interval, item: chore, throughDate, timeZone, weight, rule, task), asked by ChoreAssignments.CreateTaskSeries:createdSeries#2
+where
+  earlier, RequestBoundary.request (chore, deadline, defaultAssignee, firstDate, household, interval, path: "/assignments/tasks/series/add", requestId, session, throughDate, timeZone)
+then
+  RequestBoundary.respond (requestId, rule, task)
+```
+
+### ChoreAssignments.CreateTaskSeries:denied#2
+
+Authored path: `ChoreAssignments.CreateTaskSeries`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 57.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.CreateTaskSeries
+where
+  earlier, RequestBoundary.request (chore, deadline, defaultAssignee, firstDate, household, interval, path: "/assignments/tasks/series/add", requestId, session, throughDate, timeZone)
+  HouseholdManaging._household (household)
+  no view "(requester) oversees (household)" with (household, requester)
+then
+  RequestBoundary.respond (error: "ACCESS_DENIED", requestId)
+```
+
+### ChoreAssignments.CreateTaskSeries:missingAssignee#2
+
+Authored path: `ChoreAssignments.CreateTaskSeries`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 57.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.CreateTaskSeries
+where
+  earlier, RequestBoundary.request (chore, deadline, defaultAssignee, firstDate, household, interval, path: "/assignments/tasks/series/add", requestId, session, throughDate, timeZone)
+  view "(requester) oversees (household)" with (household, requester)
+  no HouseholdManaging._residents (household) has (person: defaultAssignee)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
+### ChoreAssignments.CreateTaskSeries:missingChore#2
+
+Authored path: `ChoreAssignments.CreateTaskSeries`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 57.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.CreateTaskSeries
+where
+  earlier, RequestBoundary.request (chore, deadline, defaultAssignee, firstDate, household, interval, path: "/assignments/tasks/series/add", requestId, session, throughDate, timeZone)
+  view "(requester) oversees (household)" with (household, requester)
+  no view "(chore) has a valid category in (household)" with (chore, household)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
+### ChoreAssignments.CreateTaskSeries:missingHousehold#2
+
+Authored path: `ChoreAssignments.CreateTaskSeries`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 57.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.CreateTaskSeries
+where
+  earlier, RequestBoundary.request (chore, deadline, defaultAssignee, firstDate, household, interval, path: "/assignments/tasks/series/add", requestId, session, throughDate, timeZone)
+  no HouseholdManaging._household (household)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
+### ChoreAssignments.DeleteTaskSeriesOccurrences
+
+Authored path: `ChoreAssignments.DeleteTaskSeriesOccurrences`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 61.
+
+```reaction
+when RequestBoundary.request (date, household, path: "/assignments/tasks/series/delete-occurrences", requestId, rule, scope, session)
+then
+  Sessioning.use (session)
+```
+
+### ChoreAssignments.DeleteTaskSeriesOccurrences:deletedSeriesOccurrences#2
+
+Authored path: `ChoreAssignments.DeleteTaskSeriesOccurrences`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 61.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.DeleteTaskSeriesOccurrences
+where
+  earlier, RequestBoundary.request (date, household, path: "/assignments/tasks/series/delete-occurrences", requestId, rule, scope, session)
+  view "(requester) oversees (household)" with (household, requester)
+then
+  TaskScheduling.deleteTaskSeriesOccurrences (date, group: household, rule, scope)
+```
+
+### ChoreAssignments.DeleteTaskSeriesOccurrences:deletedSeriesOccurrences#3
+
+Authored path: `ChoreAssignments.DeleteTaskSeriesOccurrences`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 61.
+
+```reaction
+when TaskScheduling.deleteTaskSeriesOccurrences (date, group: household, rule, scope, deleted), asked by ChoreAssignments.DeleteTaskSeriesOccurrences:deletedSeriesOccurrences#2
+where
+  earlier, RequestBoundary.request (date, household, path: "/assignments/tasks/series/delete-occurrences", requestId, rule, scope, session)
+then
+  RequestBoundary.respond (deleted, requestId)
+```
+
+### ChoreAssignments.DeleteTaskSeriesOccurrences:denied#2
+
+Authored path: `ChoreAssignments.DeleteTaskSeriesOccurrences`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 61.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.DeleteTaskSeriesOccurrences
+where
+  earlier, RequestBoundary.request (date, household, path: "/assignments/tasks/series/delete-occurrences", requestId, rule, scope, session)
+  HouseholdManaging._household (household)
+  no view "(requester) oversees (household)" with (household, requester)
+then
+  RequestBoundary.respond (error: "ACCESS_DENIED", requestId)
+```
+
+### ChoreAssignments.DeleteTaskSeriesOccurrences:missingHousehold#2
+
+Authored path: `ChoreAssignments.DeleteTaskSeriesOccurrences`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 61.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.DeleteTaskSeriesOccurrences
+where
+  earlier, RequestBoundary.request (date, household, path: "/assignments/tasks/series/delete-occurrences", requestId, rule, scope, session)
+  no HouseholdManaging._household (household)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
 ### ChoreAssignments.GetAvailability
 
 Authored path: `ChoreAssignments.GetAvailability`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 97.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 112.
 
 ```reaction
 when RequestBoundary.request (household, path: "/assignments/availability", person, requestId, session)
@@ -1089,8 +1429,8 @@ then
 ### ChoreAssignments.GetAvailability:availability#2
 
 Authored path: `ChoreAssignments.GetAvailability`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 97.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 112.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetAvailability
@@ -1105,8 +1445,8 @@ then
 ### ChoreAssignments.GetAvailability:denied#2
 
 Authored path: `ChoreAssignments.GetAvailability`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 97.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 112.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetAvailability
@@ -1121,8 +1461,8 @@ then
 ### ChoreAssignments.GetAvailability:missingHousehold#2
 
 Authored path: `ChoreAssignments.GetAvailability`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 97.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 112.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetAvailability
@@ -1136,8 +1476,8 @@ then
 ### ChoreAssignments.GetAvailability:missingResident#2
 
 Authored path: `ChoreAssignments.GetAvailability`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 97.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 112.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetAvailability
@@ -1150,11 +1490,207 @@ then
   RequestBoundary.respond (error: "NOT_FOUND", requestId)
 ```
 
+### ChoreAssignments.GetAvailabilityWindow
+
+Authored path: `ChoreAssignments.GetAvailabilityWindow`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 113.
+
+```reaction
+when RequestBoundary.request (from, household, path: "/assignments/availability/window", person, requestId, session, until)
+then
+  Sessioning.use (session)
+```
+
+### ChoreAssignments.GetAvailabilityWindow:denied#2
+
+Authored path: `ChoreAssignments.GetAvailabilityWindow`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 113.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetAvailabilityWindow
+where
+  earlier, RequestBoundary.request (from, household, path: "/assignments/availability/window", person, requestId, session, until)
+  HouseholdManaging._household (household)
+  no view "(requester) may read scheduling details for (person) in (household)" with (household, person, requester)
+then
+  RequestBoundary.respond (error: "ACCESS_DENIED", requestId)
+```
+
+### ChoreAssignments.GetAvailabilityWindow:invalidWindow#2
+
+Authored path: `ChoreAssignments.GetAvailabilityWindow`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 113.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetAvailabilityWindow
+where
+  earlier, RequestBoundary.request (from, household, path: "/assignments/availability/window", person, requestId, session, until)
+  view "(requester) may read scheduling details for (person) in (household)" with (household, person, requester)
+  HouseholdManaging._residents (household) has (person)
+  fromDate is assignmentDate (value: from)
+  untilDate is assignmentDate (value: until)
+  fromDate is at least untilDate
+then
+  RequestBoundary.respond (error: "SCHEDULE_WINDOW_INVALID", requestId)
+```
+
+### ChoreAssignments.GetAvailabilityWindow:missingHousehold#2
+
+Authored path: `ChoreAssignments.GetAvailabilityWindow`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 113.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetAvailabilityWindow
+where
+  earlier, RequestBoundary.request (from, household, path: "/assignments/availability/window", person, requestId, session, until)
+  no HouseholdManaging._household (household)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
+### ChoreAssignments.GetAvailabilityWindow:missingResident#2
+
+Authored path: `ChoreAssignments.GetAvailabilityWindow`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 113.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetAvailabilityWindow
+where
+  earlier, RequestBoundary.request (from, household, path: "/assignments/availability/window", person, requestId, session, until)
+  view "(requester) may read scheduling details for (person) in (household)" with (household, person, requester)
+  no HouseholdManaging._residents (household) has (person)
+  HouseholdManaging._household (household)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
+### ChoreAssignments.GetAvailabilityWindow:window#2
+
+Authored path: `ChoreAssignments.GetAvailabilityWindow`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 113.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetAvailabilityWindow
+where
+  earlier, RequestBoundary.request (from, household, path: "/assignments/availability/window", person, requestId, session, until)
+  view "(requester) may read scheduling details for (person) in (household)" with (household, person, requester)
+  HouseholdManaging._residents (household) has (person)
+  fromDate is assignmentDate (value: from)
+  untilDate is assignmentDate (value: until)
+  fromDate is less than untilDate
+then
+  RequestBoundary.respond (availability: former "availability periods for (person) in (household) from (from) until (until)" with (from: fromDate, household, person, until: untilDate), requestId, rules: former "availability rule occurrences for (person) in (household) from (from) until (until)" with (from: fromDate, household, person, until: untilDate))
+```
+
+### ChoreAssignments.GetEffectiveAvailability
+
+Authored path: `ChoreAssignments.GetEffectiveAvailability`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 25.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 114.
+
+```reaction
+when RequestBoundary.request (from, household, path: "/assignments/availability/effective", person, requestId, session, until)
+then
+  Sessioning.use (session)
+```
+
+### ChoreAssignments.GetEffectiveAvailability:denied#2
+
+Authored path: `ChoreAssignments.GetEffectiveAvailability`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 25.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 114.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetEffectiveAvailability
+where
+  earlier, RequestBoundary.request (from, household, path: "/assignments/availability/effective", person, requestId, session, until)
+  HouseholdManaging._household (household)
+  no view "(requester) may read scheduling details for (person) in (household)" with (household, person, requester)
+then
+  RequestBoundary.respond (error: "ACCESS_DENIED", requestId)
+```
+
+### ChoreAssignments.GetEffectiveAvailability:effectiveAvailability#2
+
+Authored path: `ChoreAssignments.GetEffectiveAvailability`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 25.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 114.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetEffectiveAvailability
+where
+  earlier, RequestBoundary.request (from, household, path: "/assignments/availability/effective", person, requestId, session, until)
+  view "(requester) may read scheduling details for (person) in (household)" with (household, person, requester)
+  HouseholdManaging._residents (household) has (person)
+  fromDate is assignmentDate (value: from)
+  untilDate is assignmentDate (value: until)
+  fromDate is less than untilDate
+then
+  RequestBoundary.respond (intervals: former "effective availability for (person) in (household) from (from) until (until)" with (from: fromDate, household, person, until: untilDate), requestId)
+```
+
+### ChoreAssignments.GetEffectiveAvailability:invalidWindow#2
+
+Authored path: `ChoreAssignments.GetEffectiveAvailability`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 25.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 114.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetEffectiveAvailability
+where
+  earlier, RequestBoundary.request (from, household, path: "/assignments/availability/effective", person, requestId, session, until)
+  view "(requester) may read scheduling details for (person) in (household)" with (household, person, requester)
+  HouseholdManaging._residents (household) has (person)
+  fromDate is assignmentDate (value: from)
+  untilDate is assignmentDate (value: until)
+  fromDate is at least untilDate
+then
+  RequestBoundary.respond (error: "SCHEDULE_WINDOW_INVALID", requestId)
+```
+
+### ChoreAssignments.GetEffectiveAvailability:missingHousehold#2
+
+Authored path: `ChoreAssignments.GetEffectiveAvailability`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 25.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 114.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetEffectiveAvailability
+where
+  earlier, RequestBoundary.request (from, household, path: "/assignments/availability/effective", person, requestId, session, until)
+  no HouseholdManaging._household (household)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
+### ChoreAssignments.GetEffectiveAvailability:missingResident#2
+
+Authored path: `ChoreAssignments.GetEffectiveAvailability`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 25.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 114.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetEffectiveAvailability
+where
+  earlier, RequestBoundary.request (from, household, path: "/assignments/availability/effective", person, requestId, session, until)
+  view "(requester) may read scheduling details for (person) in (household)" with (household, person, requester)
+  no HouseholdManaging._residents (household) has (person)
+  HouseholdManaging._household (household)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
 ### ChoreAssignments.GetHouseholdOverview
 
 Authored path: `ChoreAssignments.GetHouseholdOverview`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 87.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 98.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 102.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 115.
 
 ```reaction
 when RequestBoundary.request (household, path: "/assignments/overview", requestId, session)
@@ -1165,8 +1701,8 @@ then
 ### ChoreAssignments.GetHouseholdOverview:denied#2
 
 Authored path: `ChoreAssignments.GetHouseholdOverview`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 87.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 98.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 102.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 115.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetHouseholdOverview
@@ -1181,8 +1717,8 @@ then
 ### ChoreAssignments.GetHouseholdOverview:missingHousehold#2
 
 Authored path: `ChoreAssignments.GetHouseholdOverview`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 87.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 98.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 102.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 115.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetHouseholdOverview
@@ -1196,8 +1732,8 @@ then
 ### ChoreAssignments.GetHouseholdOverview:overview#2
 
 Authored path: `ChoreAssignments.GetHouseholdOverview`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 87.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 98.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 102.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 115.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetHouseholdOverview
@@ -1211,8 +1747,8 @@ then
 ### ChoreAssignments.GetMyTasks
 
 Authored path: `ChoreAssignments.GetMyTasks`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 85.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 95.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 100.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 110.
 
 ```reaction
 when RequestBoundary.request (from, household, mode, path: "/assignments/mine", requestId, session, until)
@@ -1223,8 +1759,8 @@ then
 ### ChoreAssignments.GetMyTasks:denied#2
 
 Authored path: `ChoreAssignments.GetMyTasks`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 85.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 95.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 100.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 110.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetMyTasks
@@ -1239,8 +1775,8 @@ then
 ### ChoreAssignments.GetMyTasks:invalidWindow#2
 
 Authored path: `ChoreAssignments.GetMyTasks`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 85.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 95.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 100.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 110.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetMyTasks
@@ -1257,8 +1793,8 @@ then
 ### ChoreAssignments.GetMyTasks:missingHousehold#2
 
 Authored path: `ChoreAssignments.GetMyTasks`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 85.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 95.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 100.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 110.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetMyTasks
@@ -1272,8 +1808,8 @@ then
 ### ChoreAssignments.GetMyTasks:tasks#2
 
 Authored path: `ChoreAssignments.GetMyTasks`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 85.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 95.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 100.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 110.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetMyTasks
@@ -1291,8 +1827,8 @@ then
 ### ChoreAssignments.GetSchedule
 
 Authored path: `ChoreAssignments.GetSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 83.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 94.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 98.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 109.
 
 ```reaction
 when RequestBoundary.request (from, household, path: "/assignments/schedule", requestId, session, until)
@@ -1303,8 +1839,8 @@ then
 ### ChoreAssignments.GetSchedule:denied#2
 
 Authored path: `ChoreAssignments.GetSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 83.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 94.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 98.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 109.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetSchedule
@@ -1319,8 +1855,8 @@ then
 ### ChoreAssignments.GetSchedule:invalidWindow#2
 
 Authored path: `ChoreAssignments.GetSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 83.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 94.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 98.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 109.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetSchedule
@@ -1337,8 +1873,8 @@ then
 ### ChoreAssignments.GetSchedule:missingHousehold#2
 
 Authored path: `ChoreAssignments.GetSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 83.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 94.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 98.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 109.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetSchedule
@@ -1352,8 +1888,8 @@ then
 ### ChoreAssignments.GetSchedule:schedule#2
 
 Authored path: `ChoreAssignments.GetSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 83.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 94.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 98.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 109.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetSchedule
@@ -1371,8 +1907,8 @@ then
 ### ChoreAssignments.GetTotal
 
 Authored path: `ChoreAssignments.GetTotal`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 96.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 111.
 
 ```reaction
 when RequestBoundary.request (household, path: "/assignments/total", person, requestId, session)
@@ -1383,8 +1919,8 @@ then
 ### ChoreAssignments.GetTotal:denied#2
 
 Authored path: `ChoreAssignments.GetTotal`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 96.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 111.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetTotal
@@ -1399,8 +1935,8 @@ then
 ### ChoreAssignments.GetTotal:missingHousehold#2
 
 Authored path: `ChoreAssignments.GetTotal`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 96.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 111.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetTotal
@@ -1414,8 +1950,8 @@ then
 ### ChoreAssignments.GetTotal:missingResident#2
 
 Authored path: `ChoreAssignments.GetTotal`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 96.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 111.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetTotal
@@ -1431,8 +1967,8 @@ then
 ### ChoreAssignments.GetTotal:total#2
 
 Authored path: `ChoreAssignments.GetTotal`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 96.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 111.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.GetTotal
@@ -1448,8 +1984,8 @@ then
 ### ChoreAssignments.RemoveAvailability
 
 Authored path: `ChoreAssignments.RemoveAvailability`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
 - Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 33.
 
 ```reaction
 when RequestBoundary.request (availability, household, path: "/assignments/availability/remove", person, requestId, session)
@@ -1460,8 +1996,8 @@ then
 ### ChoreAssignments.RemoveAvailability:denied#2
 
 Authored path: `ChoreAssignments.RemoveAvailability`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
 - Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 33.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.RemoveAvailability
@@ -1476,8 +2012,8 @@ then
 ### ChoreAssignments.RemoveAvailability:missingAvailability#2
 
 Authored path: `ChoreAssignments.RemoveAvailability`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
 - Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 33.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.RemoveAvailability
@@ -1493,8 +2029,8 @@ then
 ### ChoreAssignments.RemoveAvailability:missingHousehold#2
 
 Authored path: `ChoreAssignments.RemoveAvailability`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
 - Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 33.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.RemoveAvailability
@@ -1508,8 +2044,8 @@ then
 ### ChoreAssignments.RemoveAvailability:missingResident#2
 
 Authored path: `ChoreAssignments.RemoveAvailability`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
 - Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 33.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.RemoveAvailability
@@ -1525,8 +2061,8 @@ then
 ### ChoreAssignments.RemoveAvailability:removed#2
 
 Authored path: `ChoreAssignments.RemoveAvailability`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
 - Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 33.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.RemoveAvailability
@@ -1542,8 +2078,8 @@ then
 ### ChoreAssignments.RemoveAvailability:removed#3
 
 Authored path: `ChoreAssignments.RemoveAvailability`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
 - Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 29.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 33.
 
 ```reaction
 when TaskScheduling.removeAvailability (availability, freed), asked by ChoreAssignments.RemoveAvailability:removed#2
@@ -1553,11 +2089,101 @@ then
   RequestBoundary.respond (freed, requestId)
 ```
 
+### ChoreAssignments.RemoveAvailabilityRule
+
+Authored path: `ChoreAssignments.RemoveAvailabilityRule`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 36.
+
+```reaction
+when RequestBoundary.request (household, path: "/assignments/availability/rules/remove", person, requestId, rule, session)
+then
+  Sessioning.use (session)
+```
+
+### ChoreAssignments.RemoveAvailabilityRule:denied#2
+
+Authored path: `ChoreAssignments.RemoveAvailabilityRule`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 36.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.RemoveAvailabilityRule
+where
+  earlier, RequestBoundary.request (household, path: "/assignments/availability/rules/remove", person, requestId, rule, session)
+  HouseholdManaging._household (household)
+  no view "(requester) may set availability for (person) in (household)" with (household, person, requester)
+then
+  RequestBoundary.respond (error: "ACCESS_DENIED", requestId)
+```
+
+### ChoreAssignments.RemoveAvailabilityRule:missingHousehold#2
+
+Authored path: `ChoreAssignments.RemoveAvailabilityRule`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 36.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.RemoveAvailabilityRule
+where
+  earlier, RequestBoundary.request (household, path: "/assignments/availability/rules/remove", person, requestId, rule, session)
+  no HouseholdManaging._household (household)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
+### ChoreAssignments.RemoveAvailabilityRule:missingResident#2
+
+Authored path: `ChoreAssignments.RemoveAvailabilityRule`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 36.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.RemoveAvailabilityRule
+where
+  earlier, RequestBoundary.request (household, path: "/assignments/availability/rules/remove", person, requestId, rule, session)
+  view "(requester) may set availability for (person) in (household)" with (household, person, requester)
+  no HouseholdManaging._residents (household) has (person)
+  HouseholdManaging._household (household)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
+### ChoreAssignments.RemoveAvailabilityRule:removedRule#2
+
+Authored path: `ChoreAssignments.RemoveAvailabilityRule`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 36.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.RemoveAvailabilityRule
+where
+  earlier, RequestBoundary.request (household, path: "/assignments/availability/rules/remove", person, requestId, rule, session)
+  view "(requester) may set availability for (person) in (household)" with (household, person, requester)
+  HouseholdManaging._residents (household) has (person)
+then
+  TaskScheduling.removeAvailabilityRule (group: household, person, rule)
+```
+
+### ChoreAssignments.RemoveAvailabilityRule:removedRule#3
+
+Authored path: `ChoreAssignments.RemoveAvailabilityRule`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 36.
+
+```reaction
+when TaskScheduling.removeAvailabilityRule (group: household, person, rule, freed), asked by ChoreAssignments.RemoveAvailabilityRule:removedRule#2
+where
+  earlier, RequestBoundary.request (household, path: "/assignments/availability/rules/remove", person, requestId, rule, session)
+then
+  RequestBoundary.respond (freed, requestId)
+```
+
 ### ChoreAssignments.RemoveTask
 
 Authored path: `ChoreAssignments.RemoveTask`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 38.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 44.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 54.
 
 ```reaction
 when RequestBoundary.request (household, path: "/assignments/tasks/remove", requestId, session, task)
@@ -1568,8 +2194,8 @@ then
 ### ChoreAssignments.RemoveTask:changed#2
 
 Authored path: `ChoreAssignments.RemoveTask`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 38.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 44.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 54.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.RemoveTask
@@ -1584,8 +2210,8 @@ then
 ### ChoreAssignments.RemoveTask:changed#3
 
 Authored path: `ChoreAssignments.RemoveTask`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 38.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 44.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 54.
 
 ```reaction
 when TaskScheduling.remove (task), asked by ChoreAssignments.RemoveTask:changed#2
@@ -1598,8 +2224,8 @@ then
 ### ChoreAssignments.RemoveTask:completedTask#2
 
 Authored path: `ChoreAssignments.RemoveTask`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 38.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 44.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 54.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.RemoveTask
@@ -1615,8 +2241,8 @@ then
 ### ChoreAssignments.RemoveTask:denied#2
 
 Authored path: `ChoreAssignments.RemoveTask`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 38.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 44.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 54.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.RemoveTask
@@ -1631,8 +2257,8 @@ then
 ### ChoreAssignments.RemoveTask:missingHousehold#2
 
 Authored path: `ChoreAssignments.RemoveTask`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 38.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 44.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 54.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.RemoveTask
@@ -1646,8 +2272,8 @@ then
 ### ChoreAssignments.RemoveTask:missingTask#2
 
 Authored path: `ChoreAssignments.RemoveTask`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 38.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 44.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 54.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.RemoveTask
@@ -1659,11 +2285,83 @@ then
   RequestBoundary.respond (error: "NOT_FOUND", requestId)
 ```
 
+### ChoreAssignments.RemoveTaskSeries
+
+Authored path: `ChoreAssignments.RemoveTaskSeries`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 59.
+
+```reaction
+when RequestBoundary.request (household, path: "/assignments/tasks/series/remove", requestId, rule, session)
+then
+  Sessioning.use (session)
+```
+
+### ChoreAssignments.RemoveTaskSeries:denied#2
+
+Authored path: `ChoreAssignments.RemoveTaskSeries`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 59.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.RemoveTaskSeries
+where
+  earlier, RequestBoundary.request (household, path: "/assignments/tasks/series/remove", requestId, rule, session)
+  HouseholdManaging._household (household)
+  no view "(requester) oversees (household)" with (household, requester)
+then
+  RequestBoundary.respond (error: "ACCESS_DENIED", requestId)
+```
+
+### ChoreAssignments.RemoveTaskSeries:missingHousehold#2
+
+Authored path: `ChoreAssignments.RemoveTaskSeries`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 59.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.RemoveTaskSeries
+where
+  earlier, RequestBoundary.request (household, path: "/assignments/tasks/series/remove", requestId, rule, session)
+  no HouseholdManaging._household (household)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
+### ChoreAssignments.RemoveTaskSeries:removedSeries#2
+
+Authored path: `ChoreAssignments.RemoveTaskSeries`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 59.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.RemoveTaskSeries
+where
+  earlier, RequestBoundary.request (household, path: "/assignments/tasks/series/remove", requestId, rule, session)
+  view "(requester) oversees (household)" with (household, requester)
+then
+  TaskScheduling.removeTaskSeries (group: household, rule)
+```
+
+### ChoreAssignments.RemoveTaskSeries:removedSeries#3
+
+Authored path: `ChoreAssignments.RemoveTaskSeries`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 59.
+
+```reaction
+when TaskScheduling.removeTaskSeries (group: household, rule), asked by ChoreAssignments.RemoveTaskSeries:removedSeries#2
+where
+  earlier, RequestBoundary.request (household, path: "/assignments/tasks/series/remove", requestId, rule, session)
+then
+  RequestBoundary.respond (requestId, rule)
+```
+
 ### ChoreAssignments.Reset
 
 Authored path: `ChoreAssignments.Reset`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 57.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 62.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 72.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 77.
 
 ```reaction
 when RequestBoundary.request (from, household, path: "/assignments/reset", requestId, session, until)
@@ -1674,8 +2372,8 @@ then
 ### ChoreAssignments.Reset:denied#2
 
 Authored path: `ChoreAssignments.Reset`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 57.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 62.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 72.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 77.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.Reset
@@ -1690,8 +2388,8 @@ then
 ### ChoreAssignments.Reset:missingHousehold#2
 
 Authored path: `ChoreAssignments.Reset`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 57.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 62.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 72.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 77.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.Reset
@@ -1705,8 +2403,8 @@ then
 ### ChoreAssignments.Reset:reset#2
 
 Authored path: `ChoreAssignments.Reset`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 57.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 62.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 72.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 77.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.Reset
@@ -1722,8 +2420,8 @@ then
 ### ChoreAssignments.Reset:reset#3
 
 Authored path: `ChoreAssignments.Reset`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 57.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 62.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 72.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 77.
 
 ```reaction
 when TaskScheduling.reset (from: fromDate, group: household, until: untilDate, cleared), asked by ChoreAssignments.Reset:reset#2
@@ -1855,11 +2553,101 @@ then
   RequestBoundary.respond (error: "RESIDENT_STILL_PRESENT", requestId)
 ```
 
+### ChoreAssignments.SetAvailabilityException
+
+Authored path: `ChoreAssignments.SetAvailabilityException`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 37.
+
+```reaction
+when RequestBoundary.request (date, endDayOffset, endTime, household, kind, path: "/assignments/availability/occurrence", person, removed, requestId, rule, session, startTime)
+then
+  Sessioning.use (session)
+```
+
+### ChoreAssignments.SetAvailabilityException:changedOccurrence#2
+
+Authored path: `ChoreAssignments.SetAvailabilityException`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 37.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.SetAvailabilityException
+where
+  earlier, RequestBoundary.request (date, endDayOffset, endTime, household, kind, path: "/assignments/availability/occurrence", person, removed, requestId, rule, session, startTime)
+  view "(requester) may set availability for (person) in (household)" with (household, person, requester)
+  HouseholdManaging._residents (household) has (person)
+then
+  TaskScheduling.setAvailabilityException (date, endDayOffset, endTime, group: household, kind, person, removed, rule, startTime)
+```
+
+### ChoreAssignments.SetAvailabilityException:changedOccurrence#3
+
+Authored path: `ChoreAssignments.SetAvailabilityException`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 37.
+
+```reaction
+when TaskScheduling.setAvailabilityException (date, endDayOffset, endTime, group: household, kind, person, removed, rule, startTime, freed), asked by ChoreAssignments.SetAvailabilityException:changedOccurrence#2
+where
+  earlier, RequestBoundary.request (date, endDayOffset, endTime, household, kind, path: "/assignments/availability/occurrence", person, removed, requestId, rule, session, startTime)
+then
+  RequestBoundary.respond (freed, requestId)
+```
+
+### ChoreAssignments.SetAvailabilityException:denied#2
+
+Authored path: `ChoreAssignments.SetAvailabilityException`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 37.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.SetAvailabilityException
+where
+  earlier, RequestBoundary.request (date, endDayOffset, endTime, household, kind, path: "/assignments/availability/occurrence", person, removed, requestId, rule, session, startTime)
+  HouseholdManaging._household (household)
+  no view "(requester) may set availability for (person) in (household)" with (household, person, requester)
+then
+  RequestBoundary.respond (error: "ACCESS_DENIED", requestId)
+```
+
+### ChoreAssignments.SetAvailabilityException:missingHousehold#2
+
+Authored path: `ChoreAssignments.SetAvailabilityException`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 37.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.SetAvailabilityException
+where
+  earlier, RequestBoundary.request (date, endDayOffset, endTime, household, kind, path: "/assignments/availability/occurrence", person, removed, requestId, rule, session, startTime)
+  no HouseholdManaging._household (household)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
+### ChoreAssignments.SetAvailabilityException:missingResident#2
+
+Authored path: `ChoreAssignments.SetAvailabilityException`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 37.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.SetAvailabilityException
+where
+  earlier, RequestBoundary.request (date, endDayOffset, endTime, household, kind, path: "/assignments/availability/occurrence", person, removed, requestId, rule, session, startTime)
+  view "(requester) may set availability for (person) in (household)" with (household, person, requester)
+  no HouseholdManaging._residents (household) has (person)
+  HouseholdManaging._household (household)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
 ### ChoreAssignments.SetSchedule
 
 Authored path: `ChoreAssignments.SetSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 67.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 74.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 82.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
 
 ```reaction
 when RequestBoundary.request (entries, household, path: "/assignments/set", requestId, session)
@@ -1870,8 +2658,8 @@ then
 ### ChoreAssignments.SetSchedule:assigned#2
 
 Authored path: `ChoreAssignments.SetSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 67.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 74.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 82.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.SetSchedule
@@ -1887,8 +2675,8 @@ then
 ### ChoreAssignments.SetSchedule:assigned#3
 
 Authored path: `ChoreAssignments.SetSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 67.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 74.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 82.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
 
 ```reaction
 when TaskScheduling.setSchedule (entries, group: household, result.entries: updated), asked by ChoreAssignments.SetSchedule:assigned#2
@@ -1901,8 +2689,8 @@ then
 ### ChoreAssignments.SetSchedule:denied#2
 
 Authored path: `ChoreAssignments.SetSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 67.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 74.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 82.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.SetSchedule
@@ -1917,8 +2705,8 @@ then
 ### ChoreAssignments.SetSchedule:missingAssignee#2
 
 Authored path: `ChoreAssignments.SetSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 67.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 74.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 82.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.SetSchedule
@@ -1934,8 +2722,8 @@ then
 ### ChoreAssignments.SetSchedule:missingHousehold#2
 
 Authored path: `ChoreAssignments.SetSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 67.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 74.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 82.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.SetSchedule
@@ -1946,11 +2734,173 @@ then
   RequestBoundary.respond (error: "NOT_FOUND", requestId)
 ```
 
+### ChoreAssignments.SkipTaskOccurrence
+
+Authored path: `ChoreAssignments.SkipTaskOccurrence`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 60.
+
+```reaction
+when RequestBoundary.request (date, household, path: "/assignments/tasks/series/skip", requestId, rule, session)
+then
+  Sessioning.use (session)
+```
+
+### ChoreAssignments.SkipTaskOccurrence:denied#2
+
+Authored path: `ChoreAssignments.SkipTaskOccurrence`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 60.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.SkipTaskOccurrence
+where
+  earlier, RequestBoundary.request (date, household, path: "/assignments/tasks/series/skip", requestId, rule, session)
+  HouseholdManaging._household (household)
+  no view "(requester) oversees (household)" with (household, requester)
+then
+  RequestBoundary.respond (error: "ACCESS_DENIED", requestId)
+```
+
+### ChoreAssignments.SkipTaskOccurrence:missingHousehold#2
+
+Authored path: `ChoreAssignments.SkipTaskOccurrence`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 60.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.SkipTaskOccurrence
+where
+  earlier, RequestBoundary.request (date, household, path: "/assignments/tasks/series/skip", requestId, rule, session)
+  no HouseholdManaging._household (household)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
+### ChoreAssignments.SkipTaskOccurrence:skippedOccurrence#2
+
+Authored path: `ChoreAssignments.SkipTaskOccurrence`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 60.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.SkipTaskOccurrence
+where
+  earlier, RequestBoundary.request (date, household, path: "/assignments/tasks/series/skip", requestId, rule, session)
+  view "(requester) oversees (household)" with (household, requester)
+then
+  TaskScheduling.skipTaskOccurrence (date, group: household, rule)
+```
+
+### ChoreAssignments.SkipTaskOccurrence:skippedOccurrence#3
+
+Authored path: `ChoreAssignments.SkipTaskOccurrence`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 60.
+
+```reaction
+when TaskScheduling.skipTaskOccurrence (date, group: household, rule), asked by ChoreAssignments.SkipTaskOccurrence:skippedOccurrence#2
+where
+  earlier, RequestBoundary.request (date, household, path: "/assignments/tasks/series/skip", requestId, rule, session)
+then
+  RequestBoundary.respond (date, requestId, rule)
+```
+
+### ChoreAssignments.UpdateAvailabilityRule
+
+Authored path: `ChoreAssignments.UpdateAvailabilityRule`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 35.
+
+```reaction
+when RequestBoundary.request (endDayOffset, endTime, firstDate, household, kind, path: "/assignments/availability/rules/update", person, recurrence, requestId, rule, session, startTime, throughDate, timeZone)
+then
+  Sessioning.use (session)
+```
+
+### ChoreAssignments.UpdateAvailabilityRule:denied#2
+
+Authored path: `ChoreAssignments.UpdateAvailabilityRule`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 35.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.UpdateAvailabilityRule
+where
+  earlier, RequestBoundary.request (endDayOffset, endTime, firstDate, household, kind, path: "/assignments/availability/rules/update", person, recurrence, requestId, rule, session, startTime, throughDate, timeZone)
+  HouseholdManaging._household (household)
+  no view "(requester) may set availability for (person) in (household)" with (household, person, requester)
+then
+  RequestBoundary.respond (error: "ACCESS_DENIED", requestId)
+```
+
+### ChoreAssignments.UpdateAvailabilityRule:missingHousehold#2
+
+Authored path: `ChoreAssignments.UpdateAvailabilityRule`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 35.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.UpdateAvailabilityRule
+where
+  earlier, RequestBoundary.request (endDayOffset, endTime, firstDate, household, kind, path: "/assignments/availability/rules/update", person, recurrence, requestId, rule, session, startTime, throughDate, timeZone)
+  no HouseholdManaging._household (household)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
+### ChoreAssignments.UpdateAvailabilityRule:missingResident#2
+
+Authored path: `ChoreAssignments.UpdateAvailabilityRule`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 35.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.UpdateAvailabilityRule
+where
+  earlier, RequestBoundary.request (endDayOffset, endTime, firstDate, household, kind, path: "/assignments/availability/rules/update", person, recurrence, requestId, rule, session, startTime, throughDate, timeZone)
+  view "(requester) may set availability for (person) in (household)" with (household, person, requester)
+  no HouseholdManaging._residents (household) has (person)
+  HouseholdManaging._household (household)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
+### ChoreAssignments.UpdateAvailabilityRule:updatedRule#2
+
+Authored path: `ChoreAssignments.UpdateAvailabilityRule`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 35.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.UpdateAvailabilityRule
+where
+  earlier, RequestBoundary.request (endDayOffset, endTime, firstDate, household, kind, path: "/assignments/availability/rules/update", person, recurrence, requestId, rule, session, startTime, throughDate, timeZone)
+  view "(requester) may set availability for (person) in (household)" with (household, person, requester)
+  HouseholdManaging._residents (household) has (person)
+then
+  TaskScheduling.updateAvailabilityRule (endDayOffset, endTime, firstDate, group: household, kind, person, recurrence, rule, startTime, throughDate, timeZone)
+```
+
+### ChoreAssignments.UpdateAvailabilityRule:updatedRule#3
+
+Authored path: `ChoreAssignments.UpdateAvailabilityRule`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 35.
+
+```reaction
+when TaskScheduling.updateAvailabilityRule (endDayOffset, endTime, firstDate, group: household, kind, person, recurrence, rule, startTime, throughDate, timeZone, freed), asked by ChoreAssignments.UpdateAvailabilityRule:updatedRule#2
+where
+  earlier, RequestBoundary.request (endDayOffset, endTime, firstDate, household, kind, path: "/assignments/availability/rules/update", person, recurrence, requestId, rule, session, startTime, throughDate, timeZone)
+then
+  RequestBoundary.respond (freed, requestId)
+```
+
 ### ChoreAssignments.UpdateDeadline
 
 Authored path: `ChoreAssignments.UpdateDeadline`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 38.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 45.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 55.
 
 ```reaction
 when RequestBoundary.request (deadline, household, path: "/assignments/tasks/deadline", requestId, session, task)
@@ -1961,8 +2911,8 @@ then
 ### ChoreAssignments.UpdateDeadline:changed#2
 
 Authored path: `ChoreAssignments.UpdateDeadline`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 38.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 45.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 55.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.UpdateDeadline
@@ -1978,8 +2928,8 @@ then
 ### ChoreAssignments.UpdateDeadline:changed#3
 
 Authored path: `ChoreAssignments.UpdateDeadline`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 38.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 45.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 55.
 
 ```reaction
 when TaskScheduling.updateDeadline (deadline: timing, task), asked by ChoreAssignments.UpdateDeadline:changed#2
@@ -1992,8 +2942,8 @@ then
 ### ChoreAssignments.UpdateDeadline:completedTask#2
 
 Authored path: `ChoreAssignments.UpdateDeadline`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 38.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 45.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 55.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.UpdateDeadline
@@ -2009,8 +2959,8 @@ then
 ### ChoreAssignments.UpdateDeadline:denied#2
 
 Authored path: `ChoreAssignments.UpdateDeadline`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 38.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 45.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 55.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.UpdateDeadline
@@ -2025,8 +2975,8 @@ then
 ### ChoreAssignments.UpdateDeadline:missingHousehold#2
 
 Authored path: `ChoreAssignments.UpdateDeadline`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 38.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 45.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 55.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.UpdateDeadline
@@ -2040,8 +2990,8 @@ then
 ### ChoreAssignments.UpdateDeadline:missingTask#2
 
 Authored path: `ChoreAssignments.UpdateDeadline`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 38.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 45.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 55.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.UpdateDeadline
@@ -2056,8 +3006,8 @@ then
 ### ChoreAssignments.UpdateInterval
 
 Authored path: `ChoreAssignments.UpdateInterval`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 38.
 - Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 56.
 
 ```reaction
 when RequestBoundary.request (household, interval, path: "/assignments/tasks/interval", requestId, session, task)
@@ -2068,8 +3018,8 @@ then
 ### ChoreAssignments.UpdateInterval:changed#2
 
 Authored path: `ChoreAssignments.UpdateInterval`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 38.
 - Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 56.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.UpdateInterval
@@ -2085,8 +3035,8 @@ then
 ### ChoreAssignments.UpdateInterval:changed#3
 
 Authored path: `ChoreAssignments.UpdateInterval`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 38.
 - Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 56.
 
 ```reaction
 when TaskScheduling.updateInterval (interval: timing, task), asked by ChoreAssignments.UpdateInterval:changed#2
@@ -2099,8 +3049,8 @@ then
 ### ChoreAssignments.UpdateInterval:completedTask#2
 
 Authored path: `ChoreAssignments.UpdateInterval`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 38.
 - Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 56.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.UpdateInterval
@@ -2116,8 +3066,8 @@ then
 ### ChoreAssignments.UpdateInterval:denied#2
 
 Authored path: `ChoreAssignments.UpdateInterval`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 38.
 - Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 56.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.UpdateInterval
@@ -2132,8 +3082,8 @@ then
 ### ChoreAssignments.UpdateInterval:missingHousehold#2
 
 Authored path: `ChoreAssignments.UpdateInterval`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 38.
 - Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 56.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.UpdateInterval
@@ -2147,8 +3097,8 @@ then
 ### ChoreAssignments.UpdateInterval:missingTask#2
 
 Authored path: `ChoreAssignments.UpdateInterval`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 38.
 - Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 56.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.UpdateInterval
@@ -2160,11 +3110,117 @@ then
   RequestBoundary.respond (error: "NOT_FOUND", requestId)
 ```
 
+### ChoreAssignments.UpdateTaskSeries
+
+Authored path: `ChoreAssignments.UpdateTaskSeries`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 58.
+
+```reaction
+when RequestBoundary.request (chore, deadline, defaultAssignee, firstDate, household, interval, path: "/assignments/tasks/series/update", requestId, rule, session, throughDate, timeZone)
+then
+  Sessioning.use (session)
+```
+
+### ChoreAssignments.UpdateTaskSeries:denied#2
+
+Authored path: `ChoreAssignments.UpdateTaskSeries`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 58.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.UpdateTaskSeries
+where
+  earlier, RequestBoundary.request (chore, deadline, defaultAssignee, firstDate, household, interval, path: "/assignments/tasks/series/update", requestId, rule, session, throughDate, timeZone)
+  HouseholdManaging._household (household)
+  no view "(requester) oversees (household)" with (household, requester)
+then
+  RequestBoundary.respond (error: "ACCESS_DENIED", requestId)
+```
+
+### ChoreAssignments.UpdateTaskSeries:missingAssignee#2
+
+Authored path: `ChoreAssignments.UpdateTaskSeries`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 58.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.UpdateTaskSeries
+where
+  earlier, RequestBoundary.request (chore, deadline, defaultAssignee, firstDate, household, interval, path: "/assignments/tasks/series/update", requestId, rule, session, throughDate, timeZone)
+  view "(requester) oversees (household)" with (household, requester)
+  no HouseholdManaging._residents (household) has (person: defaultAssignee)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
+### ChoreAssignments.UpdateTaskSeries:missingChore#2
+
+Authored path: `ChoreAssignments.UpdateTaskSeries`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 58.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.UpdateTaskSeries
+where
+  earlier, RequestBoundary.request (chore, deadline, defaultAssignee, firstDate, household, interval, path: "/assignments/tasks/series/update", requestId, rule, session, throughDate, timeZone)
+  view "(requester) oversees (household)" with (household, requester)
+  no view "(chore) has a valid category in (household)" with (chore, household)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
+### ChoreAssignments.UpdateTaskSeries:missingHousehold#2
+
+Authored path: `ChoreAssignments.UpdateTaskSeries`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 58.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.UpdateTaskSeries
+where
+  earlier, RequestBoundary.request (chore, deadline, defaultAssignee, firstDate, household, interval, path: "/assignments/tasks/series/update", requestId, rule, session, throughDate, timeZone)
+  no HouseholdManaging._household (household)
+then
+  RequestBoundary.respond (error: "NOT_FOUND", requestId)
+```
+
+### ChoreAssignments.UpdateTaskSeries:updatedSeries#2
+
+Authored path: `ChoreAssignments.UpdateTaskSeries`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 58.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.UpdateTaskSeries
+where
+  earlier, RequestBoundary.request (chore, deadline, defaultAssignee, firstDate, household, interval, path: "/assignments/tasks/series/update", requestId, rule, session, throughDate, timeZone)
+  view "(requester) oversees (household)" with (household, requester)
+  view "(chore) has a valid category in (household)" with (chore, household) has (category, difficulty: weight)
+  HouseholdManaging._residents (household) has (person: defaultAssignee)
+then
+  TaskScheduling.updateTaskSeries (category, deadline, defaultAssignee, firstDate, group: household, interval, item: chore, rule, throughDate, timeZone, weight)
+```
+
+### ChoreAssignments.UpdateTaskSeries:updatedSeries#3
+
+Authored path: `ChoreAssignments.UpdateTaskSeries`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 46.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 58.
+
+```reaction
+when TaskScheduling.updateTaskSeries (category, deadline, defaultAssignee, firstDate, group: household, interval, item: chore, rule, throughDate, timeZone, weight), asked by ChoreAssignments.UpdateTaskSeries:updatedSeries#2
+where
+  earlier, RequestBoundary.request (chore, deadline, defaultAssignee, firstDate, household, interval, path: "/assignments/tasks/series/update", requestId, rule, session, throughDate, timeZone)
+then
+  RequestBoundary.respond (requestId, rule)
+```
+
 ### ChoreAssignments.WeeklyAutoSchedule
 
 Authored path: `ChoreAssignments.WeeklyAutoSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 51.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 61.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 66.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 76.
 
 ```reaction
 when RequestBoundary.request (from, household, path: "/assignments/weekly", requestId, session, until)
@@ -2175,8 +3231,8 @@ then
 ### ChoreAssignments.WeeklyAutoSchedule:denied#2
 
 Authored path: `ChoreAssignments.WeeklyAutoSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 51.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 61.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 66.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 76.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.WeeklyAutoSchedule
@@ -2191,8 +3247,8 @@ then
 ### ChoreAssignments.WeeklyAutoSchedule:missingHousehold#2
 
 Authored path: `ChoreAssignments.WeeklyAutoSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 51.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 61.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 66.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 76.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.WeeklyAutoSchedule
@@ -2206,8 +3262,8 @@ then
 ### ChoreAssignments.WeeklyAutoSchedule:scheduled#2
 
 Authored path: `ChoreAssignments.WeeklyAutoSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 51.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 61.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 66.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 76.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by ChoreAssignments.WeeklyAutoSchedule
@@ -2227,8 +3283,8 @@ then
 ### ChoreAssignments.WeeklyAutoSchedule:scheduled#3
 
 Authored path: `ChoreAssignments.WeeklyAutoSchedule`.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 51.
-- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 61.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 66.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 76.
 
 ```reaction
 when TaskScheduling.autoSchedule (from: fromDate, group: household, onlyUnassigned: true, people, preferences, until: untilDate, scheduled, unassigned), asked by ChoreAssignments.WeeklyAutoSchedule:scheduled#2
@@ -3196,6 +4252,18 @@ Authored path: `HouseholdManagement.RemoveChore`.
 
 ```reaction
 when ChoreCataloguing.remove (chore, group: household), asked by HouseholdManagement.RemoveChore:removed#2
+then
+  TaskScheduling.deactivateTaskSeriesForItem (group: household, item: chore)
+```
+
+### HouseholdManagement.RemoveChore:removed#4
+
+Authored path: `HouseholdManagement.RemoveChore`.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 85.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 88.
+
+```reaction
+when TaskScheduling.deactivateTaskSeriesForItem (group: household, item: chore, deactivated), asked by HouseholdManagement.RemoveChore:removed#3
 where
   earlier, RequestBoundary.request (chore, household, path: "/households/chores/remove", requestId, session)
 then
@@ -4706,7 +5774,13 @@ not listed here have no explicit input contract.
 - `/assignments/auto-schedule` — requires `session`, `household`, `from`, `until`, `onlyUnassigned`
 - `/assignments/availability` — requires `session`, `household`, `person`
 - `/assignments/availability/add` — requires `session`, `household`, `person`, `start`, `end`
+- `/assignments/availability/effective` — requires `session`, `household`, `person`, `from`, `until`
+- `/assignments/availability/occurrence` — requires `session`, `household`, `person`, `rule`, `date`; fills `endDayOffset` with null when absent; fills `endTime` with null when absent; fills `kind` with null when absent; fills `removed` with false when absent; fills `startTime` with null when absent
 - `/assignments/availability/remove` — requires `session`, `household`, `person`, `availability`
+- `/assignments/availability/rules/add` — requires `session`, `household`, `person`, `kind`, `recurrence`, `firstDate`, `startTime`, `endTime`, `endDayOffset`, `timeZone`; fills `throughDate` with null when absent
+- `/assignments/availability/rules/remove` — requires `session`, `household`, `person`, `rule`
+- `/assignments/availability/rules/update` — requires `session`, `household`, `person`, `rule`, `kind`, `recurrence`, `firstDate`, `startTime`, `endTime`, `endDayOffset`, `timeZone`; fills `throughDate` with null when absent
+- `/assignments/availability/window` — requires `session`, `household`, `person`, `from`, `until`
 - `/assignments/mine` — requires `session`, `household`, `from`, `until`; fills `mode` with "all" when absent
 - `/assignments/overview` — requires `session`, `household`
 - `/assignments/reset` — requires `session`, `household`, `from`, `until`
@@ -4717,6 +5791,11 @@ not listed here have no explicit input contract.
 - `/assignments/tasks/deadline` — requires `session`, `household`, `task`; fills `deadline` with null when absent
 - `/assignments/tasks/interval` — requires `session`, `household`, `task`; fills `interval` with null when absent
 - `/assignments/tasks/remove` — requires `session`, `household`, `task`
+- `/assignments/tasks/series/add` — requires `session`, `household`, `chore`, `firstDate`, `throughDate`, `timeZone`, `interval`, `deadline`, `defaultAssignee`
+- `/assignments/tasks/series/delete-occurrences` — requires `session`, `household`, `rule`, `scope`; fills `date` with null when absent
+- `/assignments/tasks/series/remove` — requires `session`, `household`, `rule`
+- `/assignments/tasks/series/skip` — requires `session`, `household`, `rule`, `date`
+- `/assignments/tasks/series/update` — requires `session`, `household`, `rule`, `chore`, `firstDate`, `throughDate`, `timeZone`, `interval`, `deadline`, `defaultAssignee`
 - `/assignments/total` — requires `session`, `household`, `person`
 - `/assignments/weekly` — requires `session`, `household`, `from`, `until`
 - `/completion/submit` — requires `photo`, `session`, `task`

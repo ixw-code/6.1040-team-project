@@ -25,6 +25,7 @@ const enabled = ref<string[]>([]);
 const search = ref("");
 const selected = ref<string | null>(null);
 const taskEditor = ref<{ initialChore?: string; origin?: CatalogChore }>();
+const calendarTimingSelection = ref(false);
 const selectedChore = computed(() => chores.value.find(({ chore }) => chore === selected.value));
 const active = ref<CatalogChore | null>(null);
 const mode = ref<"details" | "create" | "edit" | null>(null);
@@ -136,10 +137,8 @@ async function openTask(chore: CatalogChore | null | undefined, fromDetails = fa
   const home = household.value;
   await close();
   if (mode.value || household.value !== home || !canManage.value) return;
-  taskEditor.value = {
-    initialChore: chore?.chore,
-    origin: fromDetails ? chore ?? undefined : undefined,
-  };
+  taskEditor.value = undefined;
+  route.open("calendar", { taskSelection: { chore: chore?.chore } });
 }
 
 function closeTask() {
@@ -343,7 +342,7 @@ async function removeCategory(category: Category) {
 </script>
 
 <template>
-  <main class="chore-workspace rs-cork" :class="{ 'calendar-workspace': tab === 'calendar' }">
+  <main class="chore-workspace rs-cork" :class="{ 'calendar-workspace': tab === 'calendar', 'timing-selection-active': calendarTimingSelection }">
     <ConfirmDialog ref="confirmation" />
     <div class="cw-shell">
       <header class="cw-header cw-pin-paper" :style="{ '--pin-offset': pinOffset(`heading-${tab}`) }">
@@ -376,7 +375,7 @@ async function removeCategory(category: Category) {
         </button>
       </div>
       <p v-if="error" class="cw-error" role="alert">{{ error }}</p>
-      <WeeklyCalendar v-if="tab === 'calendar'" :can-manage="canManage" />
+      <WeeklyCalendar v-if="tab === 'calendar'" :can-manage="canManage" @selection-active="calendarTimingSelection = $event" />
       <section v-else class="cw-catalog">
         <div class="cw-categories" :style="{ '--pin-offset': pinOffset('catalog-categories') }">
           <div class="cw-panel-heading">
@@ -535,3 +534,10 @@ async function removeCategory(category: Category) {
     </div>
   </main>
 </template>
+
+<style scoped>
+.timing-selection-active .cw-header {
+  opacity: 0.35;
+  pointer-events: none;
+}
+</style>

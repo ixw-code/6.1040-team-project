@@ -146,6 +146,84 @@ describe("ChoreAssignments", () => {
     expect(await application.concepts.TaskScheduling._tasks({ group: household })).toHaveLength(3);
   });
 
+  test("authorizes local availability rules and recurring task series through the composition", async () => {
+    const { request, post, owner, resident, outsider, household, chore, application } = await setup();
+    const availability = {
+      person: resident.person, kind: "AVAILABLE", recurrence: "WEEKLY", firstDate: "2027-01-06",
+      throughDate: "2027-01-27", startTime: "14:00", endTime: "17:00", endDayOffset: 0,
+      timeZone: "America/New_York",
+    };
+    expect((await request("availability/rules/add", availability, outsider.cookie)).status).toBe(403);
+    expect((await request("availability/rules/add", { ...availability, person: owner.person }, resident.cookie)).status).toBe(403);
+    const added = await request("availability/rules/add", availability, resident.cookie);
+    expect(added.status).toBe(200);
+    const window = await request("availability/window", {
+      person: resident.person, from: "2027-01-06T05:00:00.000Z", until: "2027-01-28T05:00:00.000Z",
+    }, owner.cookie);
+    expect(window.status).toBe(200);
+    expect(window.body.rules).toContainEqual(expect.objectContaining({
+      rule: added.body.rule, kind: "AVAILABLE", occurrenceDate: "2027-01-06",
+    }));
+    const effective = await request("availability/effective", {
+      person: resident.person, from: "2027-01-06T05:00:00.000Z", until: "2027-01-07T05:00:00.000Z",
+    }, owner.cookie);
+    expect(effective).toMatchObject({
+      status: 200,
+      body: { intervals: [{ interval: { start: "2027-01-06T19:00:00.000Z", end: "2027-01-06T22:00:00.000Z" } }] },
+    });
+    expect((await request("availability/effective", {
+      person: resident.person, from: "2027-01-06T05:00:00.000Z", until: "2027-01-07T05:00:00.000Z",
+    }, outsider.cookie)).status).toBe(403);
+    await application.concepts.TaskScheduling.setAvailabilityException({
+      group: household, person: resident.person, rule: added.body.rule,
+      date: "2027-01-20", removed: true,
+    });
+    expect((await request("availability/window", {
+      person: resident.person, from: "2027-01-06T05:00:00.000Z", until: "2027-01-28T05:00:00.000Z",
+    }, outsider.cookie)).status).toBe(403);
+    const exceptionResult = await request("availability/occurrence", {
+      person: resident.person, rule: added.body.rule, date: "2027-01-13", removed: true,
+    }, resident.cookie);
+    expect(exceptionResult).toMatchObject({ status: 200 });
+
+    const series = {
+      chore, firstDate: "2027-01-06", throughDate: "2027-02-10", timeZone: "America/New_York",
+      interval: { startTime: "14:00", endTime: "15:00", endDayOffset: 0 },
+      deadline: null, defaultAssignee: resident.person,
+    };
+    expect((await request("tasks/series/add", series, resident.cookie)).status).toBe(403);
+    const created = await request("tasks/series/add", series, owner.cookie);
+    expect(created.status).toBe(200);
+    expect((await application.concepts.TaskScheduling._get({ task: created.body.task })).at(0)).toMatchObject({
+      assignee: resident.person, source: "MANUAL", series: { rule: created.body.rule, occurrenceDate: "2027-01-06" },
+    });
+    const schedule = await request("schedule", {
+      from: "2027-01-06T05:00:00.000Z", until: "2027-01-07T05:00:00.000Z",
+    }, resident.cookie);
+    expect(schedule.body.tasks).toContainEqual(expect.objectContaining({
+      task: created.body.task,
+      seriesDetails: expect.objectContaining({ rule: created.body.rule, firstDate: "2027-01-06", throughDate: "2027-02-10" }),
+    }));
+    const generated = await application.concepts.TaskScheduling.generateTaskOccurrences({
+      group: household, from: new Date("2027-01-06T05:00:00Z"), until: new Date("2027-01-28T05:00:00Z"),
+    });
+    expect(generated.created).toHaveLength(3);
+    expect((await application.concepts.TaskScheduling.generateTaskOccurrences({
+      group: household, from: new Date("2027-01-06T05:00:00Z"), until: new Date("2027-01-28T05:00:00Z"),
+    })).created).toEqual([]);
+    expect((await request("tasks/series/delete-occurrences", {
+      rule: created.body.rule, scope: "FOLLOWING", date: "2027-01-20",
+    }, resident.cookie)).status).toBe(403);
+    const removedOccurrences = await request("tasks/series/delete-occurrences", {
+      rule: created.body.rule, scope: "FOLLOWING", date: "2027-01-20",
+    }, owner.cookie);
+    expect(removedOccurrences).toMatchObject({ status: 200, body: { deleted: [{ task: expect.any(String) }, { task: expect.any(String) }] } });
+    expect((await post("/households/chores/remove", { household, chore }, owner.cookie)).status).toBe(200);
+    expect((await application.concepts.TaskScheduling.generateTaskOccurrences({
+      group: household, from: new Date("2027-01-28T05:00:00Z"), until: new Date("2027-02-11T05:00:00Z"),
+    })).created).toEqual([]);
+  });
+
   test("runs the Alpha household-to-cleanup workflow using the signed-in session", async () => {
     const { post, request, createTask, owner, resident, outsider, household, category, chore, application } = await setup();
     const target = { person: resident.person };

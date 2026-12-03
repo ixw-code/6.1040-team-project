@@ -16,6 +16,8 @@ import {
   snapToQuarterHour,
   dragThresholdPassed,
   resizeInterval,
+  selectionTimeAtPosition,
+  selectedInterval,
 } from "./weekLayout.ts";
 
 type Row = {
@@ -29,19 +31,36 @@ type Row = {
   editable: boolean;
 };
 
-const props = defineProps<{ days: Date[]; now: Date; rows: Row[] }>();
-const emit = defineEmits<{ open: [id: string]; reschedule: [id: string, interval: { start: string; end: string }] }>();
+type SelectionMode = "normal" | "task-create" | "task-edit-start" | "task-edit-end" | "task-edit-deadline" | "availability-available" | "availability-unavailable";
+type AvailabilityNote = { id: string; kind: "AVAILABLE" | "UNAVAILABLE"; interval: { start: string; end: string }; label?: string; occurrenceDate?: string };
+const props = withDefaults(defineProps<{
+  days: Date[];
+  now: Date;
+  rows: Row[];
+  selectionMode?: SelectionMode;
+  availabilityNotes?: AvailabilityNote[];
+}>(), { selectionMode: "normal", availabilityNotes: () => [] });
+const emit = defineEmits<{
+  open: [id: string];
+  reschedule: [id: string, interval: { start: string; end: string }];
+  selectTime: [selection: { kind: "deadline" | "time" | "interval"; start: string; end?: string }];
+  openAvailability: [id: string, occurrenceDate: string];
+}>();
 const timeline = ref<HTMLElement>();
 const hourHeight = 48;
 const height = 24 * hourHeight;
 const drag = ref<{ id: string; pointerId: number; x: number; y: number; start: number; end: number; grabOffset: number; mode: "move" | "resize-start" | "resize-end"; sourceDay: number; day: number; moved: boolean; proposed?: { start: string; end: string } }>();
 const dragThreshold = 6;
 let suppressClick = false;
+const selection = ref<{ pointerId: number; day: number; x: number; y: number; start: number; current: number; moved: boolean }>();
+const hover = ref<{ day: number; time: number }>();
 const hour = new Intl.DateTimeFormat(undefined, { hour: "numeric" });
 const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short" });
 const date = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
 const due = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
+const selectionDateTime = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const selectionClock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 const today = computed(() => todayIndex(props.days, props.now));
 const segments = computed(() => layoutWeek(props.rows, props.days));
 const banners = computed(() =>
@@ -104,6 +123,24 @@ const notesByDay = computed(() =>
     }),
   ),
 );
+const availabilityByDay = computed(() => props.days.slice(0, 7).map((day, index) => {
+  const next = props.days[index + 1]!;
+  return props.availabilityNotes.flatMap((note) => {
+    const start = Math.max(+day, Date.parse(note.interval.start));
+    const end = Math.min(+next, Date.parse(note.interval.end));
+    if (start >= end) return [];
+    return [{
+      ...note,
+      occurrenceDate: note.occurrenceDate ?? localDateKey(new Date(note.interval.start)),
+      style: {
+        top: `${fraction(start, index) * 100}%`,
+        height: `${(fraction(end, index) - fraction(start, index)) * 100}%`,
+      },
+      tilt: calendarTilt(`${note.id}:${start}`),
+      label: note.label ?? (note.kind === "AVAILABLE" ? "Available" : "Unavailable"),
+    }];
+  });
+}));
 const ticksByDay = computed(() => props.days.slice(0, 7).map((_, index) => unusualHours(index)));
 const hours = computed(() =>
   Array.from({ length: 24 }, (_, index) => {
@@ -141,6 +178,10 @@ function calendarTilt(id: string) {
   return `${(Number.parseFloat(tilt(id)) || 0.5) * 2}deg`;
 }
 
+function localDateKey(value: Date) {
+  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
+}
+
 function noteLines(segment: (typeof segments.value)[number][number], day: number, row: Row) {
   const noteHeight = Math.max(18, (fraction(segment.end, day) - fraction(segment.start, day)) * height);
   const availableLines = Math.floor((noteHeight - 4) / 14);
@@ -165,6 +206,7 @@ function timeLabel(start: number, end: number) {
 }
 
 function startDrag(event: PointerEvent, note: (typeof notesByDay.value)[number][number]) {
+  if (props.selectionMode !== "normal") return;
   if (event.pointerType !== "mouse" || event.button !== 0 || !note.editable) return;
   removeDragListeners();
   const task = rowsById.value.get(note.id);
@@ -187,6 +229,131 @@ function startDrag(event: PointerEvent, note: (typeof notesByDay.value)[number][
   window.addEventListener("pointerup", endDrag);
   window.addEventListener("pointercancel", cancelDrag);
   window.addEventListener("blur", cancelDrag);
+}
+
+function selectionTime(event: PointerEvent, day: number) {
+  const track = event.currentTarget as HTMLElement;
+  const bounds = track.getBoundingClientRect();
+  const ratio = Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height));
+  const start = props.days[day]!;
+  const end = props.days[day + 1]!;
+  return selectionTimeAtPosition(start, end, ratio);
+}
+
+function hoverTrack(event: PointerEvent, day: number) {
+  if (props.selectionMode === "normal" || selection.value) return;
+  hover.value = { day, time: selectionTime(event, day) };
+}
+
+function startSelection(event: PointerEvent, day: number) {
+  const target = event.target as Element;
+  if (props.selectionMode === "normal" || event.button !== 0 || target.closest("button, .note-slot, .availability-slot, .sticky-note")) return;
+  if (event.pointerType === "mouse" && event.button !== 0) return;
+  const track = event.currentTarget as HTMLElement;
+  const time = selectionTime(event, day);
+  selection.value = { pointerId: event.pointerId, day, x: event.clientX, y: event.clientY, start: time, current: time, moved: false };
+  hover.value = { day, time };
+  if (event.pointerType !== "touch") {
+    try { track.setPointerCapture(event.pointerId); } catch { /* Selection still works without capture support. */ }
+    event.preventDefault();
+  }
+}
+
+function moveSelection(event: PointerEvent, day: number) {
+  if (props.selectionMode === "normal") return;
+  const active = selection.value;
+  if (!active) {
+    hoverTrack(event, day);
+    return;
+  }
+  if (event.pointerId !== active.pointerId || day !== active.day) return;
+  if (props.selectionMode === "task-edit-deadline") return;
+  if (!active.moved && dragThresholdPassed(active.x, active.y, event.clientX, event.clientY, dragThreshold)) active.moved = true;
+  active.current = selectionTime(event, active.day);
+  hover.value = { day: active.day, time: active.current };
+}
+
+function finishSelection(event: PointerEvent) {
+  const active = selection.value;
+  if (!active || event.pointerId !== active.pointerId) return;
+  selection.value = undefined;
+  const mode = props.selectionMode;
+  if (mode === "task-create") {
+    if (active.moved) {
+      const interval = selectedInterval(active.start, active.current);
+      if (interval) emit("selectTime", { kind: "interval", ...interval });
+    } else emit("selectTime", { kind: "deadline", start: new Date(active.current).toISOString() });
+    return;
+  }
+  if (mode.startsWith("task-edit-")) {
+    if (mode !== "task-edit-deadline" && active.moved) {
+      const interval = selectedInterval(active.start, active.current);
+      if (interval) emit("selectTime", { kind: "interval", ...interval });
+      return;
+    }
+    emit("selectTime", { kind: "time", start: new Date(active.current).toISOString() });
+    return;
+  }
+  if (mode.startsWith("availability-") && active.moved) {
+    const interval = selectedInterval(active.start, active.current);
+    if (interval) emit("selectTime", { kind: "interval", ...interval });
+  } else if (mode.startsWith("availability-") && event.pointerType === "touch") {
+    const start = snapToQuarterHour(active.current);
+    const end = Math.min(start + 60 * 60_000, +props.days[active.day + 1]!);
+    if (end > start) emit("selectTime", { kind: "interval", start: new Date(start).toISOString(), end: new Date(end).toISOString() });
+  }
+}
+
+function cancelSelection(event?: PointerEvent) {
+  if (event && selection.value && event.pointerId !== selection.value.pointerId) return;
+  selection.value = undefined;
+}
+
+function keySelect(event: KeyboardEvent, day: number) {
+  if (props.selectionMode === "normal") return;
+  if (!["Enter", " ", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+  event.preventDefault();
+  const dayStart = props.days[day]!;
+  const dayEnd = props.days[day + 1]!;
+  const current = hover.value?.day === day ? hover.value.time : selectionTimeAtPosition(dayStart, dayEnd, 9 / 24);
+  if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+    const shift = event.key === "ArrowUp" ? -15 : 15;
+    hover.value = { day, time: current + shift * 60_000 };
+    return;
+  }
+  if (props.selectionMode.startsWith("availability-")) {
+    const start = snapToQuarterHour(current);
+    const end = Math.min(start + 60 * 60_000, +dayEnd);
+    if (end > start) emit("selectTime", { kind: "interval", start: new Date(start).toISOString(), end: new Date(end).toISOString() });
+    return;
+  }
+  emit("selectTime", { kind: props.selectionMode === "task-create" ? "deadline" : "time", start: new Date(current).toISOString() });
+}
+
+function selectionLabel() {
+  if (!selection.value) return "";
+  return `${selectionClock.format(new Date(Math.min(selection.value.start, selection.value.current)))}–${selectionClock.format(new Date(Math.max(selection.value.start, selection.value.current)))}`;
+}
+
+function selectionPreview(day: number) {
+  const active = selection.value;
+  if (props.selectionMode === "task-edit-deadline") return undefined;
+  if (!active || active.day !== day || !active.moved) return undefined;
+  const start = Math.min(active.start, active.current);
+  const end = Math.max(active.start, active.current);
+  return {
+    top: `${fraction(start, day) * 100}%`,
+    height: `${(fraction(end, day) - fraction(start, day)) * 100}%`,
+  };
+}
+
+function hoverStyle(day: number) {
+  if (props.selectionMode === "normal" || selection.value || hover.value?.day !== day) return undefined;
+  return { top: `${fraction(hover.value.time, day) * 100}%` };
+}
+
+function dismissHover() {
+  if (!selection.value) hover.value = undefined;
 }
 
 function moveDrag(event: PointerEvent) {
@@ -259,6 +426,7 @@ function removeDragListeners() {
 
 onBeforeUnmount(() => {
   removeDragListeners();
+  cancelSelection();
   drag.value = undefined;
 });
 
@@ -338,7 +506,15 @@ defineExpose({ scrollToNow, scrollToTop, scrollPosition, restoreScroll });
           :key="`timeline-${day.getTime()}`"
           class="day-track"
           :data-day="index"
-          :class="{ today: index === today, 'dst-day': ticksByDay[index].length }"
+          :class="{ today: index === today, 'dst-day': ticksByDay[index].length, 'selection-active': props.selectionMode !== 'normal' }"
+          :tabindex="props.selectionMode !== 'normal' ? 0 : undefined"
+          :aria-label="`${weekday.format(day)} ${date.format(day)} calendar selection area`"
+          @pointerdown="startSelection($event, index)"
+          @pointermove="moveSelection($event, index)"
+          @pointerup="finishSelection"
+          @pointercancel="cancelSelection"
+          @pointerleave="dismissHover"
+          @keydown="keySelect($event, index)"
         >
           <span
             v-for="tick in ticksByDay[index]"
@@ -349,7 +525,18 @@ defineExpose({ scrollToNow, scrollToTop, scrollPosition, restoreScroll });
             >{{ tick.label }}</span
           >
           <div class="day-notes">
-            <div v-for="note in notesByDay[index]" :key="note.id" class="note-slot" :style="note.style" :class="{ dragging: drag?.id === note.id, resizable: note.editable }" @pointerdown="startDrag($event, note)">
+            <div v-for="note in availabilityByDay[index]" :key="note.id + note.occurrenceDate" class="availability-slot" :style="note.style">
+              <StickyNote
+                class="availability-note"
+                :color="note.kind === 'AVAILABLE' ? '#a8e1ad' : '#f1a3a0'"
+                :tilt="note.tilt"
+                :pin-key="note.id"
+                :label="`${note.label}, ${due.format(Date.parse(note.interval.start))} to ${due.format(Date.parse(note.interval.end))}`"
+                clickable
+                @open="emit('openAvailability', note.id, note.occurrenceDate)"
+              >{{ note.label }}</StickyNote>
+            </div>
+            <div v-for="note in notesByDay[index]" :key="note.id" class="note-slot" :style="note.style" :class="{ dragging: drag?.id === note.id, resizable: note.editable }" @pointerdown.stop="startDrag($event, note)">
               <StickyNote
                 clickable
                 :color="note.color"
@@ -378,6 +565,12 @@ defineExpose({ scrollToNow, scrollToTop, scrollPosition, restoreScroll });
                 >
               </StickyNote>
             </div>
+          </div>
+          <div v-if="selectionPreview(index)" class="selection-preview" :class="props.selectionMode.startsWith('availability-unavailable') ? 'selection-unavailable' : props.selectionMode.startsWith('availability-available') ? 'selection-available' : 'selection-task'" :style="selectionPreview(index)" aria-live="polite">
+            {{ selectionLabel() }}
+          </div>
+          <div v-if="hoverStyle(index)" class="deadline-hover-preview" :class="{ 'hover-available': props.selectionMode === 'availability-available', 'hover-unavailable': props.selectionMode === 'availability-unavailable' }" :style="hoverStyle(index)" aria-live="polite">
+            {{ selectionDateTime.format(hover!.time) }}
           </div>
           <div
             v-if="drag?.proposed && drag.day === index"
@@ -549,6 +742,57 @@ defineExpose({ scrollToNow, scrollToTop, scrollPosition, restoreScroll });
   border-inline-start: 1px solid #80603e55;
   background: repeating-linear-gradient(to bottom, #72533766 0 1px, transparent 1px var(--hour-height));
 }
+.day-track.selection-active {
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.day-track.selection-active .note-slot,
+.day-track.selection-active .availability-slot,
+.day-track.selection-active .deadline-pin {
+  pointer-events: none;
+}
+.availability-slot {
+  position: absolute;
+  inset-inline: 3px;
+  z-index: 1;
+  min-height: 18px;
+  pointer-events: auto;
+}
+.availability-note {
+  height: 100%;
+  min-height: 0;
+  padding: 3px 6px;
+  font-size: .78rem;
+}
+.selection-preview {
+  position: absolute;
+  z-index: 10;
+  inset-inline: 4px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 2px solid currentColor;
+  background: rgb(255 255 255 / 30%);
+  pointer-events: none;
+  font-size: .8rem;
+  font-weight: 700;
+}
+.selection-available { color: #1e7039; background: rgb(103 190 121 / 24%); }
+.selection-unavailable { color: #a3312b; background: rgb(222 75 65 / 20%); }
+.selection-task { color: #8a6d0b; background: rgb(244 220 93 / 30%); }
+.deadline-hover-preview {
+  position: absolute;
+  z-index: 12;
+  right: 0;
+  left: 0;
+  border-top: 2px solid #d7b625;
+  color: #50420f;
+  font-size: .78rem;
+  text-align: center;
+  pointer-events: none;
+}
+.deadline-hover-preview.hover-available { border-color: #398d4f; color: #1e7039; }
+.deadline-hover-preview.hover-unavailable { border-color: #b34233; color: #8f241e; }
 .day-track.today {
   background-color: #fff1b050;
 }

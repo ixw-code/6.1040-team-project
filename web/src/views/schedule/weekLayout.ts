@@ -173,6 +173,18 @@ export function snapToQuarterHour(timestamp: number) {
   return Math.round(timestamp / step) * step;
 }
 
+export function selectionTimeAtPosition(day: Date, next: Date, ratio: number): number {
+  const position = Math.max(0, Math.min(1, ratio));
+  return snapToQuarterHour(+day + position * (+next - +day));
+}
+
+export function selectedInterval(first: number, last: number): { start: string; end: string } | null {
+  const start = Math.min(first, last);
+  const end = Math.max(first, last);
+  if (end - start < 15 * 60_000) return null;
+  return { start: new Date(start).toISOString(), end: new Date(end).toISOString() };
+}
+
 export function proposeInterval(
   original: { start: string; end: string },
   targetDay: Date,

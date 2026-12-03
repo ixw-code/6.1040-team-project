@@ -20,6 +20,14 @@ After a chore is completed, the assigned user is given a point in `Ranking`. `Ra
 
 References above to "the Overseer" are designated by `Roling`. `Roling` defines which users are Overseer(s) of the household versus standard residents, and which actions can be taken by these roles.
 
+## Beta frontend workflow
+
+The chore catalog stores reusable chore definitions and category labels. A dated task is a separate TaskScheduling record created from one of those chores. Overseers manage the catalog, create task instances, edit schedules, assign residents, and run automatic assignment for the displayed week. Residents use read-only chore details and a shared calendar; assigned residents use the existing completion workflow to submit evidence.
+
+Availability supports one-time and bounded weekly rules. Red unavailability windows are subtracted from the union of available periods. Missing availability is advisory for manual assignment. Automatic assignment uses effective availability, chore-specific preferences, and existing workload balancing. A weekly task series creates ordinary dated task instances. A callable generator command fills a rolling window; the repository does not configure its production schedule.
+
+Current limits: automatic assignment handles interval-based tasks only; deadline-only tasks remain unassigned by that operation. Series edits update incomplete occurrences and preserve completed tasks. Drag selection for task creation stays within one calendar day, while stored overnight tasks and recurring overnight templates remain supported. Other resident screens, including swaps, are not all migrated from mock data. AI review and recurrence deployment are not implemented.
+
 ## Bonus features
 
 The orange boxes on the concept map represent second-priority features. If the other features are working, we will add:
