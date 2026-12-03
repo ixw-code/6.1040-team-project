@@ -316,6 +316,65 @@ test("Me lists household roles and lets an overseer delete an empty household", 
   await owned.getByRole("button", { name: `Delete ${sharedHome}` }).waitFor();
 });
 
+test("Me confirms account deletion with a password and returns to sign-in", async () => {
+  const page = await newPage({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+  const secondSession = await newPage();
+  const username = `delete-${crypto.randomUUID().slice(0, 8)}`;
+  const password = "browser-test-password";
+  await post(page.request, "/user/register", { username, password });
+  await post(secondSession.request, "/user/login", { username, password });
+  const { household } = await post(page.request, "/households/create", { name: "Account deletion test household" });
+
+  await Promise.all([page.goto(`${origin}/me`), secondSession.goto(`${origin}/me`)]);
+  const deleteButton = page.getByRole("button", { name: "Delete account", exact: true });
+  const secondDeleteButton = secondSession.getByRole("button", { name: "Delete account", exact: true });
+  await secondDeleteButton.waitFor();
+  const dialog = page.getByRole("alertdialog", { name: "Delete account?" });
+  const passwordField = dialog.getByLabel("Current password");
+  const confirm = dialog.getByRole("button", { name: "Delete account", exact: true });
+  let deletionRequests = 0;
+  page.on("request", request => {
+    if (new URL(request.url()).pathname === "/api/user/delete") deletionRequests++;
+  });
+
+  await deleteButton.click();
+  await passwordField.fill(password);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  expect(deletionRequests).toBe(0);
+  expect(await deleteButton.evaluate(button => document.activeElement === button)).toBe(true);
+
+  await deleteButton.click();
+  expect(await passwordField.inputValue()).toBe("");
+  await passwordField.fill("incorrect-password");
+  const [wrongPassword] = await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === "/api/user/delete"),
+    confirm.click(),
+  ]);
+  expect(wrongPassword.status()).toBe(401);
+  await dialog.getByRole("alert").filter({ hasText: "Your password is incorrect." }).waitFor();
+
+  await passwordField.fill(password);
+  await confirm.click();
+  await dialog.getByRole("alert").filter({ hasText: "Transfer oversight" }).waitFor();
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  await post(page.request, "/households/remove", { household });
+
+  await deleteButton.click();
+  await passwordField.fill(password);
+  await confirm.click();
+  await page.waitForURL(`${origin}/sign-in`);
+  await page.getByRole("heading", { name: "Sign in" }).waitFor();
+  expect(deletionRequests).toBe(3);
+
+  await secondDeleteButton.click();
+  const expiredDialog = secondSession.getByRole("alertdialog", { name: "Delete account?" });
+  await expiredDialog.getByLabel("Current password").fill(password);
+  await expiredDialog.getByRole("button", { name: "Delete account", exact: true }).click();
+  await secondSession.getByRole("alert").filter({ hasText: "Your session has ended." }).waitFor();
+});
+
 test("retries denied camera permission and preserves a capture when a retake is canceled", async () => {
   const resident = await newPage();
   const overseer = await newPage();

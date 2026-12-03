@@ -19,6 +19,7 @@ Defined in [Authenticating](../design/concepts/Authenticating.md), line 1.
   - Refuses `PASSWORD_SET`: This account already has a password.
 - `authenticate(user: User, password: String) : returns (user: User)`
   - Refuses `INVALID_CREDENTIALS`: The username or password is incorrect.
+- `remove(user: User) : returns (user: User)`
 
 #### Queries
 
@@ -212,6 +213,7 @@ Defined in [Registering](../design/concepts/Registering.md), line 1.
 - `register(username: String) : returns (user: User)`
   - Refuses `INVALID_USERNAME`: A username must have 3 to 32 letters, digits, underscores, or hyphens.
   - Refuses `USERNAME_TAKEN`: That username is taken.
+- `remove(user: User) : returns (user: User)`
 
 #### Queries
 
@@ -233,6 +235,7 @@ Defined in [Sessioning](../design/concepts/Sessioning.md), line 1.
   - Refuses `NOT_SIGNED_IN`: Your session has ended. Sign in again.
 - `end(session: Session) : returns (session: Session)`
   - Refuses `NOT_SIGNED_IN`: Your session has ended. Sign in again.
+- `endAll(subject: Subject) : returns (subject: Subject)`
 
 #### Instances
 
@@ -4521,11 +4524,146 @@ then
   RequestBoundary.respond (error: "NOT_FOUND", requestId)
 ```
 
+### Users.DeleteAccount
+
+Authored path: `Users.DeleteAccount`.
+- Covered by [Users](../design/compositions/Users.md), line 21.
+- Covered by [Users](../design/compositions/Users.md), line 28.
+
+```reaction
+when RequestBoundary.request (password, path: "/user/delete", requestId, session)
+then
+  Sessioning.use (session)
+```
+
+### Users.DeleteAccount#2
+
+Authored path: `Users.DeleteAccount`.
+- Covered by [Users](../design/compositions/Users.md), line 21.
+- Covered by [Users](../design/compositions/Users.md), line 28.
+
+```reaction
+when Sessioning.use (session, subject: user), asked by Users.DeleteAccount
+where
+  earlier, RequestBoundary.request (password, path: "/user/delete", requestId, session)
+then
+  Authenticating.authenticate (password, user)
+```
+
+### Users.DeleteAccount:finish#3
+
+Authored path: `Users.DeleteAccount`.
+- Covered by [Users](../design/compositions/Users.md), line 21.
+- Covered by [Users](../design/compositions/Users.md), line 28.
+
+```reaction
+when Authenticating.authenticate (password, user), asked by Users.DeleteAccount#2
+at the flow's settlement frontier
+where
+  no HouseholdManaging._householdsByPerson (person: user)
+then
+  Registering.remove (user)
+```
+
+### Users.DeleteAccount:finish#4
+
+Authored path: `Users.DeleteAccount`.
+- Covered by [Users](../design/compositions/Users.md), line 21.
+- Covered by [Users](../design/compositions/Users.md), line 28.
+
+```reaction
+when Registering.remove (user), asked by Users.DeleteAccount:finish#3
+then
+  Sessioning.endAll (subject: user)
+```
+
+### Users.DeleteAccount:finish#5
+
+Authored path: `Users.DeleteAccount`.
+- Covered by [Users](../design/compositions/Users.md), line 21.
+- Covered by [Users](../design/compositions/Users.md), line 28.
+
+```reaction
+when Sessioning.endAll (subject: user), asked by Users.DeleteAccount:finish#4
+then
+  Authenticating.remove (user)
+```
+
+### Users.DeleteAccount:finish#6
+
+Authored path: `Users.DeleteAccount`.
+- Covered by [Users](../design/compositions/Users.md), line 21.
+- Covered by [Users](../design/compositions/Users.md), line 28.
+
+```reaction
+when Authenticating.remove (user), asked by Users.DeleteAccount:finish#5
+where
+  earlier, RequestBoundary.request (password, path: "/user/delete", requestId, session)
+then
+  RequestBoundary.respond (requestId)
+```
+
+### Users.DeleteAccount:overseer#3
+
+Authored path: `Users.DeleteAccount`.
+- Covered by [Users](../design/compositions/Users.md), line 21.
+- Covered by [Users](../design/compositions/Users.md), line 28.
+
+```reaction
+when Authenticating.authenticate (password, user), asked by Users.DeleteAccount#2
+at the flow's settlement frontier
+where
+  HouseholdManaging._householdsByPerson (person: user) has (overseer: user)
+  earlier, RequestBoundary.request (password, path: "/user/delete", requestId, session)
+then
+  RequestBoundary.respond (error: "ACCOUNT_OVERSEES_HOUSEHOLD", requestId)
+```
+
+### Users.DeleteAccount:removeMemberships#3
+
+Authored path: `Users.DeleteAccount`.
+- Covered by [Users](../design/compositions/Users.md), line 21.
+- Covered by [Users](../design/compositions/Users.md), line 28.
+
+```reaction
+when Authenticating.authenticate (password, user), asked by Users.DeleteAccount#2
+at the flow's settlement frontier
+where
+  no HouseholdManaging._householdsByPerson (person: user) has (overseer: user)
+  HouseholdManaging._householdsByPerson (person: user) has (household)
+then
+  ChorePreferring.clearPerson (group: household, person: user)
+```
+
+### Users.DeleteAccount:removeMemberships#4
+
+Authored path: `Users.DeleteAccount`.
+- Covered by [Users](../design/compositions/Users.md), line 21.
+- Covered by [Users](../design/compositions/Users.md), line 28.
+
+```reaction
+when ChorePreferring.clearPerson (group: household, person: user), asked by Users.DeleteAccount:removeMemberships#3
+then
+  TaskScheduling.removePerson (group: household, person: user)
+```
+
+### Users.DeleteAccount:removeMemberships#5
+
+Authored path: `Users.DeleteAccount`.
+- Covered by [Users](../design/compositions/Users.md), line 21.
+- Covered by [Users](../design/compositions/Users.md), line 28.
+
+```reaction
+when TaskScheduling.removePerson (group: household, person: user), asked by Users.DeleteAccount:removeMemberships#4
+then
+  HouseholdManaging.removeResident (household, person: user)
+```
+
 ### Users.Register:accepted
 
 Authored path: `Users.Register`.
-- Covered by [Users](../design/compositions/Users.md), line 23.
-- Covered by [Users](../design/compositions/Users.md), line 30.
+- Covered by [Users](../design/compositions/Users.md), line 35.
+- Covered by [Users](../design/compositions/Users.md), line 44.
 
 ```reaction
 when RequestBoundary.request (password, path: "/user/register", requestId, username)
@@ -4538,8 +4676,8 @@ then
 ### Users.Register:accepted#2
 
 Authored path: `Users.Register`.
-- Covered by [Users](../design/compositions/Users.md), line 23.
-- Covered by [Users](../design/compositions/Users.md), line 30.
+- Covered by [Users](../design/compositions/Users.md), line 35.
+- Covered by [Users](../design/compositions/Users.md), line 44.
 
 ```reaction
 when Registering.register (username, user), asked by Users.Register:accepted
@@ -4552,8 +4690,8 @@ then
 ### Users.Register:accepted#3
 
 Authored path: `Users.Register`.
-- Covered by [Users](../design/compositions/Users.md), line 23.
-- Covered by [Users](../design/compositions/Users.md), line 30.
+- Covered by [Users](../design/compositions/Users.md), line 35.
+- Covered by [Users](../design/compositions/Users.md), line 44.
 
 ```reaction
 when Authenticating.set (password, user), asked by Users.Register:accepted#2
@@ -4564,8 +4702,8 @@ then
 ### Users.Register:accepted#4
 
 Authored path: `Users.Register`.
-- Covered by [Users](../design/compositions/Users.md), line 23.
-- Covered by [Users](../design/compositions/Users.md), line 30.
+- Covered by [Users](../design/compositions/Users.md), line 35.
+- Covered by [Users](../design/compositions/Users.md), line 44.
 
 ```reaction
 when Sessioning.start (subject: user, expiresAt, session), asked by Users.Register:accepted#3
@@ -4578,8 +4716,8 @@ then
 ### Users.Register:refused
 
 Authored path: `Users.Register`.
-- Covered by [Users](../design/compositions/Users.md), line 23.
-- Covered by [Users](../design/compositions/Users.md), line 30.
+- Covered by [Users](../design/compositions/Users.md), line 35.
+- Covered by [Users](../design/compositions/Users.md), line 44.
 
 ```reaction
 when RequestBoundary.request (password, path: "/user/register", requestId, username)
@@ -4589,11 +4727,25 @@ then
   RequestBoundary.respond (error: "INVALID_PASSWORD", requestId)
 ```
 
-### Users.SignIn:known
+### Users.RejectUnknownSignIn
+
+Authored path: `Users.RejectUnknownSignIn`.
+- Covered by [Users](../design/compositions/Users.md), line 39.
+- Covered by [Users](../design/compositions/Users.md), line 46.
+
+```reaction
+when RequestBoundary.request (password, path: "/user/login", requestId, username)
+where
+  no Registering._byUsername (username)
+then
+  RequestBoundary.respond (error: "INVALID_CREDENTIALS", requestId)
+```
+
+### Users.SignIn
 
 Authored path: `Users.SignIn`.
-- Covered by [Users](../design/compositions/Users.md), line 25.
-- Covered by [Users](../design/compositions/Users.md), line 31.
+- Covered by [Users](../design/compositions/Users.md), line 37.
+- Covered by [Users](../design/compositions/Users.md), line 45.
 
 ```reaction
 when RequestBoundary.request (password, path: "/user/login", requestId, username)
@@ -4603,42 +4755,57 @@ then
   Authenticating.authenticate (password, user)
 ```
 
-### Users.SignIn:known#2
+### Users.SignIn#2
 
 Authored path: `Users.SignIn`.
-- Covered by [Users](../design/compositions/Users.md), line 25.
-- Covered by [Users](../design/compositions/Users.md), line 31.
+- Covered by [Users](../design/compositions/Users.md), line 37.
+- Covered by [Users](../design/compositions/Users.md), line 45.
 
 ```reaction
-when Authenticating.authenticate (password, user), asked by Users.SignIn:known
+when Authenticating.authenticate (password, user), asked by Users.SignIn
 then
   Sessioning.start (subject: user)
 ```
 
-### Users.SignIn:known#3
+### Users.SignIn:registered#3
 
 Authored path: `Users.SignIn`.
-- Covered by [Users](../design/compositions/Users.md), line 25.
-- Covered by [Users](../design/compositions/Users.md), line 31.
+- Covered by [Users](../design/compositions/Users.md), line 37.
+- Covered by [Users](../design/compositions/Users.md), line 45.
 
 ```reaction
-when Sessioning.start (subject: user, expiresAt, session), asked by Users.SignIn:known#2
+when Sessioning.start (subject: user, expiresAt, session), asked by Users.SignIn#2
 where
+  Registering._username (user)
   earlier, RequestBoundary.request (password, path: "/user/login", requestId, username)
 then
   RequestBoundary.respond (expiresAt, requestId, session, user)
 ```
 
-### Users.SignIn:unknown
+### Users.SignIn:removed#3
 
 Authored path: `Users.SignIn`.
-- Covered by [Users](../design/compositions/Users.md), line 25.
-- Covered by [Users](../design/compositions/Users.md), line 31.
+- Covered by [Users](../design/compositions/Users.md), line 37.
+- Covered by [Users](../design/compositions/Users.md), line 45.
 
 ```reaction
-when RequestBoundary.request (password, path: "/user/login", requestId, username)
+when Sessioning.start (subject: user, expiresAt, session), asked by Users.SignIn#2
 where
-  no Registering._byUsername (username)
+  no Registering._username (user)
+then
+  Sessioning.end (session)
+```
+
+### Users.SignIn:removed#4
+
+Authored path: `Users.SignIn`.
+- Covered by [Users](../design/compositions/Users.md), line 37.
+- Covered by [Users](../design/compositions/Users.md), line 45.
+
+```reaction
+when Sessioning.end (session), asked by Users.SignIn:removed#3
+where
+  earlier, RequestBoundary.request (password, path: "/user/login", requestId, username)
 then
   RequestBoundary.respond (error: "INVALID_CREDENTIALS", requestId)
 ```
@@ -4744,6 +4911,7 @@ not listed here have no explicit input contract.
 - `/swaps/mine` — requires `session`, `household`
 - `/swaps/propose` — requires `session`, `household`, `offered`, `requested`
 - `/swaps/withdraw` — requires `session`, `household`, `offer`
+- `/user/delete` — requires `password`, `session`
 - `/user/login` — requires `password`, `username`
 - `/user/logout` — requires `session`
 - `/user/me` — requires `session`

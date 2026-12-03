@@ -62,6 +62,11 @@ export class SessioningConcept<Subject extends string> {
     if (ended === null) throw new NotSignedIn("Your session has ended. Sign in again.");
     return { session };
   }
+
+  async endAll({ subject }: { subject: Subject }) {
+    await this.#sessions().deleteMany({ subject });
+    return { subject };
+  }
 }
 
 function live(session: Session, now: Date) {

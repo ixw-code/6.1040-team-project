@@ -36,6 +36,12 @@ register(username: String) : returns (user: User)
   then
     add a new user with username
     returns user
+
+remove(user: User) : returns (user: User)
+  where true
+  then
+    remove the user if present
+    returns user
 ```
 
 ## Queries

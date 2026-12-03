@@ -39,6 +39,11 @@ export class AuthenticatingConcept<User extends string> {
     return { user };
   }
 
+  async remove({ user }: { user: User }) {
+    await this.#users().deleteOne({ _id: user });
+    return { user };
+  }
+
   async _acceptable({ password }: { password: string }) {
     return { acceptable: acceptable(password) };
   }

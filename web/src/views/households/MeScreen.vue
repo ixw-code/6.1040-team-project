@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from "vue";
+import DeleteAccountDialog from "../../components/auth/DeleteAccountDialog.vue";
 import { pinOffset } from "../../components/resident/display.ts";
 import ConfirmDialog from "../../components/ui/ConfirmDialog.vue";
 import StickyNote from "../../components/ui/StickyNote.vue";
@@ -21,6 +22,7 @@ defineEmits<{
 }>();
 const copyStatus = ref("");
 const confirmation = ref<InstanceType<typeof ConfirmDialog>>();
+const accountDeletion = ref<InstanceType<typeof DeleteAccountDialog>>();
 const householdHeading = ref<HTMLHeadingElement>();
 const deleting = ref("");
 const deleteError = ref("");
@@ -172,14 +174,26 @@ async function confirmDelete(home: Household) {
         >Add preferences</StickyNote>
       </div>
 
-      <StickyNote
-        compact
-        clickable
-        color="var(--rs-redo)"
-        tilt="0.9deg"
-        pin-key="me-sign-out"
-        @open="$emit('signOut')"
-      >Sign out</StickyNote>
+      <div class="account-actions session-actions">
+        <StickyNote
+          compact
+          clickable
+          color="var(--rs-redo)"
+          tilt="0.9deg"
+          pin-key="me-sign-out"
+          @open="$emit('signOut')"
+        >Sign out</StickyNote>
+        <StickyNote
+          class="delete-account"
+          compact
+          clickable
+          color="var(--rs-redo)"
+          tilt="-0.8deg"
+          pin-key="me-delete-account"
+          @open="accountDeletion?.open()"
+        >Delete account</StickyNote>
+      </div>
+      <DeleteAccountDialog ref="accountDeletion" />
     </div>
   </main>
 </template>
@@ -254,4 +268,6 @@ async function confirmDelete(home: Household) {
   text-align: center;
 }
 .action-note:disabled { opacity: .6; cursor: default; }
+.session-actions { width: 100%; }
+.delete-account { color: var(--red); }
 </style>

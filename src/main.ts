@@ -42,6 +42,12 @@ const server = Bun.serve({
     "/api/catalog-photo": createChorePhotoHandler(application.concepts, photoStore),
     "/api/completion/submit": api,
     "/api/completion/*": createCompletionHandler(application.concepts, photoStore, createCompletionHooks(application.concepts)),
+    "/api/user/delete": async (request) => {
+      const response = await api(request);
+      // A 401 can be a wrong password. Let /user/me determine whether the session ended.
+      if (response.status === 401) response.headers.delete("Set-Cookie");
+      return response;
+    },
     "/api/*": api,
     "/health": async () => {
       try {
