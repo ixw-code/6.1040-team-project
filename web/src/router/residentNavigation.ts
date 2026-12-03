@@ -44,7 +44,7 @@ function readLocation() {
     if (state.previous === url.pathname + url.search) state = { calendar: state.calendar };
     history?.replaceState({ shiftHappens: state }, "", url);
   }
-  if (page.name === "home" || page.name === "newHousehold") {
+  if (page.name !== "notFound") {
     const canonicalPath = frontendPath(page);
     if (url.pathname !== canonicalPath) {
       url.pathname = canonicalPath;

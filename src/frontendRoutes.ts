@@ -24,6 +24,7 @@ export type FrontendPage =
 const staticPages = new Map(Object.entries(frontendPaths).map(([name, path]) => [path as string, name as StaticPage]));
 
 export function frontendPage(path: string): FrontendPage | undefined {
+  if (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
   if (path === "/") return { name: "home" };
   if (path === "/households/new") return { name: "newHousehold" };
   const name = staticPages.get(path);
