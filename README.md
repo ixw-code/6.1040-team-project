@@ -7,7 +7,7 @@ A chore coordination app for shared households.
 Find the deliverables for the Project Alpha under [the docs](./design/docs). Our composition and concept design documentation also live under [compositions/](./design/compositions/) and [concepts/](./design/concepts/) respectively.
 
 ### Demo Video 
-[Watch the demo here!](https://drive.google.com/file/d/1RtfwRtwCutBlOyW3axaCPyapHUWt_1ZF/view?usp=sharing)
+[Watch the demo here!](https://drive.google.com/drive/folders/1Sz3AxyjVtIc0qH6uEVSf0kdBohQzRGZf)
 
 ## Local setup
 
