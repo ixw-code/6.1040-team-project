@@ -94,6 +94,31 @@ export function useHouseholds() {
     return true;
   }
 
+  async function transferOwnership(id: string, person: string) {
+    const user = me.value;
+    if (!user) return false;
+
+    const result = await api.households.overseer({ household: id, person });
+    if (me.value !== user) return false;
+    if ("error" in result) {
+      if (result.error === "UNAUTHORIZED") {
+        sessionEnded();
+        return false;
+      }
+      if (result.error === "FORBIDDEN") {
+        await refreshHouseholds();
+        throw new Error("Only the household’s current overseer can transfer ownership.");
+      }
+      if (result.error === "NOT_FOUND") throw new Error("That household or member is no longer available.");
+      throw new Error("Couldn't transfer ownership. Try again.");
+    }
+
+    households.value = households.value.map(home =>
+      home.household === id ? { ...home, overseer: person } : home,
+    );
+    return true;
+  }
+
   watch(me, user => {
     household.value = "";
     households.value = [];
@@ -111,5 +136,8 @@ export function useHouseholds() {
     }
   });
 
-  return { household, households, selected, isOverseer, loading, problem, refreshHouseholds, loadHouseholds, createHousehold, removeHousehold };
+  return {
+    household, households, selected, isOverseer, loading, problem,
+    refreshHouseholds, loadHouseholds, createHousehold, removeHousehold, transferOwnership,
+  };
 }

@@ -54,12 +54,12 @@ defineExpose({ ask });
         <footer>
           <button class="cancel" value="cancel" autofocus>Cancel</button>
           <StickyNote
-            v-if="pinned && prompt?.destructive"
-            class="confirm-note"
+            v-if="pinned && prompt"
+            :class="{ 'confirm-note-danger': prompt.destructive }"
             compact
             clickable
             button-type="submit"
-            color="var(--rs-redo)"
+            :color="prompt.destructive ? 'var(--rs-redo)' : 'var(--rs-approved)'"
             value="confirm"
           >{{ prompt.action }}</StickyNote>
           <button v-else class="cw-primary" :class="{ destructive: prompt?.destructive }" value="confirm">
@@ -102,7 +102,7 @@ defineExpose({ ask });
 .pinned .cw-dialog-body { overflow-wrap: anywhere; }
 .pinned .cw-dialog-body p { margin: 0; }
 .pinned .cancel { min-height: 44px; padding-inline: .65rem; color: var(--muted); }
-.pinned .confirm-note { color: var(--red); }
+.pinned .confirm-note-danger { color: var(--red); }
 
 .cancel {
   border: 0;

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
+import { api } from "./api/client.ts";
 import TabBar from "./components/navigation/TabBar.vue";
 import StickyNote from "./components/ui/StickyNote.vue";
 import { useHouseholds } from "./composables/useHouseholds.ts";
@@ -9,6 +10,7 @@ import SignIn from "./views/auth/SignIn.vue";
 import OverseerWorkspace from "./views/completion/OverseerWorkspace.vue";
 import ResidentApp from "./views/ResidentApp.vue";
 import HouseholdWorkspace from "./views/chores/HouseholdWorkspace.vue";
+import HouseholdMembersScreen from "./views/households/HouseholdMembersScreen.vue";
 import HouseholdSetupScreen from "./views/households/HouseholdSetupScreen.vue";
 import MeScreen from "./views/households/MeScreen.vue";
 import MyTasksScreen from "./views/tasks/MyTasksScreen.vue";
@@ -18,7 +20,8 @@ const { me, checked, load, signOut } = useSession();
 onMounted(load);
 
 const {
-  household, households, selected, isOverseer, loading, problem, loadHouseholds, refreshHouseholds, createHousehold, removeHousehold,
+  household, households, selected, isOverseer, loading, problem, loadHouseholds, refreshHouseholds,
+  createHousehold, removeHousehold, transferOwnership,
 } = useHouseholds();
 const workspace = useOverseerWorkspace(isOverseer);
 const { saving } = workspace;
@@ -30,6 +33,22 @@ const workspacePage = computed<WorkspaceTab | undefined>(() => {
 });
 const showingCalendarDetail = computed(() => workspacePage.value === "calendar" && page.value.name !== "calendar");
 const showingHome = computed(() => page.value.name === "home");
+const overseerUsername = ref<string | null>(null);
+
+watch([showingHome, selected, me], async ([visible, home, user], _previous, onCleanup) => {
+  overseerUsername.value = null;
+  if (!visible || !home || !user) return;
+  if (home.overseer === user.user) {
+    overseerUsername.value = user.username;
+    return;
+  }
+
+  const controller = new AbortController();
+  onCleanup(() => controller.abort());
+  const result = await api.households.residents({ household: home.household }, { signal: controller.signal });
+  if (controller.signal.aborted || "error" in result) return;
+  overseerUsername.value = result.residents.find(({ person }) => person === home.overseer)?.username ?? null;
+});
 
 watch([checked, me, page], ([isReady, user, screen]) => {
   if (!isReady) return;
@@ -81,6 +100,7 @@ async function joinHousehold() {
       :households-loading="loading" :household-load-error="problem" :remove-household="removeHousehold"
       @update:household="selectHousehold" @new-household="nav.go({ name: 'newHousehold' })" @sign-out="signOut"
       @availability="nav.go({ name: 'availability' })" @preferences="nav.go({ name: 'prefs' })" @retry-households="loadHouseholds"
+      @members="nav.go({ name: 'members' })"
     />
     <main v-else-if="loading" class="workspace"><p role="status">Loading households…</p></main>
     <main v-else-if="problem" class="workspace">
@@ -95,6 +115,14 @@ async function joinHousehold() {
         @cancel="nav.back()"
       />
     </div>
+    <HouseholdMembersScreen
+      v-else-if="page.name === 'members'"
+      :key="household"
+      :home="selected"
+      :can-transfer="isOverseer"
+      :refresh-households="refreshHouseholds"
+      :transfer-ownership="transferOwnership"
+    />
     <template v-else-if="workspacePage">
       <HouseholdWorkspace v-show="!showingCalendarDetail" :key="household" :tab="workspacePage" />
       <ResidentApp v-if="showingCalendarDetail" :key="household" />
@@ -102,7 +130,10 @@ async function joinHousehold() {
     <main v-else-if="showingHome" :key="household" class="resident rs-cork">
       <div class="rs-screen">
         <header class="home-heading">
-          <h1 class="rs-title rs-heading">{{ selected.name }}</h1>
+          <div class="home-title">
+            <h1 class="rs-title rs-heading">{{ selected.name }}</h1>
+            <p v-if="overseerUsername" class="rs-body-text home-overseer">Overseer: {{ overseerUsername }}</p>
+          </div>
           <div class="home-actions">
             <StickyNote
               v-if="isOverseer"
@@ -140,6 +171,7 @@ async function joinHousehold() {
 
 <style scoped>
 .home-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
-.home-heading h1 { overflow-wrap: anywhere; }
+.home-title { min-width: 0; overflow-wrap: anywhere; }
+.home-overseer { margin-top: .3rem; }
 .home-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
 </style>

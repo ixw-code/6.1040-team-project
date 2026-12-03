@@ -3,6 +3,7 @@ import { computed, nextTick, ref } from "vue";
 import DeleteAccountDialog from "../../components/auth/DeleteAccountDialog.vue";
 import { pinOffset } from "../../components/resident/display.ts";
 import ConfirmDialog from "../../components/ui/ConfirmDialog.vue";
+import OverseerCrown from "../../components/ui/OverseerCrown.vue";
 import StickyNote from "../../components/ui/StickyNote.vue";
 import TrashIcon from "../../components/ui/TrashIcon.vue";
 import type { Household } from "../../composables/useHouseholds.ts";
@@ -18,7 +19,7 @@ const props = defineProps<{
 }>();
 defineEmits<{
   "update:household": [id: string];
-  newHousehold: []; signOut: []; availability: []; preferences: []; retryHouseholds: [];
+  newHousehold: []; signOut: []; availability: []; preferences: []; members: []; retryHouseholds: [];
 }>();
 const copyStatus = ref("");
 const confirmation = ref<InstanceType<typeof ConfirmDialog>>();
@@ -110,9 +111,7 @@ async function confirmDelete(home: Household) {
             >
               <span class="household-label">
                 <span class="home-name">{{ home.name }}</span>
-                <svg v-if="home.overseer === user.user" class="overseer-crown" viewBox="0 0 24 24" role="img" aria-label="Overseer">
-                  <path d="m3 6 4.5 4L12 4l4.5 6L21 6l-2.5 11h-13L3 6Zm3 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
+                <OverseerCrown v-if="home.overseer === user.user" />
               </span>
               <span v-if="home.household === household" class="current-home">Current</span>
             </button>
@@ -139,7 +138,7 @@ async function confirmDelete(home: Household) {
       </section>
       <ConfirmDialog ref="confirmation" pinned />
 
-      <div class="account-actions">
+      <div class="account-actions account-shortcuts">
         <StickyNote
           class="action-note"
           square
@@ -172,6 +171,17 @@ async function confirmDelete(home: Household) {
           :disabled="householdActionsDisabled"
           @open="$emit('preferences')"
         >Add preferences</StickyNote>
+        <StickyNote
+          v-if="household"
+          class="action-note"
+          square
+          clickable
+          color="#f6c79a"
+          tilt="0.85deg"
+          pin-key="me-members"
+          :disabled="householdActionsDisabled"
+          @open="$emit('members')"
+        >Members</StickyNote>
       </div>
 
       <div class="account-actions session-actions">
@@ -238,7 +248,6 @@ async function confirmDelete(home: Household) {
 .household-name:hover, .household-name[aria-current="true"] { background: var(--paper-wash); }
 .household-label { display: inline-flex; align-items: center; gap: .35rem; min-width: 0; }
 .home-name { overflow-wrap: anywhere; }
-.overseer-crown { width: 20px; height: 20px; flex: none; color: #8a5715; }
 .current-home { font-size: .85rem; color: var(--muted); }
 .household-row .delete-household {
   flex-direction: row;
@@ -254,13 +263,13 @@ async function confirmDelete(home: Household) {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  width: min(100%, 24rem);
+  width: min(100%, 32rem);
   gap: var(--note-gap);
   padding: .45rem .125rem .5rem;
 }
 .account-actions > .action-note {
   flex-shrink: 0;
-  width: max(6rem, calc((100% - 2 * var(--note-gap)) / 3));
+  width: 7.3rem;
   font-size: clamp(1.05rem, 5.3vw, 1.25rem);
   align-items: center;
   justify-content: center;
@@ -270,4 +279,7 @@ async function confirmDelete(home: Household) {
 .action-note:disabled { opacity: .6; cursor: default; }
 .session-actions { width: 100%; }
 .delete-account { color: var(--red); }
+@media (max-width: 560px) {
+  .account-shortcuts { width: min(100%, 16rem); }
+}
 </style>

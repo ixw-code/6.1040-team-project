@@ -7,6 +7,7 @@ export const frontendPaths = {
   prefs: "/me/preferences",
   swaps: "/swaps",
   newHousehold: "/households/new",
+  members: "/households/members",
   signIn: "/sign-in",
   register: "/register",
 } as const;

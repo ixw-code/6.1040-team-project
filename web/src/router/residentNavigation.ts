@@ -10,7 +10,7 @@ type PhotoDraft = { taskId: string; file: File; baseline: string | null; criteri
 
 const labels: Record<Page["name"], string> = {
   home: "Home", calendar: "Calendar", catalog: "Chore Catalog", me: "Me",
-  availability: "Availability", prefs: "Preferences", swaps: "Swaps", newHousehold: "Household",
+  availability: "Availability", prefs: "Preferences", swaps: "Swaps", newHousehold: "Household", members: "Members",
   signIn: "Sign in", register: "Create account", task: "Task", photo: "Photo",
   baseline: "Task", attempt: "Submission", submittedPhoto: "Submission", swap: "Calendar", notFound: "Home",
 };
@@ -47,7 +47,7 @@ const current = computed(() => location.value.page);
 const activeTab = computed<AppTab>(() => {
   const name = current.value.name;
   if (name === "calendar" || name === "swap" || ("taskId" in current.value && location.value.state.calendar)) return "calendar";
-  if (name === "me" || name === "availability" || name === "prefs" || name === "newHousehold") return "me";
+  if (name === "me" || name === "availability" || name === "prefs" || name === "newHousehold" || name === "members") return "me";
   return name === "swaps" ? "swaps" : "home";
 });
 
@@ -76,7 +76,7 @@ function go(page: FrontendPage, { replace = false, scheduledAt }: { replace?: bo
 }
 
 function parentPage(page: Page): FrontendPage {
-  if (page.name === "availability" || page.name === "prefs" || page.name === "newHousehold") return { name: "me" };
+  if (page.name === "availability" || page.name === "prefs" || page.name === "newHousehold" || page.name === "members") return { name: "me" };
   if (page.name === "swap") return { name: "calendar" };
   if ("taskId" in page) {
     if (page.name === "submittedPhoto") return { name: "attempt", taskId: page.taskId, attemptId: page.attemptId };
