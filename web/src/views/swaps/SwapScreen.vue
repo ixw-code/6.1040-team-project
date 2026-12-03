@@ -6,10 +6,15 @@ import SwapPair from "../../components/swaps/SwapPair.vue";
 import { formatDateTime, isOpen } from "../../components/resident/display.ts";
 import { useNav } from "../../router/residentNavigation.ts";
 import { getMyTasks, getPeople, requestSwap } from "../../api/resident.ts";
+import { readWeek } from "../../api/weeklyCalendar.ts";
+import { useSession } from "../../composables/useSession.ts";
+import { startOfWeek } from "../schedule/weekLayout.ts";
 import type { Person, Task, TaskSummary } from "../../types/resident.ts";
 
-const props = defineProps<{ task: TaskSummary }>();
+const props = defineProps<{ taskId: string; scheduledAt: string | null }>();
 const nav = useNav();
+const { household, me } = useSession();
+const task = ref<TaskSummary>();
 const mineOpen = ref<Task[]>([]);
 const people = ref<Person[]>([]);
 const pickedId = ref("");
@@ -19,7 +24,18 @@ const problem = ref("");
 
 onMounted(async () => {
   try {
-    const [mine, folks] = await Promise.all([getMyTasks(), getPeople()]);
+    const from = props.scheduledAt ? new Date(props.scheduledAt) : startOfWeek(new Date());
+    const until = new Date(+from);
+    until.setDate(until.getDate() + 7);
+    const [mine, folks, scheduled] = await Promise.all([getMyTasks(), getPeople(), readWeek(household.value, from, until)]);
+    const wanted = scheduled.find(row => row.task === props.taskId);
+    if (wanted?.interval && wanted.assignee && wanted.assignee !== me.value?.user &&
+        !wanted.completedAt && wanted.status !== "COMPLETED" && wanted.status !== "COMPLETED_LATE") {
+      task.value = {
+        id: wanted.task, ownerId: wanted.assignee, title: wanted.chore?.name ?? "Chore",
+        due: wanted.interval.end, status: "todo",
+      };
+    }
     people.value = folks;
     mineOpen.value = mine.filter((t) => isOpen(t.status)).sort((a, b) => a.due.localeCompare(b.due));
     pickedId.value = mineOpen.value[0]?.id ?? "";
@@ -30,14 +46,14 @@ onMounted(async () => {
   }
 });
 
-const owner = computed(() => people.value.find((p) => p.id === props.task.ownerId));
+const owner = computed(() => people.value.find((p) => p.id === task.value?.ownerId));
 const picked = computed(() => mineOpen.value.find((t) => t.id === pickedId.value));
 
 async function send() {
-  if (!picked.value || state.value === "sending") return;
+  if (!task.value || !picked.value || state.value === "sending") return;
   state.value = "sending";
   try {
-    await requestSwap(props.task.id, picked.value.id);
+    await requestSwap(task.value.id, picked.value.id);
     state.value = "sent";
   } catch (error) {
     problem.value = error instanceof Error ? error.message : "Couldn't send. Try again.";
@@ -52,7 +68,7 @@ async function send() {
     <h1 class="rs-title rs-heading">Swap Task</h1>
 
     <p v-if="loading" class="rs-status-line rs-hand">Loading…</p>
-    <p v-else-if="!owner" class="rs-status-line rs-hand rs-error" role="alert">{{ problem || "The assignee is no longer available." }}</p>
+    <p v-else-if="!task || !owner" class="rs-status-line rs-hand rs-error" role="alert">{{ problem || "This task is no longer available to swap." }}</p>
     <p v-else-if="mineOpen.length === 0" class="rs-status-line rs-hand">You have no open tasks to swap.</p>
     <template v-else>
       <SwapPair v-if="picked" :get="task" :give="picked" :other-name="owner.name" :people="people" />

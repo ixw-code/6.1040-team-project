@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { ref } from "vue";
 import PasswordForm from "../../components/auth/PasswordForm.vue";
 import { pinOffset } from "../../components/resident/display.ts";
 import { useSession } from "../../composables/useSession.ts";
 
 const { error } = useSession();
-const creating = ref(false);
+const creating = defineModel<boolean>("creating", { required: true });
 </script>
 
 <template>

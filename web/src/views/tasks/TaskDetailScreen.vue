@@ -41,7 +41,7 @@ function onPhoto(file: File) {
   showCamera.value = false;
   if (!task.value || !mine.value || !open.value) return;
   const { id: taskId, references, criteria } = task.value;
-  nav.go({ name: "photo", taskId, file, baseline: references[0] ?? null, criteria });
+  nav.openPhoto({ taskId, file, baseline: references[0] ?? null, criteria });
 }
 </script>
 
@@ -85,7 +85,7 @@ function onPhoto(file: File) {
             type="button"
             class="thumb"
             :aria-label="`Baseline photo ${i + 1}, view full screen`"
-            @click="nav.go({ name: 'image', url, label: 'Baseline photo' })"
+            @click="nav.go({ name: 'baseline', taskId })"
           >
             <PhotoBox :url="url" label="Baseline photo" text="Baseline photo unavailable" />
           </button>

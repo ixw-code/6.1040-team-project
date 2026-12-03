@@ -1,62 +1,123 @@
-// In-app navigation for the resident screens: a stack of screens under the current tab.
-// Kept dependency-free on purpose (no vue-router) so it drops into App.vue without touching main.ts.
-import { computed, hasInjectionContext, inject, ref } from "vue";
-import type { TaskSummary } from "../types/resident.ts";
+import { computed, shallowRef } from "vue";
+import { frontendPage, frontendPath, type FrontendPage } from "../../../src/frontendRoutes.ts";
+import { useSession } from "../composables/useSession.ts";
 
 export type AppTab = "home" | "calendar" | "swaps" | "me";
-type Tab = "tasks" | "calendar" | "swaps" | "me";
+export type WorkspaceTab = "catalog" | "calendar";
+type Page = FrontendPage | { name: "notFound" };
+type HistoryState = { previous?: string; calendar?: boolean };
+type PhotoDraft = { taskId: string; file: File; baseline: string | null; criteria: string };
 
-export type Screen =
-  | { name: Tab | "availability" | "prefs" }
-  | { name: "task"; taskId: string }
-  | { name: "photo"; taskId: string; file: File; baseline: string | null; criteria: string }
-  | { name: "attempt"; taskId: string; attemptId: string }
-  | { name: "image"; url: string | null; label: string }
-  | { name: "swap"; task: TaskSummary };
-
-const BACK_LABEL: Record<Screen["name"], string> = {
-  tasks: "Home",
-  calendar: "Calendar",
-  availability: "Availability",
-  prefs: "Prefs",
-  swaps: "Swaps",
-  me: "Me",
-  task: "Task",
-  photo: "Photo",
-  attempt: "Attempt",
-  image: "Back",
-  swap: "Swap",
+const labels: Record<Page["name"], string> = {
+  home: "Home", calendar: "Calendar", catalog: "Chore Catalog", me: "Me",
+  availability: "Availability", prefs: "Preferences", swaps: "Swaps", newHousehold: "Household",
+  signIn: "Sign in", register: "Create account", task: "Task", photo: "Photo",
+  baseline: "Task", attempt: "Submission", submittedPhoto: "Submission", swap: "Calendar", notFound: "Home",
 };
 
-function createNav(initialTab: Tab) {
-  const stack = ref<Screen[]>([{ name: initialTab }]);
-  const current = computed(() => stack.value[stack.value.length - 1]!);
-  const previous = computed(() => stack.value[stack.value.length - 2]);
-  const tab = computed(() => stack.value[0]!.name as Tab);
-  const isTabScreen = computed(() => stack.value.length === 1);
-
-  function go(screen: Screen) {
-    stack.value = [...stack.value, screen];
-    globalThis.window?.scrollTo(0, 0);
-  }
-  function back() {
-    if (stack.value.length > 1) stack.value = stack.value.slice(0, -1);
-  }
-  function switchTab(next: Tab) {
-    stack.value = [{ name: next }];
-    globalThis.window?.scrollTo(0, 0);
-  }
-  /** Label for the "‹ …" link: the name of the screen you'd go back to. */
-  const backLabel = computed(() => (previous.value ? BACK_LABEL[previous.value.name] : ""));
-
-  return { current, previous, tab, isTabScreen, go, back, switchTab, backLabel };
+export function safeReturnPath(value: string | null): string | undefined {
+  if (!value?.startsWith("/") || value.startsWith("//") || /[\\\r\n\t]/.test(value)) return;
+  const origin = "https://local.invalid";
+  const url = new URL(value, origin);
+  if (url.origin !== origin) return;
+  const page = frontendPage(url.pathname);
+  if (page && page.name !== "signIn" && page.name !== "register") return url.pathname + url.search;
 }
 
-// Give the calendar proof flow its own stack so the resident dashboard stays where it was.
-export const residentNavigationKey = Symbol("residentNavigation");
-const dashboardNav = createNav("tasks");
-export const calendarProofNav = createNav("calendar");
+const draft = shallowRef<PhotoDraft>();
+
+function readLocation() {
+  const { location, history } = globalThis.window ?? {};
+  const url = new URL(location?.href ?? "https://local.invalid/");
+  let page: Page = frontendPage(url.pathname) ?? { name: "notFound" };
+  let state: HistoryState = history?.state?.shiftHappens ?? {};
+  if (page.name === "photo" && draft.value?.taskId !== page.taskId) {
+    page = { name: "task", taskId: page.taskId };
+    url.pathname = frontendPath(page);
+    if (state.previous === url.pathname + url.search) state = { calendar: state.calendar };
+    history?.replaceState({ shiftHappens: state }, "", url);
+  }
+  if (page.name !== "photo") draft.value = undefined;
+  return { page, url, state };
+}
+
+const location = shallowRef(readLocation());
+globalThis.window?.addEventListener("popstate", () => { location.value = readLocation(); });
+const current = computed(() => location.value.page);
+const activeTab = computed<AppTab>(() => {
+  const name = current.value.name;
+  if (name === "calendar" || name === "swap" || ("taskId" in current.value && location.value.state.calendar)) return "calendar";
+  if (name === "me" || name === "availability" || name === "prefs" || name === "newHousehold") return "me";
+  return name === "swaps" ? "swaps" : "home";
+});
+
+function navigate(path: string, { replace = false, calendar = false } = {}) {
+  const { url, state } = location.value;
+  const previous = url.pathname + url.search;
+  if (path === previous) return;
+  const historyState = { shiftHappens: { previous: replace ? state.previous : previous, calendar } };
+  const browser = globalThis.window;
+  if (!browser) return;
+  if (replace) browser.history.replaceState(historyState, "", path);
+  else browser.history.pushState(historyState, "", path);
+  location.value = readLocation();
+  browser.scrollTo(0, 0);
+}
+
+function go(page: FrontendPage, { replace = false, scheduledAt }: { replace?: boolean; scheduledAt?: string } = {}) {
+  const query = new URLSearchParams();
+  if ("taskId" in page) {
+    const { household } = useSession();
+    if (household.value) query.set("household", household.value);
+  }
+  if (page.name === "swap" && scheduledAt) query.set("at", scheduledAt);
+  const search = query.size ? `?${query}` : "";
+  navigate(frontendPath(page) + search, { replace, calendar: "taskId" in page && activeTab.value === "calendar" });
+}
+
+function parentPage(page: Page): FrontendPage {
+  if (page.name === "availability" || page.name === "prefs" || page.name === "newHousehold") return { name: "me" };
+  if (page.name === "swap") return { name: "calendar" };
+  if ("taskId" in page) {
+    if (page.name === "submittedPhoto") return { name: "attempt", taskId: page.taskId, attemptId: page.attemptId };
+    if (page.name !== "task") return { name: "task", taskId: page.taskId };
+    if (activeTab.value === "calendar") return { name: "calendar" };
+  }
+  return { name: "home" };
+}
+
+function back() {
+  if (location.value.state.previous) globalThis.window?.history.back();
+  else go(parentPage(current.value), { replace: true });
+}
+
+const backLabel = computed(() => {
+  const previous = location.value.state.previous?.split("?", 1)[0];
+  return labels[(previous && frontendPage(previous)?.name) || parentPage(current.value).name];
+});
+
+function openAuth(name: "signIn" | "register", replace = false) {
+  const { url, page } = location.value;
+  const next = safeReturnPath(page.name === "signIn" || page.name === "register"
+    ? url.searchParams.get("next") : url.pathname + url.search);
+  const query = next && next !== "/" ? `?${new URLSearchParams({ next })}` : "";
+  navigate(frontendPath({ name }) + query, { replace });
+}
+
+function resumeAfterAuth() {
+  navigate(safeReturnPath(location.value.url.searchParams.get("next")) ?? "/", { replace: true });
+}
 
 export function useNav() {
-  return (hasInjectionContext() && inject<typeof dashboardNav>(residentNavigationKey, dashboardNav)) || dashboardNav;
+  return {
+    current, activeTab, backLabel, back, go, openAuth, resumeAfterAuth,
+    householdId: computed(() => location.value.url.searchParams.get("household")),
+    scheduledAt: computed(() => location.value.url.searchParams.get("at")),
+    photoDraft: computed(() => draft.value),
+    openPhoto(photo: PhotoDraft) {
+      draft.value = photo;
+      go({ name: "photo", taskId: photo.taskId });
+    },
+    switchTab(tab: AppTab) { go({ name: tab }); },
+  };
 }

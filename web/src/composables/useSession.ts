@@ -35,7 +35,7 @@ async function enter(answer: Promise<object>, messages: Record<string, string>):
 /** Signs out, then reloads the page so that the tab's uploads, polling, and requests stop. */
 async function signOut() {
   await api.user.logout();
-  window.location.assign("/");
+  window.location.assign("/sign-in");
 }
 
 /** Shows the sign-in screen when an endpoint call is refused because the session ended. */

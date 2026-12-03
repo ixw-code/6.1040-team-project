@@ -42,7 +42,7 @@ const attempt = computed(() => task.value?.attempts.find((a) => a.id === props.a
             <dd class="rs-hand">{{ formatDateTime(attempt.reviewedAt) }}<template v-if="attempt.reviewer"> · {{ attempt.reviewer }}</template></dd>
           </template>
         </dl>
-        <button type="button" class="photo" @click="nav.go({ name: 'image', url: attempt.photoUrl, label: 'Submitted photo' })">
+        <button type="button" class="photo" @click="nav.go({ name: 'submittedPhoto', taskId, attemptId })">
           <PhotoBox :url="attempt.photoUrl" label="Submitted photo, view full screen" text="Submitted photo" />
         </button>
         <section v-if="attempt.comment" class="rs-paper">

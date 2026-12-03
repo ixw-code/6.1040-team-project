@@ -87,7 +87,7 @@ async function setupTask(overseer: Page, resident: Page, withBaseline: boolean) 
   const suffix = crypto.randomUUID().slice(0, 8);
   const username = `resident-${suffix}`;
   const password = "browser-test-password";
-  const [, { user }] = await Promise.all([
+  const [{ user: owner }, { user }] = await Promise.all([
     post(overseer.request, "/user/register", { username: `overseer-${suffix}`, password }),
     post(resident.request, "/user/register", { username, password }),
   ]);
@@ -113,7 +113,7 @@ async function setupTask(overseer: Page, resident: Page, withBaseline: boolean) 
     household, chore, interval: { start: new Date(now).toISOString(), end: new Date(now + 3_600_000).toISOString() },
   });
   await post(overseer.request, "/assignments/set", { household, entries: [{ task, assignee: user }] });
-  return { title, user, username };
+  return { title, task, chore, household, owner, user, username, password };
 }
 
 async function openTask(page: Page, title: string) {
@@ -144,11 +144,12 @@ async function expectDecoded(image: Locator) {
 test("captures, compares, rejects, resubmits, and approves a real photo submission", async () => {
   const overseer = await newPage();
   const resident = await newPage({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
-  const { title, user, username } = await setupTask(overseer, resident, true);
+  const { title, task, user, username } = await setupTask(overseer, resident, true);
   await openTask(resident, title);
   const takePhoto = resident.getByRole("button", { name: "Take Photo" });
   await takePhoto.click();
   await capturePhoto(resident);
+  expect(new URL(resident.url()).pathname).toBe(`/tasks/${task}/photo`);
   await expectDecoded(resident.getByRole("img", { name: "Your captured photo" }));
   await expectDecoded(resident.getByRole("img", { name: "Baseline photo" }));
   await resident.getByRole("button", { name: "Submit for review" }).click();
@@ -189,6 +190,73 @@ test("captures, compares, rejects, resubmits, and approves a real photo submissi
   await openTask(resident, title);
   await resident.getByText("Approved", { exact: true }).waitFor();
   expect(await takePhoto.count()).toBe(0);
+  await resident.getByRole("button", { name: /Approved/ }).click();
+  expect(new URL(resident.url()).pathname).toMatch(new RegExp(`^/tasks/${task}/submissions/[\\w-]+$`));
+  await resident.reload();
+  await expectDecoded(resident.getByRole("img", { name: "Submitted photo, view full screen" }));
+  await resident.getByRole("img", { name: "Submitted photo, view full screen" }).click();
+  await resident.reload();
+  await expectDecoded(resident.getByRole("img", { name: "Submitted photo", exact: true }));
+});
+
+test("production URLs survive reload and browser history and resume after sign-in", async () => {
+  const overseer = await newPage();
+  const resident = await newPage();
+  const visitor = await newPage();
+  const { title, task, chore, household, owner, username, password } = await setupTask(overseer, resident, true);
+
+  await overseer.goto(`${origin}/catalog`);
+  await overseer.getByRole("heading", { name: "Chore Catalog" }).waitFor();
+  await resident.goto(`${origin}/me`);
+  await resident.getByRole("heading", { name: "Me", exact: true }).waitFor();
+  await resident.getByRole("button", { name: "Add availability" }).click();
+  await resident.getByRole("heading", { name: "Availability", exact: true }).waitFor();
+  expect(new URL(resident.url()).pathname).toBe("/me/availability");
+  await resident.reload();
+  await resident.getByRole("heading", { name: "Availability", exact: true }).waitFor();
+  await resident.goBack();
+  await resident.getByRole("heading", { name: "Me", exact: true }).waitFor();
+  await resident.goForward();
+  await resident.getByRole("heading", { name: "Availability", exact: true }).waitFor();
+
+  for (const [path, heading] of [["/me/preferences", "Preferences"], ["/swaps", "Swap Requests"], ["/calendar", "Weekly Calendar"]]) {
+    const response = await resident.goto(origin + path);
+    expect(response?.status()).toBe(200);
+    await resident.getByRole("heading", { name: heading, exact: true }).waitFor();
+  }
+  await resident.getByRole("button", { name: new RegExp(title) }).click();
+  await resident.getByRole("button", { name: "Submit proof of completion" }).click();
+  await resident.getByRole("heading", { name: title, exact: true }).waitFor();
+  expect(new URL(resident.url()).pathname).toBe(`/tasks/${task}`);
+  await resident.goBack();
+  await resident.getByRole("heading", { name: "Weekly Calendar" }).waitFor();
+
+  const start = new Date(Date.now() + 3600_000).toISOString();
+  const end = new Date(Date.now() + 7200_000).toISOString();
+  const wanted = await post(overseer.request, "/assignments/tasks/create", { household, chore, interval: { start, end } });
+  await post(overseer.request, "/assignments/set", { household, entries: [{ task: wanted.task, assignee: owner }] });
+  const swapPath = `/tasks/${wanted.task}/swap?${new URLSearchParams({ household, at: start })}`;
+  await resident.goto(origin + swapPath);
+  await resident.getByRole("button", { name: "Send Swap Request" }).waitFor();
+  await resident.reload();
+  await resident.getByRole("button", { name: "Send Swap Request" }).waitFor();
+
+  const taskPath = `/tasks/${task}?household=${household}`;
+  await visitor.goto(origin + taskPath);
+  await visitor.getByRole("heading", { name: "Sign in", exact: true }).waitFor();
+  expect(new URL(visitor.url()).searchParams.get("next")).toBe(taskPath);
+  await visitor.getByRole("button", { name: "Create an account" }).click();
+  await visitor.getByRole("heading", { name: "Create account", exact: true }).waitFor();
+  expect(new URL(visitor.url()).pathname).toBe("/register");
+  await visitor.getByRole("button", { name: "Sign in", exact: true }).click();
+  await visitor.getByLabel("Username").fill(username);
+  await visitor.getByLabel("Password").fill(password);
+  await visitor.getByRole("button", { name: "Sign in", exact: true }).click();
+  await visitor.getByRole("heading", { name: title, exact: true }).waitFor();
+  expect(visitor.url()).toBe(origin + taskPath);
+  await visitor.goto(`${origin}/tasks/${task}/photo?household=${household}`);
+  await visitor.getByRole("heading", { name: title, exact: true }).waitFor();
+  expect(visitor.url()).toBe(origin + taskPath);
 });
 
 test("retries denied camera permission and preserves a capture when a retake is canceled", async () => {
