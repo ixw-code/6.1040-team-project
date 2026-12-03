@@ -12,8 +12,7 @@ import QuietAction from "../../components/ui/QuietAction.vue";
 import StickyNote from "../../components/ui/StickyNote.vue";
 import { useSession } from "../../composables/useSession.ts";
 import { coversInterval, type CalendarTimingSelection } from "../tasks/taskTiming.ts";
-import { calendarProofNav } from "../../router/residentNavigation.ts";
-import { useHouseholdWorkspace } from "../../router/householdWorkspace.ts";
+import { useNav } from "../../router/residentNavigation.ts";
 import TaskDialog from "../tasks/TaskDialog.vue";
 import WeeklyBoard from "./WeeklyBoard.vue";
 import { calendarColor, calendarStatus, localDays, scopedTasks, startOfWeek } from "./weekLayout.ts";
@@ -21,12 +20,15 @@ import "../../assets/chore-workspace.css";
 
 const props = defineProps<{ canManage: boolean }>();
 const emit = defineEmits<{ selectionActive: [active: boolean] }>();
-const route = useHouseholdWorkspace();
+const nav = useNav();
 const { household, me } = useSession();
 const now = ref(new Date());
 const week = ref(startOfWeek(now.value));
 const days = computed(() => localDays(week.value));
-const onlyMine = ref(false);
+const onlyMine = computed({
+  get: () => nav.scope.value === "me",
+  set: (mine) => nav.setScope(mine ? "me" : "everyone"),
+});
 const chores = ref<CatalogChore[]>([]);
 const categories = ref<Category[]>([]);
 const residents = ref<{ person: string; username: string | null }[]>([]);
@@ -179,12 +181,12 @@ onMounted(() => {
   void loadMetadata();
   void refresh();
   window.addEventListener("keydown", onEscape);
-  const intent = route.intent();
-  if (intent.taskSelection && props.canManage) {
-    selectionChore.value = intent.taskSelection.chore;
+  const intent = nav.taskSelection.value;
+  if (intent && props.canManage) {
+    selectionChore.value = intent.chore;
     returnToCatalogAfterCancel.value = true;
     selectionMode.value = "task-create";
-    route.clearIntent();
+    nav.clearTaskSelection();
   }
   timer = setInterval(() => {
     now.value = new Date();
@@ -246,7 +248,7 @@ function cancelSelection() {
   selectionField.value = undefined;
   if (returnToCatalogAfterCancel.value && !editor.value) {
     returnToCatalogAfterCancel.value = false;
-    window.history.back();
+    nav.back();
     return;
   }
   if (editor.value?.mode === "create" && !editor.value.initialTiming) editor.value = undefined;
@@ -343,7 +345,7 @@ function changed() {
 
 function submitProof(taskId: string) {
   closeEditor();
-  calendarProofNav.go({ name: "task", taskId });
+  nav.go({ name: "task", taskId });
 }
 
 function canSwap(task: ScheduledTask) {
@@ -359,16 +361,7 @@ function requestSwap() {
   const { task } = current;
   if (!canSwap(task) || !task.assignee || !task.interval) return;
   closeEditor();
-  calendarProofNav.go({
-    name: "swap",
-    task: {
-      id: task.task,
-      ownerId: task.assignee,
-      title: task.chore?.name ?? choresById.value.get(task.item)?.name ?? "Chore",
-      due: task.interval.end,
-      status: "todo",
-    },
-  });
+  nav.go({ name: "swap", taskId: task.task }, { scheduledAt: task.interval.start });
 }
 
 function formatInterval(interval: { start: string; end: string }) {
@@ -428,8 +421,8 @@ async function saveDragProposal(clearAssignee = false) {
   }
 }
 
-watch(calendarProofNav.isTabScreen, (atCalendar) => {
-  if (atCalendar) void refresh();
+watch(nav.current, (page) => {
+  if (page.name === "calendar") void refresh();
 });
 </script>
 

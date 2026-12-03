@@ -1,12 +1,8 @@
 import { MongoClient } from "mongodb";
-
-const url = process.env.MONGODB_URI;
-if (!url) {
-  throw new Error("MONGODB_URI is not set. Copy .env.example to .env first.");
-}
+import { mongoConnectionString } from "../src/db.ts";
 
 const timeout = process.argv.includes("--wait") ? 30_000 : 3000;
-const client = new MongoClient(url, { serverSelectionTimeoutMS: timeout });
+const client = new MongoClient(mongoConnectionString(), { serverSelectionTimeoutMS: timeout });
 const checks = client.db().collection<{ _id: string; at: Date }>("setup_checks");
 const id = crypto.randomUUID();
 

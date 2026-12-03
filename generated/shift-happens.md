@@ -19,6 +19,7 @@ Defined in [Authenticating](../design/concepts/Authenticating.md), line 1.
   - Refuses `PASSWORD_SET`: This account already has a password.
 - `authenticate(user: User, password: String) : returns (user: User)`
   - Refuses `INVALID_CREDENTIALS`: The username or password is incorrect.
+- `remove(user: User) : returns (user: User)`
 
 #### Queries
 
@@ -246,6 +247,7 @@ Defined in [Registering](../design/concepts/Registering.md), line 1.
 - `register(username: String) : returns (user: User)`
   - Refuses `INVALID_USERNAME`: A username must have 3 to 32 letters, digits, underscores, or hyphens.
   - Refuses `USERNAME_TAKEN`: That username is taken.
+- `remove(user: User) : returns (user: User)`
 
 #### Queries
 
@@ -267,6 +269,7 @@ Defined in [Sessioning](../design/concepts/Sessioning.md), line 1.
   - Refuses `NOT_SIGNED_IN`: Your session has ended. Sign in again.
 - `end(session: Session) : returns (session: Session)`
   - Refuses `NOT_SIGNED_IN`: Your session has ended. Sign in again.
+- `endAll(subject: Subject) : returns (subject: Subject)`
 
 #### Instances
 
@@ -289,7 +292,8 @@ Defined in [TaskScheduling](../design/concepts/TaskScheduling.md), line 1.
   - Refuses `TASK_NOT_FOUND`: There is no such task on the schedule.
   - Refuses `TASK_STATUS_CONFLICT`: A completed task's deadline cannot be changed.
   - Refuses `TASK_INTERVAL_INVALID`: A task needs a deadline or an interval, and the deadline cannot precede the interval end.
-- `updateInterval(task: Task, interval?: Interval) : returns (task: Task)`
+- `updateInterval(task: Task, interval?: Interval, availability?: AvailabilityCoverageSet) : returns (task: Task)`
+  - Refuses `PERSON_NOT_AVAILABLE`: The current assignee is not available for the new interval.
   - Refuses `TASK_NOT_FOUND`: There is no such task on the schedule.
   - Refuses `TASK_STATUS_CONFLICT`: A completed task cannot be rescheduled.
   - Refuses `TASK_INTERVAL_INVALID`: Provide a valid interval that ends by the deadline, or keep a deadline when clearing the interval.
@@ -358,7 +362,7 @@ Defined in [TaskScheduling](../design/concepts/TaskScheduling.md), line 1.
 - `_availabilityPeriods(group: Group, person: Person, from: DateTime, until: DateTime) : one (periods: AvailabilityPeriodSet)`
 - `_availabilityRead(group: Group, person: Person, from: DateTime, until: DateTime) : one (availability: LegacyAvailabilityWindowRows, rules: LegacyAvailabilityRuleRows)`
 - `_assignmentTasks(group: Group) : one (tasks: TaskScheduleRows)`
-- `_assignmentSnapshot(group: Group, from: DateTime, until: DateTime) : one (tasks: TaskScheduleRows, periods: GroupAvailabilityPeriodSet)`
+- `_availabilityPeriodsForGroup(group: Group, from: DateTime, until: DateTime) : one (periods: GroupAvailabilityPeriodSet)`
 - `_availabilityRules(group: Group, person: Person, from: DateTime, until: DateTime) : many (rule: AvailabilityRule, person: Person, kind: AvailabilityKind, recurrence: Recurrence, firstDate: LocalDate, throughDate?: LocalDate, startTime: LocalTime, endTime: LocalTime, endDayOffset: Number, timeZone: String, exceptions: AvailabilityExceptionSet, occurrenceDate: LocalDate, interval: Interval)`
 - `_effectiveAvailability(group: Group, person: Person, from: DateTime, until: DateTime) : many (interval: Interval)`
 - `_taskSeries(group: Group) : many (rule: TaskSeries, item: Item, category: Category, weight: Number, firstDate: LocalDate, throughDate: LocalDate, timeZone: String, interval?: LocalTimeTemplate, deadline?: LocalDeadlineTemplate, defaultAssignee?: Person, skippedDates: StringSet, active: Flag)`
@@ -416,22 +420,24 @@ Concrete types:
 
 ## Computations
 
-- `activeChorePreferences(people: ResidentRows, items: ItemSet, choices: ChoiceRows) : PreferenceSet` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 152.
-- `assignmentDate(value: String) : DateTime` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 134.
-- `assignmentInterval(value: IntervalInput) : Interval` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 136.
-- `assignmentPeople(entries: ScheduleEntries) : People` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 138.
-- `assignmentWindow(entries: ScheduleEntries, tasks: TaskRows) : Window` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 142.
+- `activeChorePreferences(people: ResidentRows, items: ItemSet, choices: ChoiceRows) : PreferenceSet` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 156.
+- `assignmentDate(value: String) : DateTime` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 136.
+- `assignmentInterval(value: IntervalInput) : Interval` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 138.
+- `assignmentPeople(entries: ScheduleEntries) : People` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 140.
+- `assignmentWindow(entries: ScheduleEntries, tasks: TaskRows) : Window` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 146.
 - `autoAssignmentWindow(tasks: TaskRows, person: Person) : Window` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 128.
+- `automaticCoverageWindow(from: DateTime, until: DateTime, tasks: TaskRows) : DateTime` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 144.
 - `availabilityCovers(start: DateTime, end: DateTime, legacyPeriods: AvailabilityPeriods, trackedPeriods: AvailabilityPeriods) : AvailabilityResult` — [TaskSwapping](../design/compositions/TaskSwapping.md), line 36.
-- `combineAvailabilityWindow(legacyAvailability: AvailabilityRows, legacyRules: RuleRows, trackedRules: RuleRows) : AvailabilityWindow` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 150.
-- `effectiveAvailability(legacyPeriods: AvailabilityPeriods, trackedPeriods: AvailabilityPeriods, from: DateTime, until: DateTime) : AvailabilityRows` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 144.
-- `eligibleAssignmentRows(entries: ScheduleEntries, tasks: TaskRows, legacyPeriods: AvailabilityPeriods, trackedPeriods: AvailabilityPeriods, from: DateTime, until: DateTime) : EligibleRows` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 146.
+- `combineAvailabilityWindow(legacyAvailability: AvailabilityRows, legacyRules: RuleRows, trackedRules: RuleRows) : AvailabilityWindow` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 154.
+- `effectiveAvailability(legacyPeriods: AvailabilityPeriods, trackedPeriods: AvailabilityPeriods, from: DateTime, until: DateTime) : AvailabilityRows` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 148.
+- `eligibleAssignmentRows(entries: ScheduleEntries, tasks: TaskRows, legacyPeriods: AvailabilityPeriods, trackedPeriods: AvailabilityPeriods, from: DateTime, until: DateTime) : EligibleRows` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 150.
 - `evidenceInstructions(requirements?: Requirements, references?: Photos) : EvidenceInstructions` — [Completion Checking](../design/compositions/CompletionChecking.md), line 70.
 - `intervalBounds(interval: Interval) : Interval` — [TaskSwapping](../design/compositions/TaskSwapping.md), line 34.
-- `matchesPersonalTask(person: String, assignee?: String, completedBy?: String, mode: String) : TaskMatch` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 140.
-- `optionalAssignee(person: String) : People` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 130.
-- `optionalLocalDate(value: String) : String` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 132.
-- `scheduleCoverage(people: ResidentRows, legacyPeriods: AvailabilityPeriods, trackedPeriods: AvailabilityPeriods, from: DateTime, until: DateTime) : AvailabilityRows` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 148.
+- `intervalCheckWindow(interval?: Interval) : Window` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 130.
+- `matchesPersonalTask(person: String, assignee?: String, completedBy?: String, mode: String) : TaskMatch` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 142.
+- `optionalAssignee(person: String) : People` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 132.
+- `optionalLocalDate(value: String) : String` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 134.
+- `scheduleCoverage(people: ResidentRows, legacyPeriods: AvailabilityPeriods, trackedPeriods: AvailabilityPeriods, from: DateTime, until: DateTime) : AvailabilityRows` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 152.
 - `swapEntries(offered: String, requested: String, proposer: String, recipient: String) : ScheduleEntries` — [TaskSwapping](../design/compositions/TaskSwapping.md), line 38.
 
 ## Views
@@ -1168,9 +1174,11 @@ where
   ChoreCataloguing._items (group: household) has (items)
   ChorePreferring._savedChoices (group: household) has (choices)
   preferences is activeChorePreferences (choices, items, people)
-  TaskScheduling._assignmentSnapshot (from: fromDate, group: household, until: untilDate) has (periods: legacyPeriods)
-  AvailabilityTracking._availabilityPeriodsForGroup (from: fromDate, group: household, until: untilDate) has (periods: trackedPeriods)
-  availability is scheduleCoverage (from: fromDate, legacyPeriods, people, trackedPeriods, until: untilDate)
+  TaskScheduling._assignmentTasks (group: household) has (tasks)
+  coverageUntil is automaticCoverageWindow (from: fromDate, tasks, until: untilDate)
+  TaskScheduling._availabilityPeriodsForGroup (from: fromDate, group: household, until: coverageUntil) has (periods: legacyPeriods)
+  AvailabilityTracking._availabilityPeriodsForGroup (from: fromDate, group: household, until: coverageUntil) has (periods: trackedPeriods)
+  availability is scheduleCoverage (from: fromDate, legacyPeriods, people, trackedPeriods, until: coverageUntil)
 then
   TaskScheduling.autoSchedule (availability, from: fromDate, group: household, onlyUnassigned, people, preferences, until: untilDate)
 ```
@@ -2880,7 +2888,7 @@ where
   HouseholdManaging._allResidents (household, people) has (all: true)
   TaskScheduling._assignmentTasks (group: household) has (tasks)
   (from: fromDate, until: untilDate) is assignmentWindow (entries, tasks)
-  TaskScheduling._assignmentSnapshot (from: fromDate, group: household, until: untilDate) has (periods: legacyPeriods)
+  TaskScheduling._availabilityPeriodsForGroup (from: fromDate, group: household, until: untilDate) has (periods: legacyPeriods)
   AvailabilityTracking._availabilityPeriodsForGroup (from: fromDate, group: household, until: untilDate) has (periods: trackedPeriods)
   eligible is eligibleAssignmentRows (entries, from: fromDate, legacyPeriods, tasks, trackedPeriods, until: untilDate)
 then
@@ -3277,8 +3285,13 @@ where
   view "(requester) oversees (household)" with (household, requester)
   view "(task) is an incomplete task in (household)" with (household, task)
   timing is assignmentInterval (value: interval)
+  (from, until) is intervalCheckWindow (interval: timing)
+  HouseholdManaging._eligiblePeople (household) has (people)
+  TaskScheduling._availabilityPeriodsForGroup (from, group: household, until) has (periods: legacyPeriods)
+  AvailabilityTracking._availabilityPeriodsForGroup (from, group: household, until) has (periods: trackedPeriods)
+  availability is scheduleCoverage (from, legacyPeriods, people, trackedPeriods, until)
 then
-  TaskScheduling.updateInterval (interval: timing, task)
+  TaskScheduling.updateInterval (availability, interval: timing, task)
 ```
 
 ### ChoreAssignments.UpdateInterval:changed#3
@@ -3288,7 +3301,7 @@ Authored path: `ChoreAssignments.UpdateInterval`.
 - Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 56.
 
 ```reaction
-when TaskScheduling.updateInterval (interval: timing, task), asked by ChoreAssignments.UpdateInterval:changed#2
+when TaskScheduling.updateInterval (availability, interval: timing, task), asked by ChoreAssignments.UpdateInterval:changed#2
 where
   earlier, RequestBoundary.request (household, interval, path: "/assignments/tasks/interval", requestId, session, task)
 then
@@ -3546,9 +3559,11 @@ where
   ChoreCataloguing._items (group: household) has (items)
   ChorePreferring._savedChoices (group: household) has (choices)
   preferences is activeChorePreferences (choices, items, people)
-  TaskScheduling._assignmentSnapshot (from: fromDate, group: household, until: untilDate) has (periods: legacyPeriods)
-  AvailabilityTracking._availabilityPeriodsForGroup (from: fromDate, group: household, until: untilDate) has (periods: trackedPeriods)
-  availability is scheduleCoverage (from: fromDate, legacyPeriods, people, trackedPeriods, until: untilDate)
+  TaskScheduling._assignmentTasks (group: household) has (tasks)
+  coverageUntil is automaticCoverageWindow (from: fromDate, tasks, until: untilDate)
+  TaskScheduling._availabilityPeriodsForGroup (from: fromDate, group: household, until: coverageUntil) has (periods: legacyPeriods)
+  AvailabilityTracking._availabilityPeriodsForGroup (from: fromDate, group: household, until: coverageUntil) has (periods: trackedPeriods)
+  availability is scheduleCoverage (from: fromDate, legacyPeriods, people, trackedPeriods, until: coverageUntil)
 then
   TaskScheduling.autoSchedule (availability, from: fromDate, group: household, onlyUnassigned: true, people, preferences, until: untilDate)
 ```
@@ -5882,11 +5897,146 @@ then
   RequestBoundary.respond (error: "NOT_FOUND", requestId)
 ```
 
+### Users.DeleteAccount
+
+Authored path: `Users.DeleteAccount`.
+- Covered by [Users](../design/compositions/Users.md), line 21.
+- Covered by [Users](../design/compositions/Users.md), line 28.
+
+```reaction
+when RequestBoundary.request (password, path: "/user/delete", requestId, session)
+then
+  Sessioning.use (session)
+```
+
+### Users.DeleteAccount#2
+
+Authored path: `Users.DeleteAccount`.
+- Covered by [Users](../design/compositions/Users.md), line 21.
+- Covered by [Users](../design/compositions/Users.md), line 28.
+
+```reaction
+when Sessioning.use (session, subject: user), asked by Users.DeleteAccount
+where
+  earlier, RequestBoundary.request (password, path: "/user/delete", requestId, session)
+then
+  Authenticating.authenticate (password, user)
+```
+
+### Users.DeleteAccount:finish#3
+
+Authored path: `Users.DeleteAccount`.
+- Covered by [Users](../design/compositions/Users.md), line 21.
+- Covered by [Users](../design/compositions/Users.md), line 28.
+
+```reaction
+when Authenticating.authenticate (password, user), asked by Users.DeleteAccount#2
+at the flow's settlement frontier
+where
+  no HouseholdManaging._householdsByPerson (person: user)
+then
+  Registering.remove (user)
+```
+
+### Users.DeleteAccount:finish#4
+
+Authored path: `Users.DeleteAccount`.
+- Covered by [Users](../design/compositions/Users.md), line 21.
+- Covered by [Users](../design/compositions/Users.md), line 28.
+
+```reaction
+when Registering.remove (user), asked by Users.DeleteAccount:finish#3
+then
+  Sessioning.endAll (subject: user)
+```
+
+### Users.DeleteAccount:finish#5
+
+Authored path: `Users.DeleteAccount`.
+- Covered by [Users](../design/compositions/Users.md), line 21.
+- Covered by [Users](../design/compositions/Users.md), line 28.
+
+```reaction
+when Sessioning.endAll (subject: user), asked by Users.DeleteAccount:finish#4
+then
+  Authenticating.remove (user)
+```
+
+### Users.DeleteAccount:finish#6
+
+Authored path: `Users.DeleteAccount`.
+- Covered by [Users](../design/compositions/Users.md), line 21.
+- Covered by [Users](../design/compositions/Users.md), line 28.
+
+```reaction
+when Authenticating.remove (user), asked by Users.DeleteAccount:finish#5
+where
+  earlier, RequestBoundary.request (password, path: "/user/delete", requestId, session)
+then
+  RequestBoundary.respond (requestId)
+```
+
+### Users.DeleteAccount:overseer#3
+
+Authored path: `Users.DeleteAccount`.
+- Covered by [Users](../design/compositions/Users.md), line 21.
+- Covered by [Users](../design/compositions/Users.md), line 28.
+
+```reaction
+when Authenticating.authenticate (password, user), asked by Users.DeleteAccount#2
+at the flow's settlement frontier
+where
+  HouseholdManaging._householdsByPerson (person: user) has (overseer: user)
+  earlier, RequestBoundary.request (password, path: "/user/delete", requestId, session)
+then
+  RequestBoundary.respond (error: "ACCOUNT_OVERSEES_HOUSEHOLD", requestId)
+```
+
+### Users.DeleteAccount:removeMemberships#3
+
+Authored path: `Users.DeleteAccount`.
+- Covered by [Users](../design/compositions/Users.md), line 21.
+- Covered by [Users](../design/compositions/Users.md), line 28.
+
+```reaction
+when Authenticating.authenticate (password, user), asked by Users.DeleteAccount#2
+at the flow's settlement frontier
+where
+  no HouseholdManaging._householdsByPerson (person: user) has (overseer: user)
+  HouseholdManaging._householdsByPerson (person: user) has (household)
+then
+  ChorePreferring.clearPerson (group: household, person: user)
+```
+
+### Users.DeleteAccount:removeMemberships#4
+
+Authored path: `Users.DeleteAccount`.
+- Covered by [Users](../design/compositions/Users.md), line 21.
+- Covered by [Users](../design/compositions/Users.md), line 28.
+
+```reaction
+when ChorePreferring.clearPerson (group: household, person: user), asked by Users.DeleteAccount:removeMemberships#3
+then
+  TaskScheduling.removePerson (group: household, person: user)
+```
+
+### Users.DeleteAccount:removeMemberships#5
+
+Authored path: `Users.DeleteAccount`.
+- Covered by [Users](../design/compositions/Users.md), line 21.
+- Covered by [Users](../design/compositions/Users.md), line 28.
+
+```reaction
+when TaskScheduling.removePerson (group: household, person: user), asked by Users.DeleteAccount:removeMemberships#4
+then
+  HouseholdManaging.removeResident (household, person: user)
+```
+
 ### Users.Register:accepted
 
 Authored path: `Users.Register`.
-- Covered by [Users](../design/compositions/Users.md), line 23.
-- Covered by [Users](../design/compositions/Users.md), line 30.
+- Covered by [Users](../design/compositions/Users.md), line 35.
+- Covered by [Users](../design/compositions/Users.md), line 44.
 
 ```reaction
 when RequestBoundary.request (password, path: "/user/register", requestId, username)
@@ -5899,8 +6049,8 @@ then
 ### Users.Register:accepted#2
 
 Authored path: `Users.Register`.
-- Covered by [Users](../design/compositions/Users.md), line 23.
-- Covered by [Users](../design/compositions/Users.md), line 30.
+- Covered by [Users](../design/compositions/Users.md), line 35.
+- Covered by [Users](../design/compositions/Users.md), line 44.
 
 ```reaction
 when Registering.register (username, user), asked by Users.Register:accepted
@@ -5913,8 +6063,8 @@ then
 ### Users.Register:accepted#3
 
 Authored path: `Users.Register`.
-- Covered by [Users](../design/compositions/Users.md), line 23.
-- Covered by [Users](../design/compositions/Users.md), line 30.
+- Covered by [Users](../design/compositions/Users.md), line 35.
+- Covered by [Users](../design/compositions/Users.md), line 44.
 
 ```reaction
 when Authenticating.set (password, user), asked by Users.Register:accepted#2
@@ -5925,8 +6075,8 @@ then
 ### Users.Register:accepted#4
 
 Authored path: `Users.Register`.
-- Covered by [Users](../design/compositions/Users.md), line 23.
-- Covered by [Users](../design/compositions/Users.md), line 30.
+- Covered by [Users](../design/compositions/Users.md), line 35.
+- Covered by [Users](../design/compositions/Users.md), line 44.
 
 ```reaction
 when Sessioning.start (subject: user, expiresAt, session), asked by Users.Register:accepted#3
@@ -5939,8 +6089,8 @@ then
 ### Users.Register:refused
 
 Authored path: `Users.Register`.
-- Covered by [Users](../design/compositions/Users.md), line 23.
-- Covered by [Users](../design/compositions/Users.md), line 30.
+- Covered by [Users](../design/compositions/Users.md), line 35.
+- Covered by [Users](../design/compositions/Users.md), line 44.
 
 ```reaction
 when RequestBoundary.request (password, path: "/user/register", requestId, username)
@@ -5950,11 +6100,25 @@ then
   RequestBoundary.respond (error: "INVALID_PASSWORD", requestId)
 ```
 
-### Users.SignIn:known
+### Users.RejectUnknownSignIn
+
+Authored path: `Users.RejectUnknownSignIn`.
+- Covered by [Users](../design/compositions/Users.md), line 39.
+- Covered by [Users](../design/compositions/Users.md), line 46.
+
+```reaction
+when RequestBoundary.request (password, path: "/user/login", requestId, username)
+where
+  no Registering._byUsername (username)
+then
+  RequestBoundary.respond (error: "INVALID_CREDENTIALS", requestId)
+```
+
+### Users.SignIn
 
 Authored path: `Users.SignIn`.
-- Covered by [Users](../design/compositions/Users.md), line 25.
-- Covered by [Users](../design/compositions/Users.md), line 31.
+- Covered by [Users](../design/compositions/Users.md), line 37.
+- Covered by [Users](../design/compositions/Users.md), line 45.
 
 ```reaction
 when RequestBoundary.request (password, path: "/user/login", requestId, username)
@@ -5964,42 +6128,57 @@ then
   Authenticating.authenticate (password, user)
 ```
 
-### Users.SignIn:known#2
+### Users.SignIn#2
 
 Authored path: `Users.SignIn`.
-- Covered by [Users](../design/compositions/Users.md), line 25.
-- Covered by [Users](../design/compositions/Users.md), line 31.
+- Covered by [Users](../design/compositions/Users.md), line 37.
+- Covered by [Users](../design/compositions/Users.md), line 45.
 
 ```reaction
-when Authenticating.authenticate (password, user), asked by Users.SignIn:known
+when Authenticating.authenticate (password, user), asked by Users.SignIn
 then
   Sessioning.start (subject: user)
 ```
 
-### Users.SignIn:known#3
+### Users.SignIn:registered#3
 
 Authored path: `Users.SignIn`.
-- Covered by [Users](../design/compositions/Users.md), line 25.
-- Covered by [Users](../design/compositions/Users.md), line 31.
+- Covered by [Users](../design/compositions/Users.md), line 37.
+- Covered by [Users](../design/compositions/Users.md), line 45.
 
 ```reaction
-when Sessioning.start (subject: user, expiresAt, session), asked by Users.SignIn:known#2
+when Sessioning.start (subject: user, expiresAt, session), asked by Users.SignIn#2
 where
+  Registering._username (user)
   earlier, RequestBoundary.request (password, path: "/user/login", requestId, username)
 then
   RequestBoundary.respond (expiresAt, requestId, session, user)
 ```
 
-### Users.SignIn:unknown
+### Users.SignIn:removed#3
 
 Authored path: `Users.SignIn`.
-- Covered by [Users](../design/compositions/Users.md), line 25.
-- Covered by [Users](../design/compositions/Users.md), line 31.
+- Covered by [Users](../design/compositions/Users.md), line 37.
+- Covered by [Users](../design/compositions/Users.md), line 45.
 
 ```reaction
-when RequestBoundary.request (password, path: "/user/login", requestId, username)
+when Sessioning.start (subject: user, expiresAt, session), asked by Users.SignIn#2
 where
-  no Registering._byUsername (username)
+  no Registering._username (user)
+then
+  Sessioning.end (session)
+```
+
+### Users.SignIn:removed#4
+
+Authored path: `Users.SignIn`.
+- Covered by [Users](../design/compositions/Users.md), line 37.
+- Covered by [Users](../design/compositions/Users.md), line 45.
+
+```reaction
+when Sessioning.end (session), asked by Users.SignIn:removed#3
+where
+  earlier, RequestBoundary.request (password, path: "/user/login", requestId, username)
 then
   RequestBoundary.respond (error: "INVALID_CREDENTIALS", requestId)
 ```
@@ -6116,6 +6295,7 @@ not listed here have no explicit input contract.
 - `/swaps/mine` — requires `session`, `household`
 - `/swaps/propose` — requires `session`, `household`, `offered`, `requested`
 - `/swaps/withdraw` — requires `session`, `household`, `offer`
+- `/user/delete` — requires `password`, `session`
 - `/user/login` — requires `password`, `username`
 - `/user/logout` — requires `session`
 - `/user/me` — requires `session`

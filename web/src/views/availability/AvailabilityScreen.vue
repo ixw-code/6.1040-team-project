@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useNav } from "../../router/residentNavigation.ts";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import BackLink from "../../components/navigation/BackLink.vue";
 import ConfirmDialog from "../../components/ui/ConfirmDialog.vue";
@@ -62,8 +63,8 @@ const { household, me } = useSession();
 const now = new Date();
 const week = ref(startOfWeek(now));
 const days = computed(() => localDays(week.value));
-const householdView = ref(false);
-const showingHousehold = computed(() => Boolean(props.canViewHousehold && householdView.value));
+const nav = useNav();
+const showingHousehold = computed(() => Boolean(props.canViewHousehold && nav.scope.value === "everyone"));
 const activeMode = ref<"AVAILABLE" | "UNAVAILABLE" | null>(null);
 const choosingField = ref<"start" | "end">();
 const selectionMode = computed<"normal" | "task-edit-start" | "task-edit-end" | "availability-available" | "availability-unavailable">(() => choosingField.value ? `task-edit-${choosingField.value}` : activeMode.value === "AVAILABLE" ? "availability-available" : activeMode.value === "UNAVAILABLE" ? "availability-unavailable" : "normal");
@@ -99,7 +100,7 @@ const availabilityNotes = computed(() => entries.value.map((entry) => ({
   occurrenceDate: entry.occurrenceDate,
   label: `${entry.name}${showingHousehold.value ? ` · ${entry.kind === "AVAILABLE" ? "Available" : "Unavailable"}` : entry.kind === "AVAILABLE" ? "Available" : "Unavailable"}`,
 })));
-const onlyMe = computed({ get: () => !showingHousehold.value, set: (value) => switchHousehold(!value) });
+const onlyMe = computed({ get: () => !showingHousehold.value, set: (value) => nav.setScope(value ? "me" : "everyone") });
 const availablePeople = computed(() => {
   const instant = hoveredInstant.value;
   if (instant === undefined) return [];
@@ -172,11 +173,11 @@ function moveWeek(offset: number) {
   week.value = new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset * 7);
 }
 
-function switchHousehold(show: boolean) {
-  householdView.value = show;
+watch(showingHousehold, () => {
   activeMode.value = null;
   draft.value = undefined;
-}
+  choosingField.value = undefined;
+});
 
 function timeFields(value: string | Date, timeZone?: string) {
   if (timeZone) {

@@ -51,6 +51,11 @@ export class RegisteringConcept {
     return { user };
   }
 
+  async remove({ user }: { user: User }) {
+    await this.#users().deleteOne({ _id: user });
+    return { user };
+  }
+
   async _byUsername({ username }: { username: string }) {
     const found = await this.#users().findOne({ username });
     return found === null ? [] : [{ user: found._id }];

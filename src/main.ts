@@ -6,6 +6,7 @@ import { createPhotoHandler, createPhotoStore } from "./adapters/photos.ts";
 import { createChorePhotoHandler } from "./adapters/chorePhotos.ts";
 import { maxRequestBodyBytes, policy } from "./http.ts";
 import { getDb } from "./db.ts";
+import { frontendPage } from "./frontendRoutes.ts";
 
 const production = process.env.NODE_ENV === "production";
 const frontend = new URL("../web/dist/", import.meta.url);
@@ -22,20 +23,11 @@ const api = createHttpHandler({ application, gateway, policy });
 const photoStore = createPhotoStore(db);
 const photos = createPhotoHandler(photoStore, application.concepts.Sessioning);
 
-const dashboard = {
-  GET: () => production
-    ? new Response(index, { headers: { "Cache-Control": "no-cache" } })
-    : new Response(null, { status: 404 }),
-};
-
 const server = Bun.serve({
   hostname: process.env.HOST ?? (production ? "0.0.0.0" : "127.0.0.1"),
   port: Number(process.env.PORT ?? 3000),
   maxRequestBodySize: maxRequestBodyBytes,
   routes: {
-    "/": dashboard,
-    "/catalog": dashboard,
-    "/calendar": dashboard,
     "/assets/:asset": {
       async GET(request) {
         const { asset } = request.params;
@@ -50,6 +42,12 @@ const server = Bun.serve({
     "/api/catalog-photo": createChorePhotoHandler(application.concepts, photoStore),
     "/api/completion/submit": api,
     "/api/completion/*": createCompletionHandler(application.concepts, photoStore, createCompletionHooks(application.concepts)),
+    "/api/user/delete": async (request) => {
+      const response = await api(request);
+      // A 401 can be a wrong password. Let /user/me determine whether the session ended.
+      if (response.status === 401) response.headers.delete("Set-Cookie");
+      return response;
+    },
     "/api/*": api,
     "/health": async () => {
       try {
@@ -62,6 +60,14 @@ const server = Bun.serve({
         );
       }
     },
+  },
+  fetch(request) {
+    if (production && (request.method === "GET" || request.method === "HEAD") && frontendPage(new URL(request.url).pathname)) {
+      return new Response(request.method === "HEAD" ? null : index, {
+        headers: { "Cache-Control": "no-cache", "Content-Type": index.type },
+      });
+    }
+    return new Response(null, { status: 404 });
   },
 });
 

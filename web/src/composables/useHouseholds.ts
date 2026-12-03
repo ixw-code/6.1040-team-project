@@ -2,7 +2,7 @@ import { computed, ref, watch } from "vue";
 import { api } from "../api/client.ts";
 import { useSession } from "./useSession.ts";
 
-type Household = { household: string; name: string; overseer: string };
+export type Household = { household: string; name: string; overseer: string };
 
 function selectionKey(user: string) {
   return `shift-happens.household.${user}`;
@@ -71,6 +71,54 @@ export function useHouseholds() {
     household.value = result.household;
   }
 
+  async function removeHousehold(id: string) {
+    const user = me.value;
+    if (!user) return false;
+
+    const result = await api.households.remove({ household: id });
+    if (me.value !== user) return false;
+    if ("error" in result && result.error !== "NOT_FOUND") {
+      if (result.error === "UNAUTHORIZED") {
+        sessionEnded();
+        return false;
+      }
+      if (result.error === "CONFLICT") {
+        throw new Error("Delete the household’s chores, scheduled tasks, and availability before deleting the household.");
+      }
+      if (result.error === "FORBIDDEN") throw new Error("Only the household’s overseer can delete it.");
+      throw new Error("Couldn't delete the household. Try again.");
+    }
+
+    households.value = households.value.filter(home => home.household !== id);
+    if (household.value === id) household.value = households.value[0]?.household ?? "";
+    return true;
+  }
+
+  async function transferOwnership(id: string, person: string) {
+    const user = me.value;
+    if (!user) return false;
+
+    const result = await api.households.overseer({ household: id, person });
+    if (me.value !== user) return false;
+    if ("error" in result) {
+      if (result.error === "UNAUTHORIZED") {
+        sessionEnded();
+        return false;
+      }
+      if (result.error === "FORBIDDEN") {
+        await refreshHouseholds();
+        throw new Error("Only the household’s current overseer can transfer ownership.");
+      }
+      if (result.error === "NOT_FOUND") throw new Error("That household or member is no longer available.");
+      throw new Error("Couldn't transfer ownership. Try again.");
+    }
+
+    households.value = households.value.map(home =>
+      home.household === id ? { ...home, overseer: person } : home,
+    );
+    return true;
+  }
+
   watch(me, user => {
     household.value = "";
     households.value = [];
@@ -88,5 +136,8 @@ export function useHouseholds() {
     }
   });
 
-  return { household, households, selected, isOverseer, loading, problem, refreshHouseholds, loadHouseholds, createHousehold };
+  return {
+    household, households, selected, isOverseer, loading, problem,
+    refreshHouseholds, loadHouseholds, createHousehold, removeHousehold, transferOwnership,
+  };
 }

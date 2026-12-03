@@ -127,8 +127,8 @@ One-time task and availability records continue to use UTC ISO timestamps and ha
 ```computations
 autoAssignmentWindow(tasks: TaskRows, person: Person) : Window
   Returns the interval range for the person's incomplete automatic assignments.
-intervalCheckWindow(interval: Interval) : Window
-  Returns the proposed interval range for an availability check.
+intervalCheckWindow(interval?: Interval) : Window
+  Returns the proposed interval range, or a fallback window when there is no valid interval.
 optionalAssignee(person: String) : People
   Returns a list with the assignee, or an empty list for an unassigned series.
 optionalLocalDate(value: String) : String

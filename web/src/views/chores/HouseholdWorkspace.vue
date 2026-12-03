@@ -4,7 +4,7 @@ import ConfirmDialog from "../../components/ui/ConfirmDialog.vue";
 import StickyNote from "../../components/ui/StickyNote.vue";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { choreCatalog, type CatalogChore, type Category, type ChoreFields } from "../../api/choreCatalog.ts";
-import { useHouseholdWorkspace, type WorkspaceTab } from "../../router/householdWorkspace.ts";
+import { useNav, type WorkspaceTab } from "../../router/residentNavigation.ts";
 import { useSession } from "../../composables/useSession.ts";
 import { api } from "../../api/client.ts";
 import ChoreNote from "./ChoreNote.vue";
@@ -17,7 +17,7 @@ import "../../assets/chore-workspace.css";
 const props = defineProps<{ tab: WorkspaceTab }>();
 const emit = defineEmits<{ selectionActive: [active: boolean] }>();
 const { household, me } = useSession();
-const route = useHouseholdWorkspace();
+const nav = useNav();
 const name = ref("");
 const canManage = ref(false);
 const chores = ref<CatalogChore[]>([]);
@@ -147,7 +147,7 @@ async function openTask(chore: CatalogChore | null | undefined, fromDetails = fa
   await close();
   if (mode.value || household.value !== home || !canManage.value) return;
   taskEditor.value = undefined;
-  route.open("calendar", { taskSelection: { chore: chore?.chore } });
+  nav.go({ name: "calendar" }, { taskSelection: { chore: chore?.chore } });
 }
 
 function closeTask() {
@@ -355,7 +355,7 @@ async function removeCategory(category: Category) {
     <ConfirmDialog ref="confirmation" />
     <div class="cw-shell">
       <header class="cw-header cw-pin-paper" :style="{ '--pin-offset': pinOffset(`heading-${tab}`) }">
-        <button v-if="tab === 'catalog'" type="button" class="cw-back" @click="route.close()">← Back to dashboard</button>
+        <button v-if="tab === 'catalog'" type="button" class="cw-back" @click="nav.back()">← Back to dashboard</button>
         <p class="cw-household">{{ name || "Household" }}</p>
         <div class="cw-heading-row">
           <h1 class="cw-title">{{ tab === "catalog" ? "Chore Catalog" : "Weekly Calendar" }}</h1>
@@ -363,7 +363,7 @@ async function removeCategory(category: Category) {
             v-if="tab === 'catalog'"
             type="button"
             class="cw-green-action"
-            @click="route.open('calendar')"
+            @click="nav.switchTab('calendar')"
           >
             View task calendar
           </button>

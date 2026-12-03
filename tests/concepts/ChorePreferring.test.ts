@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { MongoClient } from "mongodb";
 import { ChorePreferringConcept, PreferenceLevelInvalid } from "../../src/concepts/ChorePreferring/ChorePreferring.ts";
+import { mongoConnectionString } from "../../src/db.ts";
 import { useMongoTestDb } from "../helpers/mongo.ts";
 
 const database = useMongoTestDb("chore_preferences");
@@ -28,7 +29,7 @@ test("stores only non-neutral choices and isolates all three parts of the key", 
 
 test("keeps one persistent record under concurrent writes and supports scoped cleanup", async () => {
   const first = new ChorePreferringConcept(database);
-  const client = new MongoClient(process.env.MONGODB_URI!);
+  const client = new MongoClient(mongoConnectionString());
   const second = new ChorePreferringConcept(() => client.db(database().databaseName));
   try {
     const key = { group: "shared", person: "alice", item: "dishes" };

@@ -5,6 +5,7 @@ import {
   TaskStatusConflict, AvailabilityNotFound, ScheduleEntriesInvalid,
   ScheduleWindowInvalid, PreferencesInvalid, CompletionTimeInvalid,
 } from "../../src/concepts/TaskScheduling/TaskScheduling.ts";
+import { mongoConnectionString } from "../../src/db.ts";
 import { useMongoTestDb } from "../helpers/mongo.ts";
 
 const database = useMongoTestDb("scheduling");
@@ -338,7 +339,7 @@ describe("TaskScheduling automatic scheduling", () => {
     ]);
     expect(removal.status).toBe("fulfilled");
     expect(assignment.status).toBe("fulfilled");
-    const client = new MongoClient(process.env.MONGODB_URI!);
+    const client = new MongoClient(mongoConnectionString());
     try {
       const reader = new TaskSchedulingConcept(() => client.db(database().databaseName));
       expect(await reader._availability({ group, person: "alice" })).toEqual([]);
