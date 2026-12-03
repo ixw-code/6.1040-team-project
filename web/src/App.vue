@@ -169,7 +169,7 @@ async function joinHousehold() {
     </main>
     <ResidentApp v-else :key="household" :can-view-household-availability="isOverseer" />
     <TabBar
-      :active="activeTab"
+      :active="page.name === 'newHousehold' && !selected ? 'home' : activeTab"
       :has-household="Boolean(selected)"
       :selection-emphasis="calendarSelectionActive && workspacePage === 'calendar'"
       @navigate="nav.switchTab"

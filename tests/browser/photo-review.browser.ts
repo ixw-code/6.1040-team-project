@@ -723,3 +723,25 @@ test("auto-assigns a selected local date and reports results without changing we
   await residentCalendar.getByText("Manual", { exact: true }).first().waitFor();
   expect(await residentCalendar.getByRole("button", { name: "Auto-assign" }).count()).toBe(0);
 });
+
+test("marks Home active during first-time household setup", async () => {
+  const page = await newPage();
+  await post(page.request, "/user/register", {
+    username: `new-${crypto.randomUUID().slice(0, 8)}`,
+    password: "browser-test-password",
+  });
+  await page.goto(`${origin}/home`);
+  await page.waitForURL(`${origin}/new`);
+  await page.getByRole("heading", { name: "Join a Household" }).waitFor();
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  const home = nav.getByRole("button", { name: "Home", exact: true });
+  const me = nav.getByRole("button", { name: "Me", exact: true });
+  expect(await home.getAttribute("aria-current")).toBe("page");
+  expect(await me.getAttribute("aria-current")).toBeNull();
+  await me.click();
+  await page.waitForURL(`${origin}/me`);
+  expect(await me.getAttribute("aria-current")).toBe("page");
+  await home.click();
+  await page.waitForURL(`${origin}/new`);
+  expect(await home.getAttribute("aria-current")).toBe("page");
+});
