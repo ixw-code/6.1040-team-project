@@ -5,6 +5,7 @@ import { api } from "../../api/client.ts";
 import { readCompletion } from "../../api/completion.ts";
 import { createScheduledTask, taskManagement, type ScheduledTask } from "../../api/taskManagement.ts";
 import QuietAction from "../../components/ui/QuietAction.vue";
+import WeeklyScheduleFields from "../../components/ui/WeeklyScheduleFields.vue";
 import TrashIcon from "../../components/ui/TrashIcon.vue";
 import { useSession } from "../../composables/useSession.ts";
 import type { CatalogChore, Category } from "../../api/choreCatalog.ts";
@@ -21,7 +22,6 @@ import {
   taskSeriesIntervals,
   applyTaskTimingSelection,
   updateRecurrenceDatesForTiming,
-  recurrenceDateLabel,
   taskTimingError,
   type TaskTiming,
   type CalendarTimingSelection,
@@ -145,11 +145,6 @@ const validationError = computed(() => {
   }
   return "";
 });
-const recurrenceWeekday = computed(() => {
-  if (!validDateInput(recurrenceStart.value)) return "a selected day";
-  return new Intl.DateTimeFormat(undefined, { weekday: "long", timeZone: "UTC" })
-    .format(new Date(`${recurrenceStart.value}T12:00:00Z`));
-});
 const availabilityWarning = ref("");
 watch(
   [
@@ -173,19 +168,9 @@ watch(
     });
     try {
       const timing = editableTiming.value;
-      const recurring = (!taskId.value && !scheduleOnce.value)
-        || Boolean(taskId.value && props.task?.seriesDetails && seriesEditScope.value === "series" && !scheduleOnce.value);
-      const intervals = recurring && timing?.interval
-        ? taskSeriesIntervals(timing, recurrenceStart.value, recurrenceEnd.value, Intl.DateTimeFormat().resolvedOptions().timeZone)
-        : [{ start, end }];
-      const first = intervals[0];
-      const last = intervals.at(-1);
-      if (!first || !last) return;
-      const windows = await taskManagement.availability(household, assignee, { start: first.start, end: last.end });
-      if (current && intervals.some((interval) => !coversInterval(windows, interval))) {
-        availabilityWarning.value = intervals.length > 1
-          ? "Person's availability does not cover every weekly occurrence. You can still keep this manual assignment."
-          : "Person's availability for this task's timeslot is not found.";
+      if (timing && current) {
+        const warning = await assignmentCoverageWarning(household, assignee, timing);
+        if (current) availabilityWarning.value = warning;
       }
     } catch {
       if (current) availabilityWarning.value = "Could not check this person's availability.";
@@ -193,6 +178,23 @@ watch(
   },
   { immediate: true },
 );
+async function assignmentCoverageWarning(household: string, assignee: string, timing: TaskTiming) {
+  if (!timing.interval) return "";
+  const editingSeries = Boolean(taskId.value && props.task?.seriesDetails && seriesEditScope.value === "series");
+  const recurring = (!taskId.value || editingSeries) && !scheduleOnce.value;
+  const intervals = recurring
+    ? taskSeriesIntervals(timing, recurrenceStart.value, recurrenceEnd.value, Intl.DateTimeFormat().resolvedOptions().timeZone)
+    : [timing.interval];
+  const first = intervals[0];
+  const last = intervals.at(-1);
+  if (!first || !last) return "";
+  const windows = await taskManagement.availability(household, assignee, { start: first.start, end: last.end });
+  if (intervals.every((interval) => coversInterval(windows, interval))) return "";
+  return intervals.length > 1
+    ? "Person's availability does not cover every weekly occurrence."
+    : "Person's availability for this task's timeslot is not found.";
+}
+
 const dirty = computed(
   () => Boolean(
     !readOnly.value &&
@@ -274,6 +276,18 @@ async function save() {
     const previousAssignee = savedAssignee.value;
     const invalidated = Boolean(previousAssignee && !timing.interval);
     if (invalidated) requested = "";
+    const intervalChanged = timing.interval?.start !== savedTiming.value.interval?.start
+      || timing.interval?.end !== savedTiming.value.interval?.end;
+    const editingSeries = Boolean(taskId.value && props.task?.seriesDetails && seriesEditScope.value === "series");
+    if (requested && (!taskId.value || intervalChanged || editingSeries || requested !== previousAssignee)) {
+      step = "check assignee availability";
+      const coverageWarning = await assignmentCoverageWarning(props.household, requested, timing);
+      if (coverageWarning) {
+        availabilityWarning.value = coverageWarning;
+        error.value = "Choose an available resident or leave the task unassigned.";
+        return;
+      }
+    }
     const warning = taskId.value && props.task?.seriesDetails && seriesEditScope.value === "series"
       ? requested !== (props.task.seriesDetails.defaultAssignee ?? "")
         ? "Change the default assignee for future weekly occurrences? Existing task assignments will stay unchanged."
@@ -324,7 +338,7 @@ async function save() {
       return;
     }
 
-    if (previousAssignee && (invalidated || !requested)) {
+    if (previousAssignee && (!requested || (intervalChanged && requested !== previousAssignee))) {
       step = "clear the assignment";
       await taskManagement.assign(props.household, taskId.value, "");
       savedAssignee.value = "";
@@ -477,9 +491,7 @@ function timingLabel(value: string) {
     : "Choose on calendar";
 }
 
-function localDayLabel(value: string) {
-  return recurrenceDateLabel(value);
-}
+
 </script>
 
 <template>
@@ -537,14 +549,14 @@ function localDayLabel(value: string) {
               <div class="task-time-field">
                 <span>Start</span>
                 <div class="task-timing-control">
-                  <button type="button" class="task-timing-row" @click="requestTimingSelection('start')">{{ timingLabel(start) }}</button>
+                  <button type="button" class="cw-timing-row" @click="requestTimingSelection('start')">{{ timingLabel(start) }}</button>
                   <button v-if="start" class="task-timing-clear" type="button" title="Clear" aria-label="Clear start" :disabled="busy" @click="clearTiming('start')">×</button>
                 </div>
               </div>
               <div class="task-time-field">
                 <span>End</span>
                 <div class="task-timing-control">
-                  <button type="button" class="task-timing-row" @click="requestTimingSelection('end')">{{ timingLabel(end) }}</button>
+                  <button type="button" class="cw-timing-row" @click="requestTimingSelection('end')">{{ timingLabel(end) }}</button>
                   <button v-if="end" class="task-timing-clear" type="button" title="Clear" aria-label="Clear end" :disabled="busy" @click="clearTiming('end')">×</button>
                 </div>
               </div>
@@ -552,42 +564,25 @@ function localDayLabel(value: string) {
           </fieldset>
           <label>Deadline (optional)
             <div class="task-timing-control">
-              <button type="button" class="task-timing-row" :disabled="busy" @click="requestTimingSelection('deadline')">{{ timingLabel(deadline) }}</button>
+              <button type="button" class="cw-timing-row" :disabled="busy" @click="requestTimingSelection('deadline')">{{ timingLabel(deadline) }}</button>
               <button v-if="deadline" class="task-timing-clear" type="button" title="Clear" aria-label="Clear deadline" :disabled="busy" @click="clearTiming('deadline')">×</button>
             </div>
           </label>
           <p v-if="validationError" class="task-validation-error" role="status">{{ validationError }}</p>
           <hr class="task-section-rule" />
-          <div v-if="!taskId && editableTiming" class="task-repeat-toggle task-repeat-toggle-centered">
-            <label><input v-model="scheduleOnce" type="checkbox" :disabled="busy" /> Schedule just once</label>
-            <p v-if="scheduleOnce">Uncheck to set a weekly schedule.</p>
-          </div>
-          <fieldset v-if="!taskId && !scheduleOnce && editableTiming" class="task-weekly-box">
-            <legend>Weekly schedule</legend>
-            <p>Task will repeat every week on {{ recurrenceWeekday }} through {{ localDayLabel(recurrenceEnd) }}.</p>
-            <div class="task-interval">
-              <label>Repeat from <input v-model="recurrenceStart" type="date" :disabled="busy" /><span>{{ localDayLabel(recurrenceStart) }}</span></label>
-              <label>Repeat through <input v-model="recurrenceEnd" type="date" :min="recurrenceStart" :disabled="busy" /><span>{{ localDayLabel(recurrenceEnd) }}</span></label>
-            </div>
+          <fieldset v-if="taskId && task?.seriesDetails" class="task-weekly-box">
+            <legend>Apply changes to</legend>
+            <label class="task-repeat-toggle"><input v-model="seriesEditScope" type="radio" value="occurrence" :disabled="busy" /> Edit this occurrence</label>
+            <label class="task-repeat-toggle"><input v-model="seriesEditScope" type="radio" value="series" :disabled="busy || !task.seriesDetails.active" /> Edit the series</label>
           </fieldset>
-          <fieldset v-if="taskId && task?.seriesDetails">
-            <legend>Task schedule</legend>
-            <label class="task-repeat-toggle"><input v-model="seriesEditScope" type="radio" value="occurrence" /> Edit this occurrence</label>
-            <label class="task-repeat-toggle"><input v-model="seriesEditScope" type="radio" value="series" :disabled="!task.seriesDetails.active" /> Edit the series</label>
-            <template v-if="seriesEditScope === 'series'">
-              <div class="task-repeat-toggle task-repeat-toggle-centered">
-                <label><input v-model="scheduleOnce" type="checkbox" :disabled="busy" /> Schedule just once</label>
-                <p v-if="scheduleOnce">Uncheck to set a weekly schedule.</p>
-              </div>
-              <div v-if="!scheduleOnce" class="task-weekly-box">
-                <p>Task will repeat every week on {{ recurrenceWeekday }} through {{ localDayLabel(recurrenceEnd) }}.</p>
-                <div class="task-interval">
-                  <label>Repeat from <input v-model="recurrenceStart" type="date" :disabled="busy" /><span>{{ localDayLabel(recurrenceStart) }}</span></label>
-                  <label>Repeat through <input v-model="recurrenceEnd" type="date" :min="recurrenceStart" :disabled="busy" /><span>{{ localDayLabel(recurrenceEnd) }}</span></label>
-                </div>
-              </div>
-            </template>
-          </fieldset>
+          <WeeklyScheduleFields
+            v-if="editableTiming && (!taskId || (task?.seriesDetails && seriesEditScope === 'series'))"
+            v-model:once="scheduleOnce"
+            v-model:from="recurrenceStart"
+            v-model:through="recurrenceEnd"
+            :show-toggle="!taskId || recurrenceStart === recurrenceEnd"
+            :disabled="busy"
+          />
           <label>
             Assignee (optional)
             <select v-model="selectedAssignee" :disabled="busy || !editableTiming?.interval">
@@ -698,16 +693,8 @@ fieldset {
   position: relative;
   width: 100%;
 }
-.task-timing-row {
-  display: block;
-  width: 100%;
-  margin: 4px 0;
-  padding: 8px 34px 8px 10px;
-  border: 1px solid #d2b994;
-  border-radius: 8px;
-  background: #fffaf0;
-  color: inherit;
-  text-align: left;
+.task-timing-control .cw-timing-row {
+  padding-right: 34px;
 }
 .task-timing-clear {
   position: absolute;
@@ -735,31 +722,6 @@ fieldset {
   align-items: center;
   gap: 8px;
 }
-.task-repeat-toggle-centered {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 10px 0;
-  text-align: center;
-}
-.task-repeat-toggle-centered label {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-}
-.task-repeat-toggle-centered input {
-  width: 14px;
-  height: 14px;
-  margin: 0;
-}
-.task-repeat-toggle-centered p {
-  margin: 0;
-  color: #61594f;
-  font-size: 0.9rem;
-}
 .task-section-rule {
   width: 100%;
   margin: 12px 0 8px;
@@ -770,15 +732,6 @@ fieldset {
   padding: 12px;
   border-radius: 8px;
   background: #fff8e9;
-}
-.task-weekly-box p {
-  text-align: center;
-}
-.task-weekly-box label span {
-  display: block;
-  margin-top: 4px;
-  color: #61594f;
-  font-size: 0.9rem;
 }
 .task-validation-error {
   margin: 4px 0 8px;

@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import BackLink from "../../components/navigation/BackLink.vue";
 import ConfirmDialog from "../../components/ui/ConfirmDialog.vue";
+import WeeklyScheduleFields from "../../components/ui/WeeklyScheduleFields.vue";
+import ScopeToggle from "../../components/ui/ScopeToggle.vue";
 import QuietAction from "../../components/ui/QuietAction.vue";
-import { getAvailability, getPeople, removeAvailability } from "../../api/resident.ts";
+import { getPeople, removeAvailability } from "../../api/resident.ts";
 import {
   createAvailabilityRule,
   readAvailabilityWindow,
+  readEffectiveAvailability,
   removeAvailabilityOccurrence,
   removeAvailabilityRule,
   updateAvailabilityOccurrence,
@@ -14,7 +17,7 @@ import {
   type AvailabilityRuleInput,
 } from "../../api/availability.ts";
 import { useSession } from "../../composables/useSession.ts";
-import { dateInputValue, DAY_END, DAY_START } from "./availabilityTiming.ts";
+import { dateInputValue, DAY_START } from "./availabilityTiming.ts";
 import { localDays, startOfWeek } from "../schedule/weekLayout.ts";
 import WeeklyBoard from "../schedule/WeeklyBoard.vue";
 import "../../assets/chore-workspace.css";
@@ -49,6 +52,9 @@ type Draft = {
   occurrenceDate?: string;
   editScope?: "occurrence" | "series";
   legacyId?: string;
+  timeZone?: string;
+  recurringRule?: boolean;
+  partialDay?: { startTime: string; endTime: string; endDayOffset: 0 | 1 };
 };
 
 const props = defineProps<{ canViewHousehold?: boolean }>();
@@ -59,9 +65,21 @@ const days = computed(() => localDays(week.value));
 const householdView = ref(false);
 const showingHousehold = computed(() => Boolean(props.canViewHousehold && householdView.value));
 const activeMode = ref<"AVAILABLE" | "UNAVAILABLE" | null>(null);
-const selectionMode = computed(() => activeMode.value === "AVAILABLE" ? "availability-available" : activeMode.value === "UNAVAILABLE" ? "availability-unavailable" : "normal");
+const choosingField = ref<"start" | "end">();
+const selectionMode = computed<"normal" | "task-edit-start" | "task-edit-end" | "availability-available" | "availability-unavailable">(() => choosingField.value ? `task-edit-${choosingField.value}` : activeMode.value === "AVAILABLE" ? "availability-available" : activeMode.value === "UNAVAILABLE" ? "availability-unavailable" : "normal");
 const entries = ref<AvailabilityEntry[]>([]);
+const residents = ref<{ person: string; name: string }[]>([]);
+const hoveredInstant = ref<number>();
+const effectiveByPerson = ref(new Map<string, { start: string; end: string }[]>());
 const draft = ref<Draft>();
+const availabilityOnce = computed({
+  get: () => draft.value?.recurrence !== "WEEKLY",
+  set: (once: boolean) => {
+    if (!draft.value) return;
+    draft.value.recurrence = once ? "ONCE" : "WEEKLY";
+    if (once) draft.value.throughDate = draft.value.firstDate;
+  },
+});
 const loading = ref(false);
 const saving = ref(false);
 const failed = ref(false);
@@ -72,16 +90,23 @@ let loadVersion = 0;
 const refreshVersion = ref(0);
 
 const householdTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-const weekday = new Intl.DateTimeFormat(undefined, { weekday: "long" });
-const dateLabel = new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric", year: "numeric" });
 const rangeLabel = computed(() => new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).formatRange(days.value[0]!, days.value[6]!));
 const availabilityNotes = computed(() => entries.value.map((entry) => ({
   id: entry.rule ? `${entry.rule}:${entry.occurrenceDate}` : entry.id,
+  person: entry.person,
   kind: entry.kind,
   interval: entry.interval,
   occurrenceDate: entry.occurrenceDate,
   label: `${entry.name}${showingHousehold.value ? ` · ${entry.kind === "AVAILABLE" ? "Available" : "Unavailable"}` : entry.kind === "AVAILABLE" ? "Available" : "Unavailable"}`,
 })));
+const onlyMe = computed({ get: () => !showingHousehold.value, set: (value) => switchHousehold(!value) });
+const availablePeople = computed(() => {
+  const instant = hoveredInstant.value;
+  if (instant === undefined) return [];
+  return residents.value.filter(({ person }) => effectiveByPerson.value.get(person)?.some(
+    ({ start, end }) => Date.parse(start) <= instant && instant < Date.parse(end),
+  ));
+});
 
 watch([household, () => me.value?.user, showingHousehold, week, refreshVersion], async (_, __, onCleanup) => {
   const version = ++loadVersion;
@@ -91,16 +116,21 @@ watch([household, () => me.value?.user, showingHousehold, week, refreshVersion],
   let current = true;
   onCleanup(() => { current = false; });
   loading.value = true;
+  hoveredInstant.value = undefined;
+  effectiveByPerson.value = new Map();
   failed.value = false;
   error.value = "";
   try {
-    const residents = showingHousehold.value
+    const everyone = showingHousehold.value;
+    const [from, until] = [days.value[0]!, days.value[7]!];
+    const residentRows = everyone
       ? (await getPeople()).map(({ id, name }) => ({ person: id, name }))
       : [{ person: user.user, name: "You" }];
-    const rows = await Promise.all(residents.map(async (resident) => {
-      const [window, legacy] = await Promise.all([
-        readAvailabilityWindow(home, resident.person, days.value[0]!, days.value[7]!),
-        getAvailability(home, resident.person),
+    if (current && version === loadVersion) residents.value = residentRows;
+    const rows = await Promise.all(residentRows.map(async (resident) => {
+      const [window, effective] = await Promise.all([
+        readAvailabilityWindow(home, resident.person, from, until),
+        everyone ? readEffectiveAvailability(home, resident.person, from, until) : Promise.resolve([]),
       ]);
       const rules: AvailabilityEntry[] = window.rules.map((row) => ({
         id: `${row.rule}:${row.occurrenceDate}`,
@@ -118,15 +148,18 @@ watch([household, () => me.value?.user, showingHousehold, week, refreshVersion],
         endDayOffset: row.endDayOffset,
         timeZone: row.timeZone,
       }));
-      const oldRows: AvailabilityEntry[] = legacy
-        .filter((entry) => Date.parse(entry.start) < +days.value[7]! && +days.value[0]! < Date.parse(entry.end))
-        .map((entry) => ({
-          id: entry.id, person: resident.person, name: resident.name, kind: "AVAILABLE",
-          interval: { start: entry.start, end: entry.end }, legacyId: entry.id,
-        } as AvailabilityEntry));
-      return [...rules, ...oldRows];
+      const ruleOccurrences = new Set(rules.map(({ id }) => id));
+      const oldRows: AvailabilityEntry[] = window.availability
+        .filter(({ availability }) => !ruleOccurrences.has(availability))
+        .map(({ availability, interval, kind }) => ({
+          id: availability, person: resident.person, name: resident.name, kind, interval, legacyId: availability,
+        }));
+      return { person: resident.person, effective, entries: [...rules, ...oldRows] };
     }));
-    if (current && version === loadVersion) entries.value = rows.flat();
+    if (current && version === loadVersion) {
+      entries.value = rows.flatMap((row) => row.entries);
+      effectiveByPerson.value = new Map(rows.map((row) => [row.person, row.effective]));
+    }
   } catch {
     if (current && version === loadVersion) failed.value = true;
   } finally {
@@ -145,7 +178,14 @@ function switchHousehold(show: boolean) {
   draft.value = undefined;
 }
 
-function timeFields(value: string) {
+function timeFields(value: string | Date, timeZone?: string) {
+  if (timeZone) {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+      timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    }).formatToParts(new Date(value)).map(({ type, value }) => [type, value]));
+    return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+  }
   const date = new Date(value);
   return {
     date: dateInputValue(date),
@@ -154,6 +194,40 @@ function timeFields(value: string) {
 }
 
 function selected(selection: { kind: "deadline" | "time" | "interval"; start: string; end?: string }) {
+  if (draft.value && choosingField.value) {
+    const zone = draft.value.timeZone;
+    const selectedTime = timeFields(selection.start, zone);
+    if (selection.kind === "interval" && selection.end) {
+      const selectedEnd = timeFields(selection.end, zone);
+      if (draft.value.throughDate === draft.value.firstDate) draft.value.throughDate = selectedTime.date;
+      draft.value.firstDate = selectedTime.date;
+      draft.value.startTime = selectedTime.time;
+      draft.value.endTime = selectedEnd.time;
+      draft.value.endDayOffset = selectedEnd.date === selectedTime.date ? 0 : 1;
+      choosingField.value = undefined;
+      error.value = "";
+      return;
+    }
+    if (choosingField.value === "start") {
+      if (draft.value.throughDate === draft.value.firstDate) draft.value.throughDate = selectedTime.date;
+      draft.value.firstDate = selectedTime.date;
+      draft.value.startTime = selectedTime.time;
+    } else {
+      const startDate = new Date(`${draft.value.firstDate}T12:00:00`);
+      const endDate = new Date(`${selectedTime.date}T12:00:00`);
+      const dayOffset = Math.round((+endDate - +startDate) / 86_400_000);
+      if (dayOffset < 0 || dayOffset > 1) {
+        error.value = "Availability must end on the selected day or the following day.";
+        choosingField.value = undefined;
+        return;
+      }
+      draft.value.endTime = selectedTime.time;
+      draft.value.endDayOffset = dayOffset as 0 | 1;
+    }
+    choosingField.value = undefined;
+    error.value = "";
+    return;
+  }
   if (selection.kind !== "interval" || !selection.end || !activeMode.value) return;
   const start = timeFields(selection.start);
   const end = timeFields(selection.end);
@@ -180,20 +254,38 @@ function openEntry(id: string, occurrenceDate: string) {
     return;
   }
   if (!entry || entry.person !== me.value?.user || showingHousehold.value) return;
+  setEditScope(entry, entry.recurrence === "WEEKLY" ? "occurrence" : "series");
+  activeMode.value = null;
+}
+
+function setEditScope(entry: AvailabilityEntry, scope: "occurrence" | "series") {
+  const start = timeFields(entry.interval.start, entry.timeZone);
+  const end = timeFields(entry.interval.end, entry.timeZone);
+  const series = scope === "series";
+  const firstDate = series ? entry.firstDate ?? start.date : start.date;
+  const startTime = series ? entry.startTime ?? start.time : start.time;
+  const endTime = series ? entry.endTime ?? end.time : end.time;
+  const endDayOffset = series ? entry.endDayOffset ?? 0 : end.date === start.date ? 0 : 1;
   draft.value = {
     kind: entry.kind,
-    recurrence: entry.recurrence ?? "ONCE",
-    firstDate: entry.firstDate ?? occurrenceDate,
-    throughDate: entry.throughDate ?? entry.firstDate ?? occurrenceDate,
-    startTime: entry.startTime ?? timeFields(entry.interval.start).time,
-    endTime: entry.endTime ?? timeFields(entry.interval.end).time,
-    endDayOffset: entry.endDayOffset ?? 0,
-    allDay: false,
+    recurrence: series ? entry.recurrence ?? "ONCE" : "ONCE",
+    firstDate,
+    throughDate: series ? entry.throughDate ?? firstDate : firstDate,
+    startTime,
+    endTime,
+    endDayOffset,
+    allDay: startTime === DAY_START && endTime === DAY_START && endDayOffset === 1,
     rule: entry.rule,
-    occurrenceDate,
-    editScope: entry.recurrence === "WEEKLY" ? "occurrence" : "series",
+    occurrenceDate: entry.occurrenceDate,
+    editScope: scope,
+    timeZone: entry.timeZone,
+    recurringRule: entry.recurrence === "WEEKLY",
   };
-  activeMode.value = null;
+}
+
+function changeEditScope(scope: "occurrence" | "series") {
+  const entry = entries.value.find((entry) => entry.rule === draft.value?.rule && entry.occurrenceDate === draft.value?.occurrenceDate);
+  if (entry) setEditScope(entry, scope);
 }
 
 function openLegacy(id: string) {
@@ -206,23 +298,50 @@ function openLegacy(id: string) {
   };
 }
 
+function editOccurrence(selection: { id: string; occurrenceDate: string; interval: { start: string; end: string } }) {
+  openEntry(selection.id, selection.occurrenceDate);
+  if (!draft.value) return;
+  const start = timeFields(selection.interval.start, draft.value.timeZone);
+  const end = timeFields(selection.interval.end, draft.value.timeZone);
+  draft.value.firstDate = start.date;
+  draft.value.throughDate = start.date;
+  draft.value.startTime = start.time;
+  draft.value.endTime = end.time;
+  draft.value.endDayOffset = end.date === start.date ? 0 : 1;
+  error.value = "";
+}
+
+function chooseTimeField(field: "start" | "end") {
+  if (!draft.value || saving.value) return;
+  choosingField.value = field;
+  error.value = "";
+}
+
 function setAllDay(value: boolean) {
   const current = draft.value;
   if (!current) return;
   current.allDay = value;
   if (value) {
+    current.partialDay = {
+      startTime: current.startTime, endTime: current.endTime, endDayOffset: current.endDayOffset,
+    };
     current.startTime = DAY_START;
     current.endTime = DAY_START;
     current.endDayOffset = 1;
   } else {
-    current.endDayOffset = 0;
+    Object.assign(current, current.partialDay ?? { startTime: "09:00", endTime: "17:00", endDayOffset: 0 });
   }
 }
 
-function defaultThrough(date: string) {
-  const value = new Date(`${date}T00:00:00Z`);
-  value.setUTCDate(value.getUTCDate() + 28);
-  return value.toISOString().slice(0, 10);
+const timingFormat = new Intl.DateTimeFormat(undefined, {
+  weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC",
+});
+
+function timingLabel(current: Draft, field: "start" | "end") {
+  const clock = field === "start" ? current.startTime : current.endTime;
+  const localTime = new Date(`${current.firstDate}T${clock}:00Z`);
+  if (field === "end") localTime.setUTCDate(localTime.getUTCDate() + current.endDayOffset);
+  return Number.isFinite(+localTime) ? timingFormat.format(localTime) : "Choose on calendar";
 }
 
 function recurrenceInput(current: Draft): AvailabilityRuleInput {
@@ -242,8 +361,79 @@ function recurrenceInput(current: Draft): AvailabilityRuleInput {
     startTime: current.startTime,
     endTime: current.endTime,
     endDayOffset: current.endDayOffset,
-    timeZone: householdTimezone,
+    timeZone: current.timeZone ?? householdTimezone,
   };
+}
+
+function localDraftInterval(current: Draft) {
+  const start = new Date(`${current.firstDate}T${current.startTime}:00`);
+  const endDate = new Date(`${current.firstDate}T12:00:00`);
+  endDate.setDate(endDate.getDate() + current.endDayOffset);
+  const end = new Date(`${dateInputValue(endDate)}T${current.endTime}:00`);
+  if (!Number.isFinite(+start) || !Number.isFinite(+end) || start >= end) throw new Error("Choose a valid availability interval.");
+  return { start, end };
+}
+
+async function removeEntryOccurrence(entry: AvailabilityEntry) {
+  if (entry.rule) {
+    if (entry.recurrence === "WEEKLY" && entry.occurrenceDate) {
+      await removeAvailabilityOccurrence(household.value, entry.person, entry.rule, entry.occurrenceDate);
+    } else {
+      await removeAvailabilityRule(household.value, entry.person, entry.rule);
+    }
+  } else if (entry.legacyId) {
+    await removeAvailability(household.value, entry.person, entry.legacyId);
+  }
+}
+
+async function combineOverlapping(current: Draft): Promise<boolean | undefined> {
+  const interval = localDraftInterval(current);
+  const start = +interval.start;
+  const end = +interval.end;
+  const overlaps = entries.value.filter((entry) => entry.person === me.value?.user
+    && entry.kind === current.kind
+    && !(current.rule && entry.rule === current.rule && entry.occurrenceDate === current.occurrenceDate)
+    && !(current.legacyId && entry.legacyId === current.legacyId)
+    && Date.parse(entry.interval.start) < end && start < Date.parse(entry.interval.end));
+  const edited = entries.value.find((entry) => (current.rule && entry.rule === current.rule && entry.occurrenceDate === current.occurrenceDate)
+    || (current.legacyId && entry.legacyId === current.legacyId));
+  if (!overlaps.length || current.recurrence === "WEEKLY" && current.editScope !== "occurrence") return undefined;
+  const confirmed = await confirm.value?.ask({
+    title: "Combine availability periods?",
+    message: "These periods overlap. Save them as one period? The combined period will be one time, and recurrence will be removed for the affected occurrence.",
+    action: "Combine",
+  });
+  if (!confirmed) return false;
+  const combinedStart = new Date(Math.min(start, ...overlaps.map(({ interval: item }) => Date.parse(item.start))));
+  const combinedEnd = new Date(Math.max(end, ...overlaps.map(({ interval: item }) => Date.parse(item.end))));
+  const first = timeFields(combinedStart);
+  const last = timeFields(combinedEnd);
+  const firstNoon = new Date(`${first.date}T12:00:00`);
+  const lastNoon = new Date(`${last.date}T12:00:00`);
+  const dayOffset = Math.round((+lastNoon - +firstNoon) / 86_400_000);
+  if (dayOffset < 0 || dayOffset > 1) throw new Error("Combined availability cannot be longer than one day.");
+  const created = await createAvailabilityRule({
+    household: household.value,
+    person: me.value?.user ?? "",
+    kind: current.kind,
+    recurrence: "ONCE",
+    firstDate: first.date,
+    startTime: first.time,
+    endTime: last.time,
+    endDayOffset: dayOffset as 0 | 1,
+    timeZone: householdTimezone,
+  });
+  const affected = [...overlaps, ...(edited && !overlaps.some(({ id }) => id === edited.id) ? [edited] : [])];
+  for (const entry of affected) {
+    try {
+      await removeEntryOccurrence(entry);
+    } catch {
+      notice.value = "The combined period was saved, but an older period remains. Review the calendar and remove it if needed.";
+    }
+  }
+  if (!created.rule) throw new Error("Could not save the combined availability period.");
+  if (!notice.value) notice.value = "Availability periods combined. Recurrence was removed for this occurrence.";
+  return true;
 }
 
 async function saveDraft() {
@@ -253,6 +443,14 @@ async function saveDraft() {
   error.value = "";
   notice.value = "";
   try {
+    const combined = await combineOverlapping(current);
+    if (combined !== undefined) {
+      if (combined) {
+        draft.value = undefined;
+        await refresh();
+      }
+      return;
+    }
     const input = recurrenceInput(current);
     if (current.legacyId) {
       await createAvailabilityRule(input);
@@ -270,7 +468,17 @@ async function saveDraft() {
       return;
     }
     if (current.rule && current.editScope === "series") await updateAvailabilityRule({ ...input, rule: current.rule });
-    else if (current.rule && current.occurrenceDate) await updateAvailabilityOccurrence({
+    else if (current.rule && current.occurrenceDate && current.firstDate !== current.occurrenceDate) {
+      await createAvailabilityRule(input);
+      try {
+        await removeAvailabilityOccurrence(input.household, input.person, current.rule, current.occurrenceDate);
+      } catch {
+        notice.value = "The new time was saved, but the original occurrence remains.";
+        draft.value = undefined;
+        await refresh();
+        return;
+      }
+    } else if (current.rule && current.occurrenceDate) await updateAvailabilityOccurrence({
       household: input.household, person: input.person, rule: current.rule, date: current.occurrenceDate,
       kind: current.kind, startTime: current.startTime, endTime: current.endTime, endDayOffset: current.endDayOffset,
     });
@@ -313,6 +521,20 @@ async function removeDraft() {
   }
 }
 
+function cancelSelection() {
+  activeMode.value = null;
+  choosingField.value = undefined;
+}
+
+function dismissOnEscape(event: KeyboardEvent) {
+  if (event.key !== "Escape" || event.defaultPrevented || saving.value) return;
+  if (activeMode.value || choosingField.value) cancelSelection();
+  else if (draft.value) draft.value = undefined;
+}
+
+onMounted(() => window.addEventListener("keydown", dismissOnEscape));
+onUnmounted(() => window.removeEventListener("keydown", dismissOnEscape));
+
 async function refresh() {
   refreshVersion.value++;
   await nextTick();
@@ -322,87 +544,103 @@ async function refresh() {
 <template>
   <section class="rs-screen availability">
     <BackLink />
-    <header class="heading">
-      <div>
-        <h1 class="rs-title rs-heading">Availability</h1>
-        <p v-if="!showingHousehold" class="description">Choose when you are available for chores.</p>
+    <div class="availability-layout">
+      <div class="availability-calendar-column">
+        <header class="availability-calendar-heading cw-pin-paper" :style="{ '--pin-offset': '50%' }">
+          <h1 class="rs-title rs-heading">Availability</h1>
+          <div class="week-controls" role="group" aria-label="Choose a week">
+            <button class="button button-secondary arrow" type="button" aria-label="Previous week" @click="moveWeek(-1)">‹</button>
+            <strong class="week-range rs-heading" aria-live="polite">{{ rangeLabel }}</strong>
+            <button class="button button-secondary arrow" type="button" aria-label="Next week" @click="moveWeek(1)">›</button>
+          </div>
+          <ScopeToggle v-if="canViewHousehold" v-model="onlyMe" what="availability" />
+        </header>
+        <p v-if="activeMode || choosingField" class="selection-instructions" role="status">
+          <template v-if="choosingField">Click the calendar to choose the {{ choosingField }} time.</template>
+          <template v-else>Drag on a day to set {{ activeMode === "AVAILABLE" ? "available" : "unavailable" }} time.</template>
+          <QuietAction label="Cancel" @click="cancelSelection" />
+        </p>
+        <div v-if="notice" class="cw-notice" role="status"><span>{{ notice }}</span><button type="button" aria-label="Dismiss notification" @click="notice = ''">×</button></div>
+        <p v-if="error && !draft" class="cw-error" role="alert">{{ error }}</p>
+        <div v-if="loading" class="panel message" role="status">Loading availability…</div>
+        <div v-else-if="failed" class="panel message">
+          <p role="alert">Could not load availability.</p>
+          <button type="button" class="button button-secondary" @click="refresh">Try again</button>
+        </div>
+        <WeeklyBoard
+          v-else
+          :days="days"
+          :now="now"
+          :rows="[]"
+          :selection-mode="showingHousehold ? 'normal' : selectionMode"
+          :availability-notes="availabilityNotes"
+          :show-deadlines="false"
+          :show-banners="false"
+          :inspect-availability="showingHousehold"
+          @select-time="selected"
+          @open-availability="openEntry"
+          @edit-availability="editOccurrence"
+          @hover-availability="hoveredInstant = $event"
+          @open="openLegacy"
+        />
       </div>
-    </header>
-
-    <div class="availability-toolbar panel">
-      <div class="week-controls" role="group" aria-label="Choose a week">
-        <button class="button button-secondary arrow" type="button" aria-label="Previous week" @click="moveWeek(-1)">‹</button>
-        <strong class="week-range rs-heading" aria-live="polite">{{ rangeLabel }}</strong>
-        <button class="button button-secondary arrow" type="button" aria-label="Next week" @click="moveWeek(1)">›</button>
-      </div>
-      <div v-if="canViewHousehold" class="scope" role="group" aria-label="Availability owner">
-        <button type="button" class="button" :aria-pressed="!showingHousehold" :disabled="saving" @click="switchHousehold(false)">My availability</button>
-        <button type="button" class="button" :aria-pressed="showingHousehold" :disabled="saving" @click="switchHousehold(true)">Household</button>
-      </div>
-      <div v-if="!showingHousehold" class="availability-modes" role="group" aria-label="Availability editing mode">
-        <button type="button" class="mode-available" :aria-pressed="activeMode === 'AVAILABLE'" :disabled="loading || saving || failed" @click="activeMode = activeMode === 'AVAILABLE' ? null : 'AVAILABLE'">Set Availability</button>
-        <button type="button" class="mode-unavailable" :aria-pressed="activeMode === 'UNAVAILABLE'" :disabled="loading || saving || failed" @click="activeMode = activeMode === 'UNAVAILABLE' ? null : 'UNAVAILABLE'">Set Unavailability</button>
-      </div>
+      <aside class="availability-controls">
+        <div v-if="showingHousehold" class="availability-hover-panel cw-pin-paper" :style="{ '--pin-offset': '42%' }">
+          <h2>Available people</h2>
+          <p v-if="!hoveredInstant">Hover over a time to see who is available.</p>
+          <ul v-else-if="availablePeople.length"><li v-for="resident in availablePeople" :key="resident.person">{{ resident.name }}</li></ul>
+          <p v-else>No one is available at this time.</p>
+        </div>
+        <div v-if="!showingHousehold" class="availability-actions" aria-label="Add availability">
+          <button type="button" class="add-availability" :aria-pressed="activeMode === 'AVAILABLE'" :disabled="loading || saving || failed" @click="activeMode = activeMode === 'AVAILABLE' ? null : 'AVAILABLE'; choosingField = undefined">Add Availability</button>
+          <button type="button" class="add-unavailability" :aria-pressed="activeMode === 'UNAVAILABLE'" :disabled="loading || saving || failed" @click="activeMode = activeMode === 'UNAVAILABLE' ? null : 'UNAVAILABLE'; choosingField = undefined">Add Unavailability</button>
+        </div>
+      </aside>
     </div>
 
-    <p v-if="activeMode" class="selection-instructions" role="status">
-      Drag on a day to draw {{ activeMode === "AVAILABLE" ? "available" : "unavailable" }} time. On a touch screen, tap to add one hour. Press Escape to stop.
-      <QuietAction label="Cancel" @click="activeMode = null" />
-    </p>
-    <div v-if="notice" class="cw-notice" role="status"><span>{{ notice }}</span><button type="button" aria-label="Dismiss notification" @click="notice = ''">×</button></div>
-    <p v-if="error" class="cw-error" role="alert">{{ error }}</p>
-    <div v-if="loading" class="panel message" role="status">Loading availability…</div>
-    <div v-else-if="failed" class="panel message">
-      <p role="alert">Could not load availability.</p>
-      <button type="button" class="button button-secondary" @click="refresh">Try again</button>
-    </div>
-    <WeeklyBoard
-      v-else
-      :days="days"
-      :now="now"
-      :rows="[]"
-      :selection-mode="showingHousehold ? 'normal' : selectionMode"
-      :availability-notes="availabilityNotes"
-      @select-time="selected"
-      @open-availability="openEntry"
-      @open="openLegacy"
-    />
-
-    <p v-if="!loading && !entries.length" class="empty-state">No availability has been saved for this week.</p>
-
-    <div v-if="draft" class="cw-overlay" @click.self="draft = undefined">
+    <div v-if="draft && !choosingField" class="cw-overlay" @click.self="!saving && (draft = undefined)">
       <section class="cw-dialog availability-dialog" role="dialog" aria-modal="true" aria-labelledby="availability-dialog-title">
         <header>
           <h2 id="availability-dialog-title">{{ draft.rule ? "Edit availability" : draft.kind === "AVAILABLE" ? "Set availability" : "Set unavailability" }}</h2>
           <button type="button" aria-label="Close" :disabled="saving" @click="draft = undefined">×</button>
         </header>
         <form id="availability-rule-form" class="cw-dialog-body" @submit.prevent="saveDraft">
-          <p><strong>{{ weekday.format(new Date(`${draft.firstDate}T12:00:00`)) }}, {{ dateLabel.format(new Date(`${draft.firstDate}T12:00:00`)) }}</strong></p>
-          <div class="availability-times">
-            <label>Start <input v-model="draft.startTime" type="time" step="900" required :disabled="saving || draft.allDay" /></label>
-            <label>End <input v-model="draft.endTime" type="time" step="900" required :disabled="saving || draft.allDay" /></label>
-          </div>
-          <label v-if="!draft.allDay" class="check-row"><input :checked="draft.endDayOffset === 1" type="checkbox" :disabled="saving" @change="draft.endDayOffset = ($event.target as HTMLInputElement).checked ? 1 : 0" /> End time is on the next day</label>
-          <label class="check-row"><input :checked="draft.allDay" type="checkbox" :disabled="saving" @change="setAllDay(($event.target as HTMLInputElement).checked)" /> All day</label>
-          <fieldset v-if="draft.rule && draft.recurrence === 'WEEKLY'" class="edit-scope">
-            <legend>Apply changes to</legend>
-            <label><input v-model="draft.editScope" type="radio" value="occurrence" /> This occurrence</label>
-            <label><input v-model="draft.editScope" type="radio" value="series" /> Entire series</label>
-          </fieldset>
-          <template v-else-if="!draft.rule">
-            <label class="check-row"><input v-model="draft.recurrence" type="checkbox" true-value="WEEKLY" false-value="ONCE" /> Repeat this availability every week?</label>
-            <div v-if="draft.recurrence === 'WEEKLY'" class="recurrence-fields">
-              <p>Repeats every {{ weekday.format(new Date(`${draft.firstDate}T12:00:00`)) }}</p>
-              <label>Start date <input v-model="draft.firstDate" type="date" required :disabled="saving" /></label>
-              <label>End date <input v-model="draft.throughDate" type="date" :min="draft.firstDate" required :disabled="saving" /></label>
+          <fieldset class="availability-interval">
+            <legend>Scheduled interval</legend>
+            <div class="availability-times">
+              <div v-for="field in (['start', 'end'] as const)" :key="field" class="availability-time-choice">
+                <span>{{ field === "start" ? "Start" : "End" }}</span>
+                <button
+                  type="button"
+                  class="cw-timing-row"
+                  :aria-label="`Choose ${field} on calendar: ${timingLabel(draft, field)}`"
+                  :disabled="saving || draft.allDay"
+                  @click="chooseTimeField(field)"
+                >{{ timingLabel(draft, field) }}</button>
+              </div>
             </div>
-          </template>
-          <p v-if="draft.legacyId" class="cw-error">This older entry can be removed. Add a new rule to replace it.</p>
+          </fieldset>
+          <label class="check-row"><input :checked="draft.allDay" type="checkbox" :disabled="saving" @change="setAllDay(($event.target as HTMLInputElement).checked)" /> All day</label>
+          <fieldset v-if="draft.recurringRule" class="edit-scope">
+            <legend>Apply changes to</legend>
+            <label><input :checked="draft.editScope === 'occurrence'" type="radio" name="availability-scope" @change="changeEditScope('occurrence')" /> This occurrence</label>
+            <label><input :checked="draft.editScope === 'series'" type="radio" name="availability-scope" @change="changeEditScope('series')" /> Entire series</label>
+          </fieldset>
+          <WeeklyScheduleFields
+            v-if="!draft.rule || draft.editScope === 'series'"
+            v-model:once="availabilityOnce"
+            v-model:from="draft.firstDate"
+            v-model:through="draft.throughDate"
+            :once-label="draft.kind === 'AVAILABLE' ? 'Set availability once' : 'Set unavailability once'"
+            :disabled="saving"
+          />
+          <p v-if="error" class="cw-error" role="alert">{{ error }}</p>
+          <p v-if="draft.legacyId" class="cw-error">Saving converts this older entry to an availability rule.</p>
         </form>
         <footer>
           <button v-if="draft.rule || draft.legacyId" class="cw-danger-icon" type="button" aria-label="Delete availability" :disabled="saving" @click="removeDraft">Remove</button>
           <QuietAction label="Cancel" :disabled="saving" @click="draft = undefined" />
-          <button class="cw-primary" type="submit" form="availability-rule-form" :disabled="saving || Boolean(draft.legacyId)">{{ saving ? "Saving…" : draft.rule ? "Save" : "Create" }}</button>
+          <button class="cw-primary" type="submit" form="availability-rule-form" :disabled="saving">{{ saving ? "Saving…" : draft.rule || draft.legacyId ? "Save" : "Create" }}</button>
         </footer>
       </section>
     </div>
@@ -411,60 +649,10 @@ async function refresh() {
 </template>
 
 <style scoped>
-.heading,
-.availability-toolbar,
-.week-controls,
-.availability-modes,
-.scope {
-  display: flex;
-  align-items: center;
-  gap: .6rem;
-}
-
-.heading,
-.availability-toolbar {
-  justify-content: space-between;
-}
-
-.availability-toolbar {
-  flex-wrap: wrap;
-  padding: .65rem .75rem;
-}
-
-.week-range {
-  min-width: 15rem;
-  text-align: center;
-  font-size: 1rem;
-}
-
 .arrow {
   min-width: 2.5rem;
   padding-inline: .45rem;
   font-size: 1.2rem;
-}
-
-.scope,
-.availability-modes {
-  flex-wrap: wrap;
-}
-
-.scope .button,
-.availability-modes button {
-  border: 0;
-  border-radius: 1.2rem;
-  padding: .45rem .8rem;
-  background: var(--paper-wash);
-  color: var(--rs-ink);
-}
-
-.availability-modes .mode-available[aria-pressed="true"] {
-  background: #cdebd0;
-  color: #185c2b;
-}
-
-.availability-modes .mode-unavailable[aria-pressed="true"] {
-  background: #f4d0cc;
-  color: #8c241e;
 }
 
 .selection-instructions {
@@ -485,22 +673,19 @@ async function refresh() {
   max-width: 34rem;
 }
 
-.availability-times,
-.recurrence-fields {
+.availability-times {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: .7rem;
   margin-block: .75rem;
 }
 
-.availability-times label,
-.recurrence-fields label {
+.availability-times label {
   display: grid;
   gap: .25rem;
 }
 
-.availability-times input,
-.recurrence-fields input {
+.availability-times input {
   width: 100%;
 }
 
@@ -518,10 +703,146 @@ async function refresh() {
   padding: .5rem .75rem;
 }
 
+.availability-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 205px;
+  align-items: start;
+  gap: 1.2rem;
+  margin-top: .8rem;
+}
+
+.availability-calendar-column {
+  min-width: 0;
+  transform: translateX(-.4rem);
+}
+
+.availability-calendar-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .7rem;
+  margin: .5rem .4rem .8rem;
+  padding: .55rem .85rem;
+}
+
+.availability-calendar-heading h1 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.week-controls {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+}
+
+.week-range {
+  min-width: 13rem;
+  text-align: center;
+  font-size: .95rem;
+}
+
+.availability-controls {
+  display: grid;
+  gap: .8rem;
+  padding-top: 3.8rem;
+}
+
+.availability-actions {
+  display: grid;
+  gap: .75rem;
+}
+
+.availability-actions button {
+  min-height: 3rem;
+  border: 0;
+  border-radius: 999px;
+  padding: .7rem 1rem;
+  font-weight: 700;
+  box-shadow: 0 3px 7px #33231333;
+}
+
+.add-availability {
+  background: #bce7bf;
+  color: #165a2d;
+}
+
+.add-unavailability {
+  background: #f2c2bd;
+  color: #85251f;
+}
+
+.availability-hover-panel {
+  min-height: 7rem;
+  padding: 1rem;
+}
+
+.availability-hover-panel h2 {
+  margin: 0 0 .5rem;
+  font-family: "Patrick Hand", cursive;
+}
+
+.availability-hover-panel ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.availability-repeat {
+  margin-top: .8rem;
+  padding: .7rem .8rem;
+  border-top: 1px solid #d7c3a6;
+  text-align: center;
+}
+
+.availability-time-choice {
+  display: grid;
+  gap: .25rem;
+}
+
+.availability-interval {
+  min-width: 0;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid #d2b994;
+  border-radius: 8px;
+}
+
+@media (max-width: 900px) {
+  .availability-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .availability-calendar-column {
+    transform: none;
+  }
+
+  .availability-controls {
+    grid-row: 1;
+    padding: 0;
+  }
+
+  .availability-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .availability-calendar-heading {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .week-range {
+    min-width: 0;
+  }
+
+  .availability-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 650px) {
-  .availability-toolbar,
-  .week-controls,
-  .availability-modes {
+  .week-controls {
     width: 100%;
   }
 
@@ -534,12 +855,7 @@ async function refresh() {
     flex: 1;
   }
 
-  .availability-modes button {
-    flex: 1;
-  }
-
-  .availability-times,
-  .recurrence-fields {
+  .availability-times {
     grid-template-columns: 1fr;
   }
 }

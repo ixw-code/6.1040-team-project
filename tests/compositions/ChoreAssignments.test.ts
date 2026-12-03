@@ -44,7 +44,10 @@ async function setup() {
   const invoke = (path: string, body: object, cookie = owner.cookie) => application.invoker.invoke(
     `/assignments/${path}`, { ...body, household, session: cookie.split("=")[1] }, { timeoutMs: 2000 },
   );
-  const request = (path: string, body: object, cookie?: string) => post(`/assignments/${path}`, { ...body, household }, cookie);
+  const request = (path: string, body: object, cookie?: string) => post(`/assignments/${path}`, {
+    ...body,
+    household,
+  }, cookie);
   const createTask = async (timing: object) => {
     const created = await request("tasks/create", { chore: catalogued.chore, ...timing }, owner.cookie);
     expect(created.status).toBe(200);
@@ -174,7 +177,7 @@ describe("ChoreAssignments", () => {
     expect((await request("availability/effective", {
       person: resident.person, from: "2027-01-06T05:00:00.000Z", until: "2027-01-07T05:00:00.000Z",
     }, outsider.cookie)).status).toBe(403);
-    await application.concepts.TaskScheduling.setAvailabilityException({
+    await application.concepts.AvailabilityTracking.setException({
       group: household, person: resident.person, rule: added.body.rule,
       date: "2027-01-20", removed: true,
     });
@@ -222,6 +225,71 @@ describe("ChoreAssignments", () => {
     expect((await application.concepts.TaskScheduling.generateTaskOccurrences({
       group: household, from: new Date("2027-01-28T05:00:00Z"), until: new Date("2027-02-11T05:00:00Z"),
     })).created).toEqual([]);
+  });
+
+  test("creates and updates a deadline-only weekly series without a default assignee", async () => {
+    const { request, invoke, owner, chore } = await setup();
+    const template = {
+      chore, firstDate: "2027-01-04", throughDate: "2027-01-18", timeZone: "UTC",
+      interval: null, deadline: { time: "18:00", dayOffset: 0 }, defaultAssignee: null,
+    };
+    const created = await request("tasks/series/add", template, owner.cookie);
+    expect(created.status).toBe(200);
+    expect(typeof created.body.rule).toBe("string");
+    expect(typeof created.body.task).toBe("string");
+    expect(await invoke("tasks/series/update", {
+      ...template, rule: created.body.rule, throughDate: "2027-01-25",
+    })).toMatchObject({ ok: true });
+  });
+
+  test("reads legacy and tracked rules and refuses assignment across an unavailable exception", async () => {
+    const { application, household, request, resident, owner, createTask } = await setup();
+    const rule = {
+      firstDate: "2027-01-04", startTime: "01:00", endTime: "08:00",
+      endDayOffset: 0 as const, timeZone: "UTC", recurrence: "ONCE" as const,
+    };
+    const legacy = await application.concepts.TaskScheduling.addAvailabilityRule({
+      group: household, person: resident.person, ...rule, kind: "AVAILABLE",
+    });
+    if ("error" in legacy) throw new Error(legacy.error);
+    const red = await request("availability/rules/add", {
+      person: resident.person, ...rule, kind: "UNAVAILABLE", startTime: "03:00", endTime: "04:00",
+    }, resident.cookie);
+    expect(red).toMatchObject({ status: 200 });
+
+    const window = await request("availability/window", { person: resident.person, from: at(0), until: at(9) }, owner.cookie);
+    expect(window.body.rules.map((row: { rule: string }) => row.rule)).toEqual([legacy.rule, red.body.rule]);
+    expect(window.body.availability.every((row: { person: string }) => row.person === resident.person)).toBe(true);
+
+    const task = await createTask({ interval: interval(2, 4) });
+    const entries = [{ task, assignee: resident.person }];
+    expect(await request("set", { entries }, owner.cookie)).toMatchObject({ status: 409 });
+    expect(await request("availability/rules/remove", { person: resident.person, rule: red.body.rule }, resident.cookie))
+      .toMatchObject({ status: 200 });
+    expect(await request("set", { entries }, owner.cookie)).toMatchObject({ status: 200 });
+    expect(await request("tasks/interval", { task, interval: interval(8, 9) }, owner.cookie))
+      .toMatchObject({ status: 409 });
+    expect((await application.concepts.TaskScheduling._get({ task }))[0]?.interval?.end.toISOString()).toBe(at(4));
+    expect(await request("availability/rules/remove", { person: resident.person, rule: legacy.rule }, resident.cookie))
+      .toMatchObject({ status: 200 });
+  });
+
+  test("rechecks automatic assignments after tracked unavailability without clearing manual assignments", async () => {
+    const { application, createTask, owner, resident, request } = await setup();
+    const fields = {
+      person: resident.person, recurrence: "ONCE", firstDate: "2027-01-04",
+      startTime: "01:00", endTime: "06:00", endDayOffset: 0, timeZone: "UTC",
+    };
+    expect((await request("availability/rules/add", { ...fields, kind: "AVAILABLE" }, resident.cookie)).status).toBe(200);
+    const automatic = await createTask({ interval: interval(2, 3) });
+    const manual = await createTask({ interval: interval(3, 4) });
+    expect((await request("set", { entries: [{ task: manual, assignee: resident.person }] }, owner.cookie)).status).toBe(200);
+    expect((await request("weekly", { from: at(0), until: at(24) }, owner.cookie)).status).toBe(200);
+    expect((await application.concepts.TaskScheduling._get({ task: automatic }))[0]?.source).toBe("AUTO");
+    expect((await request("availability/rules/add", { ...fields, kind: "UNAVAILABLE" }, resident.cookie)).status).toBe(200);
+    await application.whenIdle();
+    expect((await application.concepts.TaskScheduling._get({ task: automatic }))[0]?.assignee).toBeUndefined();
+    expect((await application.concepts.TaskScheduling._get({ task: manual }))[0]?.assignee).toBe(resident.person);
   });
 
   test("runs the Alpha household-to-cleanup workflow using the signed-in session", async () => {

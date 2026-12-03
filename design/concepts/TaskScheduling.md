@@ -29,6 +29,9 @@ external Person
 external Item
   A reusable work definition that can be instantiated and scheduled.
 
+external AvailabilityRule
+  The identity of an availability rule.
+
 external Category
   What sort of work a job is, such as kitchen or bathroom.
 
@@ -40,6 +43,12 @@ Recurrence is ONCE or WEEKLY
 
 TaskSeriesDeleteScope is FOLLOWING or ALL
   Whether a delete removes one selected occurrence and later occurrences, or every incomplete occurrence.
+
+opaque LegacyAvailabilityWindowRows
+  A bounded list of legacy availability periods.
+
+opaque LegacyAvailabilityRuleRows
+  A bounded list of legacy rule occurrences.
 
 opaque LocalDate
   A calendar date in YYYY-MM-DD form, interpreted in the rule's timezone.
@@ -83,6 +92,21 @@ opaque PreferenceSet
 opaque TaskSet
   A set of rows, each with a task: Task.
 
+opaque TaskScheduleRows
+  A set of task timing and assignment rows used by the composition to validate manual assignment.
+
+opaque GroupAvailabilityPeriodSet
+  Availability periods for every person in one bounded group window.
+
+opaque EligibleAssignmentSet
+  A set of task and person pairs with the interval approved by the composition.
+
+opaque AvailabilityCoverageSet
+  A set of person and interval rows supplied by the composition.
+
+opaque AvailabilityPeriodSet
+  A set of legacy availability kinds and intervals for one bounded window.
+
 opaque TaskSeriesSet
   A set of rows, each with a rule: TaskSeries.
 
@@ -123,7 +147,7 @@ a set of Tasks with
   an optional series TaskSeries
   an optional occurrenceDate LocalDate
 
-a set of AvailabilityRules with
+a set of LegacyAvailabilityRules with
   a rule AvailabilityRule
   a person Person
   a kind AvailabilityKind
@@ -135,6 +159,9 @@ a set of AvailabilityRules with
   an endDayOffset Number
   a timeZone String
   an exceptions AvailabilityExceptionSet
+
+Rule: AvailabilityTracking owns new availability rules and exceptions
+Rule: old availability records remain readable for compatibility until migrated
 
 a set of TaskSeries with
   an item Item
@@ -159,7 +186,7 @@ Rule: a task with an assignee must have a scheduled interval
 Rule: a task must have either a deadline or a scheduled interval
 Rule: a person is 'available' for a task when their availability intervals in the group completely cover the task's scheduled interval 
 Rule: all incomplete tasks with automatic assignments must have an assignee who is available for the scheduled interval
-Rule: manual assignments do not require availability coverage
+Rule: the composition supplies effective availability and checks it before assignment
 
 Rule: a task must have completedBy set exactly when it has completedAt set
 Rule: a task is completed when it has both completedBy and completedAt
@@ -221,7 +248,10 @@ updateDeadline(task: Task, deadline?: DateTime): returns (task: Task)
     update task's deadline
     returns task
 
-updateInterval(task: Task, interval?: Interval): returns (task: Task)
+updateInterval(task: Task, interval?: Interval, availability?: AvailabilityCoverageSet): returns (task: Task)
+  where supplied availability does not cover the proposed interval for the current manual assignee
+  then
+    refuses PERSON_NOT_AVAILABLE "The current assignee is not available for the new interval."
   where task doesn't exist
   then
     refuses TASK_NOT_FOUND "There is no such task on the schedule."
@@ -386,7 +416,17 @@ generateTaskOccurrences(group: Group, from: DateTime, until: DateTime): returns 
     do not replace an existing occurrence and return created, existing, and skipped identifiers
     returns created, existing, skipped
 
-autoSchedule(group: Group, from: DateTime, until: DateTime, people: PersonSet, preferences: PreferenceSet, onlyUnassigned: Flag ): returns ( scheduled: ScheduledTaskSet, unassigned: TaskSet)
+recheckAutoAssignments(group: Group, person: Person, from: DateTime, until: DateTime, availability: AvailabilityCoverageSet): returns (freed: TaskSet)
+  where an incomplete automatic assignment for person is fully within the supplied window and lacks coverage
+  then
+    clear each such assignment
+    returns freed
+  where no eligible assignment lacks coverage
+  then
+    make no changes
+    returns freed
+
+autoSchedule(group: Group, from: DateTime, until: DateTime, people: PersonSet, preferences: PreferenceSet, onlyUnassigned: Flag, availability?: AvailabilityCoverageSet): returns ( scheduled: ScheduledTaskSet, unassigned: TaskSet)
   where from or until is invalid or from is not before until
   then
     refuses SCHEDULE_WINDOW_INVALID "The period must end after it starts."
@@ -402,7 +442,7 @@ autoSchedule(group: Group, from: DateTime, until: DateTime, people: PersonSet, p
       if task source is MANUAL or (onlyUnassigned is true and task has an assignee)
         skip rescheduling for this task 
       otherwise
-      among people from the supplied set available for the job, choose the one with the lowest
+      among people from the supplied set whose supplied effective availability covers the job, choose the one with the lowest
         cost = their total + the job's weight × (0.5 if prefer, 1 if neutral, 2 if avoid), using the job's item,
         breaking remaining ties at random
       if someone was chosen, set the job's assignee to them and its source to AUTO, and include the task's weight in their workload before considering the next task
@@ -410,7 +450,7 @@ autoSchedule(group: Group, from: DateTime, until: DateTime, people: PersonSet, p
     include only considered tasks in the results, in the order considered
     returns scheduled, unassigned
 
-setSchedule(group: Group, entries: ScheduleEntrySet): returns (entries: ScheduleEntrySet)
+setSchedule(group: Group, entries: ScheduleEntrySet, eligible?: EligibleAssignmentSet): returns (entries: ScheduleEntrySet)
   where some entry's task doesn't exist in group
   then
     refuses TASK_NOT_FOUND "One of these tasks is not on this schedule."
@@ -423,7 +463,7 @@ setSchedule(group: Group, entries: ScheduleEntrySet): returns (entries: Schedule
   where entries specify different assignees for the same task, including assignment versus unassignment
   then
     refuses SCHEDULE_ENTRIES_INVALID "A task cannot have conflicting assignments in one batch."
-  where availability enforcement is enabled and a requested assignee is unavailable (reserved for future use)
+  where eligible is supplied and a requested assignee is not approved for the task
   then
     refuses PERSON_NOT_AVAILABLE "An assignee is not available for this task."
   where the batch passes all preceding checks
@@ -511,6 +551,18 @@ _availability(group: Group, person: Person) : many (availability: Availability, 
 
 _availabilityWindow(group: Group, person: Person, from: DateTime, until: DateTime) : many (availability: Availability, person: Person, kind: AvailabilityKind, interval: Interval, rule?: AvailabilityRule, occurrenceDate?: LocalDate)
   Returns legacy dated periods and generated rule occurrences that overlap the requested half-open UTC window. Rows are ordered by start time then identity. Returns no rows when none match.
+
+_availabilityPeriods(group: Group, person: Person, from: DateTime, until: DateTime) : one (periods: AvailabilityPeriodSet)
+  Returns old availability periods in a bounded window for composition compatibility. Returns an empty set when no periods match.
+
+_availabilityRead(group: Group, person: Person, from: DateTime, until: DateTime) : one (availability: LegacyAvailabilityWindowRows, rules: LegacyAvailabilityRuleRows)
+  Returns the availability rows and recurring rule occurrences in the requested window.
+
+_assignmentTasks(group: Group) : one (tasks: TaskScheduleRows)
+  Returns task rows for the group.
+
+_availabilityPeriodsForGroup(group: Group, from: DateTime, until: DateTime) : one (periods: GroupAvailabilityPeriodSet)
+  Returns legacy availability periods for a bounded group window.
 
 _availabilityRules(group: Group, person: Person, from: DateTime, until: DateTime) : many (rule: AvailabilityRule, person: Person, kind: AvailabilityKind, recurrence: Recurrence, firstDate: LocalDate, throughDate?: LocalDate, startTime: LocalTime, endTime: LocalTime, endDayOffset: Number, timeZone: String, exceptions: AvailabilityExceptionSet, occurrenceDate: LocalDate, interval: Interval)
   Returns the person's active rule occurrences that overlap the bounded UTC window, with their persisted rule details. Rows are ordered by start time then rule identity. Returns no rows when none match.

@@ -3,8 +3,12 @@ import { compute, each, former, is, no, now, reaction, view, when, where, whethe
 import { concepts, computations } from "../concepts.ts";
 import { ResidentPreferences } from "./HouseholdManagement.ts";
 
-const { HouseholdManaging, ChoreCataloguing, ChorePreferring, TaskScheduling, Sessioning } = concepts;
-const { assignmentDate, assignmentInterval, assignmentPeople, matchesPersonalTask, activeChorePreferences } = computations;
+const { HouseholdManaging, ChoreCataloguing, ChorePreferring, TaskScheduling, AvailabilityTracking, Sessioning } = concepts;
+const {
+  assignmentDate, assignmentInterval, assignmentPeople,
+  matchesPersonalTask, activeChorePreferences, effectiveAvailability,
+  eligibleAssignmentRows, automaticCoverageWindow, assignmentWindow, scheduleCoverage, combineAvailabilityWindow, optionalLocalDate, optionalAssignee, autoAssignmentWindow, intervalCheckWindow,
+} = computations;
 
 const CanManageSchedule = view("(requester) oversees (household)", ({ requester, household }) =>
   where(HouseholdManaging._household({ household }).is({ overseer: requester })),
@@ -44,28 +48,6 @@ const AssignmentIsModifiable = view(
 
 const PersonAvailability = former("availability for (person) in (household)", ({ household, person }, { availability, interval }) =>
   each(TaskScheduling._availability({ group: household, person }).is({ availability, interval })).form({ availability, interval }),
-);
-
-const AvailabilityWindow = former(
-  "availability periods for (person) in (household) from (from) until (until)",
-  ({ household, person, from, until }, { availability, kind, interval }) =>
-    each(TaskScheduling._availabilityWindow({ group: household, person, from, until }).is({ availability, person, kind, interval }))
-      .form({ availability, person, kind, interval }),
-);
-
-const AvailabilityRuleWindow = former(
-  "availability rule occurrences for (person) in (household) from (from) until (until)",
-  ({ household, person, from, until }, { rule, kind, recurrence, firstDate, throughDate, startTime, endTime, endDayOffset, timeZone, exceptions, occurrenceDate, interval }) =>
-    each(TaskScheduling._availabilityRules({ group: household, person, from, until }).is({
-      rule, kind, recurrence, firstDate, throughDate, startTime, endTime, endDayOffset, timeZone, exceptions, occurrenceDate, interval,
-    })).form({ rule, kind, recurrence, firstDate, throughDate, startTime, endTime, endDayOffset, timeZone, exceptions, occurrenceDate, interval }),
-);
-
-const EffectiveAvailabilityWindow = former(
-  "effective availability for (person) in (household) from (from) until (until)",
-  ({ household, person, from, until }, { interval }) =>
-    each(TaskScheduling._effectiveAvailability({ group: household, person, from, until }).is({ interval }))
-      .form({ interval }),
 );
 
 const ResidentWorkload = former("the workload of (person) in (household)", ({ household, person }, { workload }) =>
@@ -136,7 +118,8 @@ const MyTasks = former(
 const ResidentRemoved = reaction(({ household, person }) =>
   when(HouseholdManaging.removeResident({}).responds({ household, person }))
     .where(no(HouseholdManaging._residents({ household }).is({ person })))
-    .then(TaskScheduling.removePerson({ group: household, person })),
+    .then(TaskScheduling.removePerson({ group: household, person }).responds({}))
+    .then(AvailabilityTracking.removePerson({ group: household, person }).responds({})),
 );
 
 const text = (value: unknown) => typeof value === "string";
@@ -213,48 +196,77 @@ const RemoveAvailability = route("availability/remove", { person: text, availabi
   );
 });
 
+function onAvailabilityChange(trigger: (group: symbol, person: symbol) => ReturnType<typeof when>) {
+  return reaction(({ group, person, tasks, from, until, legacyPeriods, trackedPeriods, coverage }) =>
+    trigger(group, person)
+      .where(
+        TaskScheduling._assignmentTasks({ group }).is({ tasks }),
+        compute(autoAssignmentWindow, { tasks, person }, { from, until }),
+        TaskScheduling._availabilityPeriods({ group, person, from, until }).is({ periods: legacyPeriods }),
+        AvailabilityTracking._availabilityPeriods({ group, person, from, until }).is({ periods: trackedPeriods }),
+        compute(effectiveAvailability, { legacyPeriods, trackedPeriods, from, until }, coverage),
+      )
+      .then(TaskScheduling.recheckAutoAssignments({ group, person, from, until, availability: coverage }).responds({})),
+  );
+}
+
+const AvailabilityAdded = onAvailabilityChange((group, person) => when(AvailabilityTracking.add({ group, person }).responds({})));
+const AvailabilityUpdated = onAvailabilityChange((group, person) => when(AvailabilityTracking.update({ group, person }).responds({})));
+const AvailabilityRemoved = onAvailabilityChange((group, person) => when(AvailabilityTracking.remove({ group, person }).responds({})));
+const AvailabilityExceptionChanged = onAvailabilityChange((group, person) => when(AvailabilityTracking.setException({ group, person }).responds({})));
+
 const AddAvailabilityRule = route("availability/rules/add", {
   person: text, kind: availabilityKind, recurrence, firstDate: localDate,
   throughDate: nullableValue(localDate), startTime: clock, endTime: clock, endDayOffset, timeZone: text,
-}, ({ session, requester, household, person, kind, recurrence, firstDate, throughDate, startTime, endTime, endDayOffset, timeZone, rule, freed }) => {
+}, ({ session, requester, household, person, kind, recurrence, firstDate, throughDate, startTime, endTime, endDayOffset, timeZone, rule, freed, endDate }) => {
   const allowed = CanEditAvailability({ requester, person, household });
   return receive({ session, household, person, kind, recurrence, firstDate, throughDate, startTime, endTime, endDayOffset, timeZone })
     .then(Sessioning.use({ session }).responds({ subject: requester })).then(
       missingHousehold(household), denied(household, allowed), missingResident(allowed, household, person),
-      where(allowed, residentExists(household, person))
-        .then(TaskScheduling.addAvailabilityRule({
-          group: household, person, kind, recurrence, firstDate, ...(throughDate && { throughDate }),
+      where(allowed, residentExists(household, person), compute(optionalLocalDate, { value: throughDate }, endDate))
+        .then(AvailabilityTracking.add({
+          group: household, person, kind, recurrence, firstDate, throughDate: endDate,
           startTime, endTime, endDayOffset, timeZone,
-        }).responds({ rule, freed }))
-        .then(respond({ rule, freed })).named("addedRule"),
+        }).responds({ rule }))
+        .then(respond({ rule, freed: [] })).named("addedRule"),
     );
 }, { throughDate: null });
 
 const UpdateAvailabilityRule = route("availability/rules/update", {
   person: text, rule: text, kind: availabilityKind, recurrence, firstDate: localDate,
   throughDate: nullableValue(localDate), startTime: clock, endTime: clock, endDayOffset, timeZone: text,
-}, ({ session, requester, household, person, rule, kind, recurrence, firstDate, throughDate, startTime, endTime, endDayOffset, timeZone, freed }) => {
+}, ({ session, requester, household, person, rule, kind, recurrence, firstDate, throughDate, startTime, endTime, endDayOffset, timeZone, freed, endDate }) => {
+  const tracked = AvailabilityTracking._rules({ group: household, person }).is({ rule });
   const allowed = CanEditAvailability({ requester, person, household });
   return receive({ session, household, person, rule, kind, recurrence, firstDate, throughDate, startTime, endTime, endDayOffset, timeZone })
     .then(Sessioning.use({ session }).responds({ subject: requester })).then(
       missingHousehold(household), denied(household, allowed), missingResident(allowed, household, person),
-      where(allowed, residentExists(household, person))
+      where(allowed, residentExists(household, person), no(tracked), compute(optionalLocalDate, { value: throughDate }, endDate))
         .then(TaskScheduling.updateAvailabilityRule({
-          group: household, person, rule, kind, recurrence, firstDate, ...(throughDate && { throughDate }),
-          startTime, endTime, endDayOffset, timeZone,
+          group: household, person, rule, kind, recurrence, firstDate, throughDate: endDate, startTime, endTime, endDayOffset, timeZone,
         }).responds({ freed }))
-        .then(respond({ freed })).named("updatedRule"),
+        .then(respond({ freed })).named("changedLegacyRule"),
+      where(allowed, residentExists(household, person), tracked, compute(optionalLocalDate, { value: throughDate }, endDate))
+        .then(AvailabilityTracking.update({
+          group: household, person, rule, kind, recurrence, firstDate, throughDate: endDate,
+          startTime, endTime, endDayOffset, timeZone,
+        }).responds({ rule }))
+        .then(respond({ freed: [] })).named("updatedRule"),
     );
 }, { throughDate: null });
 
 const RemoveAvailabilityRule = route("availability/rules/remove", { person: text, rule: text },
   ({ session, requester, household, person, rule, freed }) => {
+    const tracked = AvailabilityTracking._rules({ group: household, person }).is({ rule });
     const allowed = CanEditAvailability({ requester, person, household });
     return receive({ session, household, person, rule }).then(Sessioning.use({ session }).responds({ subject: requester })).then(
       missingHousehold(household), denied(household, allowed), missingResident(allowed, household, person),
-      where(allowed, residentExists(household, person))
+      where(allowed, residentExists(household, person), no(tracked))
         .then(TaskScheduling.removeAvailabilityRule({ group: household, person, rule }).responds({ freed }))
-        .then(respond({ freed })).named("removedRule"),
+        .then(respond({ freed })).named("changedLegacyRule"),
+      where(allowed, residentExists(household, person), tracked)
+        .then(AvailabilityTracking.remove({ group: household, person, rule }).responds({ rule }))
+        .then(respond({ freed: [] })).named("removedRule"),
     );
   });
 
@@ -263,16 +275,22 @@ const SetAvailabilityException = route("availability/occurrence", {
   kind: nullableValue(availabilityKind), startTime: nullableValue(clock), endTime: nullableValue(clock),
   endDayOffset: nullableValue(endDayOffset),
 }, ({ session, requester, household, person, rule, date, removed, kind, startTime, endTime, endDayOffset, freed }) => {
+  const tracked = AvailabilityTracking._rules({ group: household, person }).is({ rule });
   const allowed = CanEditAvailability({ requester, person, household });
   return receive({ session, household, person, rule, date, removed, kind, startTime, endTime, endDayOffset })
     .then(Sessioning.use({ session }).responds({ subject: requester })).then(
       missingHousehold(household), denied(household, allowed), missingResident(allowed, household, person),
-      where(allowed, residentExists(household, person))
+      where(allowed, residentExists(household, person), no(tracked))
         .then(TaskScheduling.setAvailabilityException({
+          group: household, person, rule, date, removed, kind, startTime, endTime, endDayOffset,
+        }).responds({ freed }))
+        .then(respond({ freed })).named("changedLegacyRule"),
+      where(allowed, residentExists(household, person), tracked)
+        .then(AvailabilityTracking.setException({
           group: household, person, rule, date, removed, ...(kind && { kind }),
           ...(startTime && { startTime }), ...(endTime && { endTime }), ...(endDayOffset !== null && { endDayOffset }),
-        }).responds({ freed }))
-        .then(respond({ freed })).named("changedOccurrence"),
+        }).responds({ rule, date }))
+        .then(respond({ freed: [] })).named("changedOccurrence"),
     );
 }, { removed: false, kind: null, startTime: null, endTime: null, endDayOffset: null });
 
@@ -284,6 +302,7 @@ const RetryResidentCleanup = route("residents/cleanup", { person: text }, ({ ses
     where(allowed, resident).then(respond({ error: "RESIDENT_STILL_PRESENT" })).named("stillResident"),
     where(allowed, no(resident)).then(ChorePreferring.clearPerson({ group: household, person }).responds({ group: household, person }))
       .then(TaskScheduling.removePerson({ group: household, person }).responds({ freed }))
+      .then(AvailabilityTracking.removePerson({ group: household, person }).responds({}))
       .then(respond({ freed })).named("cleaned"),
   );
 });
@@ -306,16 +325,17 @@ const CreateTask = route("tasks/create", { chore: text, deadline: nullable(date)
 const CreateTaskSeries = route("tasks/series/add", {
   chore: text, firstDate: localDate, throughDate: localDate, timeZone: text,
   interval: nullableValue(availabilityTemplate), deadline: nullableValue(deadlineTemplate), defaultAssignee: nullableValue(text),
-}, ({ session, requester, household, chore, firstDate, throughDate, timeZone, interval, deadline, defaultAssignee, category, weight, rule, task }) => {
+}, ({ session, requester, household, chore, firstDate, throughDate, timeZone, interval, deadline, defaultAssignee, category, weight, people, rule, task }) => {
   const allowed = CanManageSchedule({ requester, household });
   const valid = ValidHouseholdChore({ chore, household });
-  const assigneeIsResident = defaultAssignee ? residentExists(household, defaultAssignee) : undefined;
   return receive({ session, household, chore, firstDate, throughDate, timeZone, interval, deadline, defaultAssignee })
     .then(Sessioning.use({ session }).responds({ subject: requester })).then(
       missingHousehold(household), denied(household, allowed),
       where(allowed, no(valid.is({}))).then(respond({ error: "NOT_FOUND" })).named("missingChore"),
-      ...(assigneeIsResident ? [where(allowed, no(assigneeIsResident)).then(respond({ error: "NOT_FOUND" })).named("missingAssignee")] : []),
-      where(allowed, valid.is({ category, difficulty: weight }), ...(assigneeIsResident ? [assigneeIsResident] : []))
+      where(allowed, compute(optionalAssignee, { person: defaultAssignee }, people), HouseholdManaging._allResidents({ household, people }).is({ all: false }))
+        .then(respond({ error: "NOT_FOUND" })).named("missingAssignee"),
+      where(allowed, valid.is({ category, difficulty: weight }), compute(optionalAssignee, { person: defaultAssignee }, people),
+        HouseholdManaging._allResidents({ household, people }).is({ all: true }))
         .then(TaskScheduling.createTaskSeries({
           group: household, item: chore, category, weight, firstDate, throughDate, timeZone,
           ...(interval && { interval }), ...(deadline && { deadline }), ...(defaultAssignee && { defaultAssignee }),
@@ -327,16 +347,17 @@ const CreateTaskSeries = route("tasks/series/add", {
 const UpdateTaskSeries = route("tasks/series/update", {
   rule: text, chore: text, firstDate: localDate, throughDate: localDate, timeZone: text,
   interval: nullableValue(availabilityTemplate), deadline: nullableValue(deadlineTemplate), defaultAssignee: nullableValue(text),
-}, ({ session, requester, household, rule, chore, firstDate, throughDate, timeZone, interval, deadline, defaultAssignee, category, weight }) => {
+}, ({ session, requester, household, rule, chore, firstDate, throughDate, timeZone, interval, deadline, defaultAssignee, category, weight, people }) => {
   const allowed = CanManageSchedule({ requester, household });
   const valid = ValidHouseholdChore({ chore, household });
-  const assigneeIsResident = defaultAssignee ? residentExists(household, defaultAssignee) : undefined;
   return receive({ session, household, rule, chore, firstDate, throughDate, timeZone, interval, deadline, defaultAssignee })
     .then(Sessioning.use({ session }).responds({ subject: requester })).then(
       missingHousehold(household), denied(household, allowed),
       where(allowed, no(valid.is({}))).then(respond({ error: "NOT_FOUND" })).named("missingChore"),
-      ...(assigneeIsResident ? [where(allowed, no(assigneeIsResident)).then(respond({ error: "NOT_FOUND" })).named("missingAssignee")] : []),
-      where(allowed, valid.is({ category, difficulty: weight }), ...(assigneeIsResident ? [assigneeIsResident] : []))
+      where(allowed, compute(optionalAssignee, { person: defaultAssignee }, people), HouseholdManaging._allResidents({ household, people }).is({ all: false }))
+        .then(respond({ error: "NOT_FOUND" })).named("missingAssignee"),
+      where(allowed, valid.is({ category, difficulty: weight }), compute(optionalAssignee, { person: defaultAssignee }, people),
+        HouseholdManaging._allResidents({ household, people }).is({ all: true }))
         .then(TaskScheduling.updateTaskSeries({
           group: household, rule, item: chore, category, weight, firstDate, throughDate, timeZone,
           ...(interval && { interval }), ...(deadline && { deadline }), ...(defaultAssignee && { defaultAssignee }),
@@ -381,15 +402,22 @@ const DeleteTaskSeriesOccurrences = route("tasks/series/delete-occurrences", {
 function taskChange(path: string, field: "deadline" | "interval" | undefined) {
   return route(path, { task: text, ...(field === "deadline" ? { deadline: nullable(date) }
     : field === "interval" ? { interval: nullable(interval) } : {}) },
-    ({ session, requester, household, task, deadline, interval, timing }) => {
+    ({ session, requester, household, task, deadline, interval, timing, from, until, people, legacyPeriods, trackedPeriods, availability }) => {
       const allowed = CanManageSchedule({ requester, household });
       const exists = TaskScheduling._get({ task }).is({ group: household });
       const modifiable = AssignmentIsModifiable({ task, household });
       const input = { session, household, task, ...(field === "deadline" ? { deadline } : field === "interval" ? { interval } : {}) };
       const conversion = field === "deadline" ? [compute(assignmentDate, { value: deadline }, timing)]
-        : field === "interval" ? [compute(assignmentInterval, { value: interval }, timing)] : [];
+        : field === "interval" ? [
+          compute(assignmentInterval, { value: interval }, timing),
+          compute(intervalCheckWindow, { interval: timing }, { from, until }),
+          HouseholdManaging._eligiblePeople({ household }).is({ people }),
+          TaskScheduling._availabilityPeriodsForGroup({ group: household, from, until }).is({ periods: legacyPeriods }),
+          AvailabilityTracking._availabilityPeriodsForGroup({ group: household, from, until }).is({ periods: trackedPeriods }),
+          compute(scheduleCoverage, { people, legacyPeriods, trackedPeriods, from, until }, availability),
+        ] : [];
       const change = field === "deadline" ? TaskScheduling.updateDeadline({ task, deadline: timing })
-        : field === "interval" ? TaskScheduling.updateInterval({ task, interval: timing }) : TaskScheduling.remove({ task });
+        : field === "interval" ? TaskScheduling.updateInterval({ task, interval: timing, availability }) : TaskScheduling.remove({ task });
       return receive(input).then(Sessioning.use({ session }).responds({ subject: requester })).then(
         missingHousehold(household), denied(household, allowed),
         where(allowed, no(exists)).then(respond({ error: "NOT_FOUND" })).named("missingTask"),
@@ -411,19 +439,26 @@ const windowReads = (from: symbol, until: symbol, fromDate: symbol, untilDate: s
 
 function automatic(path: string, weekly: boolean) {
   const fields = weekly ? windowFields : { ...windowFields, onlyUnassigned: (value: unknown) => typeof value === "boolean" };
-  return route(path, fields, ({ session, requester, household, from, until, onlyUnassigned, fromDate, untilDate, people, items, choices, preferences, scheduled, unassigned }) => {
+  return route(path, fields, ({ session, requester, household, from, until, onlyUnassigned, fromDate, untilDate, people, items, choices, preferences, scheduled, unassigned, tasks, coverageUntil, legacyPeriods, trackedPeriods, availability }) => {
     const allowed = CanManageSchedule({ requester, household });
     return receive({ session, household, from, until, ...(!weekly && { onlyUnassigned }) })
       .then(Sessioning.use({ session }).responds({ subject: requester })).then(
         missingHousehold(household), denied(household, allowed),
-        where(allowed, ...windowReads(from, until, fromDate, untilDate),
+        where(allowed, ...windowReads(from, until, fromDate, untilDate), is.ge(fromDate, untilDate))
+          .then(respond({ error: "SCHEDULE_WINDOW_INVALID" })).named("invalidWindow"),
+        where(allowed, ...windowReads(from, until, fromDate, untilDate), is.lt(fromDate, untilDate),
           HouseholdManaging._eligiblePeople({ household }).is({ people }),
           ChoreCataloguing._items({ group: household }).is({ items }),
           ChorePreferring._savedChoices({ group: household }).is({ choices }),
-          compute(activeChorePreferences, { people, items, choices }, preferences))
+          compute(activeChorePreferences, { people, items, choices }, preferences),
+          TaskScheduling._assignmentTasks({ group: household }).is({ tasks }),
+          compute(automaticCoverageWindow, { from: fromDate, until: untilDate, tasks }, coverageUntil),
+          TaskScheduling._availabilityPeriodsForGroup({ group: household, from: fromDate, until: coverageUntil }).is({ periods: legacyPeriods }),
+          AvailabilityTracking._availabilityPeriodsForGroup({ group: household, from: fromDate, until: coverageUntil }).is({ periods: trackedPeriods }),
+          compute(scheduleCoverage, { people, legacyPeriods, trackedPeriods, from: fromDate, until: coverageUntil }, availability))
           .then(TaskScheduling.autoSchedule({
             group: household, from: fromDate, until: untilDate, onlyUnassigned: weekly ? true : onlyUnassigned,
-            people, preferences,
+            people, preferences, availability,
           }).responds({ scheduled, unassigned })).then(respond({ scheduled, unassigned })).named("scheduled"),
       );
   });
@@ -442,17 +477,23 @@ const Reset = route("reset", windowFields, ({ session, requester, household, fro
   );
 });
 
-const SetSchedule = route("set", { entries }, ({ session, requester, household, entries, people, updated }) => {
-  const allowed = CanManageSchedule({ requester, household });
-  return receive({ session, household, entries }).then(Sessioning.use({ session }).responds({ subject: requester })).then(
-    missingHousehold(household), denied(household, allowed),
-    where(allowed, compute(assignmentPeople, { entries }, people), HouseholdManaging._allResidents({ household, people }).is({ all: false }))
-      .then(respond({ error: "NOT_FOUND" })).named("missingAssignee"),
-    where(allowed, compute(assignmentPeople, { entries }, people), HouseholdManaging._allResidents({ household, people }).is({ all: true }))
-      .then(TaskScheduling.setSchedule({ group: household, entries }).responds({ entries: updated }))
-      .then(respond({ entries: updated })).named("assigned"),
-  );
-});
+const SetSchedule = route("set", { entries },
+  ({ session, requester, household, entries, fromDate, untilDate, people, tasks, legacyPeriods, trackedPeriods, eligible, updated }) => {
+    const allowed = CanManageSchedule({ requester, household });
+    return receive({ session, household, entries }).then(Sessioning.use({ session }).responds({ subject: requester })).then(
+      missingHousehold(household), denied(household, allowed),
+      where(allowed, compute(assignmentPeople, { entries }, people), HouseholdManaging._allResidents({ household, people }).is({ all: false }))
+        .then(respond({ error: "NOT_FOUND" })).named("missingAssignee"),
+      where(allowed, compute(assignmentPeople, { entries }, people), HouseholdManaging._allResidents({ household, people }).is({ all: true }),
+        TaskScheduling._assignmentTasks({ group: household }).is({ tasks }),
+        compute(assignmentWindow, { entries, tasks }, { from: fromDate, until: untilDate }),
+        TaskScheduling._availabilityPeriodsForGroup({ group: household, from: fromDate, until: untilDate }).is({ periods: legacyPeriods }),
+        AvailabilityTracking._availabilityPeriodsForGroup({ group: household, from: fromDate, until: untilDate }).is({ periods: trackedPeriods }),
+        compute(eligibleAssignmentRows, { entries, tasks, legacyPeriods, trackedPeriods, from: fromDate, until: untilDate }, eligible))
+        .then(TaskScheduling.setSchedule({ group: household, entries, eligible }).responds({ entries: updated }))
+        .then(respond({ entries: updated })).named("assigned"),
+    );
+  });
 
 const GetSchedule = route("schedule", windowFields, ({ session, requester, household, from, until, fromDate, untilDate, asOf }) => {
   const allowed = CanReadSchedule({ requester, household });
@@ -497,29 +538,32 @@ const GetAvailability = route("availability", { person: text }, ({ session, requ
 });
 
 const GetAvailabilityWindow = route("availability/window", { person: text, ...windowFields },
-  ({ session, requester, household, person, from, until, fromDate, untilDate, availability, rules }) => {
+  ({ session, requester, household, person, from, until, fromDate, untilDate, availability, rules, legacyAvailability, legacyRules, trackedRules }) => {
     const allowed = CanReadHouseholdDetails({ requester, household, person });
     return receive({ session, household, person, from, until }).then(Sessioning.use({ session }).responds({ subject: requester })).then(
       missingHousehold(household), denied(household, allowed), missingResident(allowed, household, person),
       where(allowed, residentExists(household, person), ...windowReads(from, until, fromDate, untilDate), is.ge(fromDate, untilDate))
         .then(respond({ error: "SCHEDULE_WINDOW_INVALID" })).named("invalidWindow"),
-      where(allowed, residentExists(household, person), ...windowReads(from, until, fromDate, untilDate), is.lt(fromDate, untilDate))
-        .then(respond({
-          availability: AvailabilityWindow({ household, person, from: fromDate, until: untilDate }),
-          rules: AvailabilityRuleWindow({ household, person, from: fromDate, until: untilDate }),
-        })).named("window"),
+      where(allowed, residentExists(household, person), ...windowReads(from, until, fromDate, untilDate), is.lt(fromDate, untilDate),
+        TaskScheduling._availabilityRead({ group: household, person, from: fromDate, until: untilDate }).is({ availability: legacyAvailability, rules: legacyRules }),
+        AvailabilityTracking._windowRows({ group: household, person, from: fromDate, until: untilDate }).is({ rows: trackedRules }),
+        compute(combineAvailabilityWindow, { legacyAvailability, legacyRules, trackedRules }, { availability, rules }))
+        .then(respond({ availability, rules })).named("window"),
     );
   });
 
 const GetEffectiveAvailability = route("availability/effective", { person: text, ...windowFields },
-  ({ session, requester, household, person, from, until, fromDate, untilDate, intervals }) => {
+  ({ session, requester, household, person, from, until, fromDate, untilDate, intervals, legacyPeriods, trackedPeriods }) => {
     const allowed = CanReadHouseholdDetails({ requester, household, person });
     return receive({ session, household, person, from, until }).then(Sessioning.use({ session }).responds({ subject: requester })).then(
       missingHousehold(household), denied(household, allowed), missingResident(allowed, household, person),
       where(allowed, residentExists(household, person), ...windowReads(from, until, fromDate, untilDate), is.ge(fromDate, untilDate))
         .then(respond({ error: "SCHEDULE_WINDOW_INVALID" })).named("invalidWindow"),
-      where(allowed, residentExists(household, person), ...windowReads(from, until, fromDate, untilDate), is.lt(fromDate, untilDate))
-        .then(respond({ intervals: EffectiveAvailabilityWindow({ household, person, from: fromDate, until: untilDate }) }))
+      where(allowed, residentExists(household, person), ...windowReads(from, until, fromDate, untilDate), is.lt(fromDate, untilDate),
+        TaskScheduling._availabilityPeriods({ group: household, person, from: fromDate, until: untilDate }).is({ periods: legacyPeriods }),
+        AvailabilityTracking._availabilityPeriods({ group: household, person, from: fromDate, until: untilDate }).is({ periods: trackedPeriods }),
+        compute(effectiveAvailability, { legacyPeriods, trackedPeriods, from: fromDate, until: untilDate }, intervals))
+        .then(respond({ intervals }))
         .named("effectiveAvailability"),
     );
   });
@@ -534,6 +578,7 @@ const GetHouseholdOverview = route("overview", {}, ({ session, requester, househ
 
 export const assignmentHttpErrors = {
   TASK_NOT_FOUND: "NOT_FOUND", AVAILABILITY_NOT_FOUND: "NOT_FOUND",
+  AVAILABILITY_RULE_INVALID: "INVALID_REQUEST",
   TASK_INTERVAL_INVALID: "INVALID_REQUEST", TASK_WEIGHT_INVALID: "INVALID_REQUEST",
   SCHEDULE_WINDOW_INVALID: "INVALID_REQUEST", PREFERENCES_INVALID: "INVALID_REQUEST",
   SCHEDULE_ENTRIES_INVALID: "INVALID_REQUEST", TASK_STATUS_CONFLICT: "CONFLICT",
@@ -544,7 +589,8 @@ export const composition = {
   CanManageSchedule, CanReadSchedule, CanEditAvailability, CanReadHouseholdDetails,
   ValidHouseholdChore, AssignmentIsModifiable,
   PersonAvailability, ResidentWorkload, HouseholdOverview, ChoreDetails, ScheduleTaskDetails, HouseholdSchedule, PersonalTaskMatches, MyTasks,
-  ResidentRemoved, RetryResidentCleanup, AddAvailability, RemoveAvailability,
+  ResidentRemoved, AvailabilityAdded, AvailabilityUpdated, AvailabilityRemoved, AvailabilityExceptionChanged,
+  RetryResidentCleanup, AddAvailability, RemoveAvailability,
   AddAvailabilityRule, UpdateAvailabilityRule, RemoveAvailabilityRule, SetAvailabilityException,
   CreateTask, CreateTaskSeries, UpdateTaskSeries, RemoveTaskSeries, SkipTaskOccurrence, DeleteTaskSeriesOccurrences, RemoveTask,
   UpdateDeadline, UpdateInterval, AutoSchedule, WeeklyAutoSchedule, Reset, SetSchedule,

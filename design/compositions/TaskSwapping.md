@@ -31,6 +31,10 @@ TaskSwapping.WithdrawSwap at /swaps/withdraw
 ```
 
 ```computations
+intervalBounds(interval: Interval) : Interval
+  Exposes the start and end of the task interval.
+availabilityCovers(start: DateTime, end: DateTime, legacyPeriods: AvailabilityPeriods, trackedPeriods: AvailabilityPeriods) : AvailabilityResult
+  Checks for full coverage when both sources are combined.
 swapEntries(offered: String, requested: String, proposer: String, recipient: String) : ScheduleEntries
   Returns two schedule entries: the offered task assigned to the recipient and the requested task assigned to the proposer.
 ```

@@ -27,6 +27,7 @@ const householdWorkspace = useHouseholdWorkspace();
 const { current: workspacePage } = householdWorkspace;
 const residentNav = useNav();
 const showHouseholdSetup = ref(false);
+const calendarSelectionActive = ref(false);
 
 const activeTab = computed<AppTab>(() => {
   if (workspacePage.value === "calendar") return "calendar";
@@ -41,6 +42,10 @@ const showingHome = computed(() =>
   !showHouseholdSetup.value && residentNav.isTabScreen.value,
 );
 
+watch(workspacePage, (page) => {
+  if (page !== "calendar") calendarSelectionActive.value = false;
+});
+
 watch([workspacePage, me], () => {
   if (!calendarProofNav.isTabScreen.value && (workspacePage.value !== "calendar" || !me.value)) {
     calendarProofNav.switchTab("calendar");
@@ -49,6 +54,7 @@ watch([workspacePage, me], () => {
 
 watch(household, (_, previous) => {
   showHouseholdSetup.value = false;
+  calendarSelectionActive.value = false;
   residentNav.switchTab("tasks");
   calendarProofNav.switchTab("calendar");
   if (previous && workspacePage.value) householdWorkspace.close({ replace: true });
@@ -96,7 +102,12 @@ function openTab(tab: AppTab) {
       />
     </div>
     <template v-else-if="workspacePage">
-      <HouseholdWorkspace v-show="!showingCalendarProof" :key="household" :tab="workspacePage" />
+      <HouseholdWorkspace
+        v-show="!showingCalendarProof"
+        :key="household"
+        :tab="workspacePage"
+        @selection-active="calendarSelectionActive = $event"
+      />
       <ResidentApp v-if="showingCalendarProof" calendar-proof />
     </template>
     <main v-else-if="showingHome" :key="household" class="resident rs-cork">
@@ -128,7 +139,12 @@ function openTab(tab: AppTab) {
       </div>
     </main>
     <ResidentApp v-else :key="household" :can-view-household-availability="isOverseer" />
-    <TabBar :active="activeTab" :has-household="Boolean(selected)" @navigate="openTab" />
+    <TabBar
+      :active="activeTab"
+      :has-household="Boolean(selected)"
+      :selection-emphasis="calendarSelectionActive && workspacePage === 'calendar'"
+      @navigate="openTab"
+    />
   </div>
 </template>
 

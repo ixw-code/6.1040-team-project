@@ -26,8 +26,42 @@ Defined in [Authenticating](../design/concepts/Authenticating.md), line 1.
 
 #### Instances
 
-- `Authenticating` — instance of `Authenticating` — [Shift Happens Application Types](../design/types.md), line 49.
-  - `User` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 50.
+- `Authenticating` — instance of `Authenticating` — [Shift Happens Application Types](../design/types.md), line 54.
+  - `User` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 55.
+
+### AvailabilityTracking
+
+Defined in [AvailabilityTracking](../design/concepts/AvailabilityTracking.md), line 1.
+
+#### Actions
+
+- `add(group: Group, person: Person, kind: AvailabilityKind, recurrence: Recurrence, firstDate: LocalDate, throughDate?: LocalDate, startTime: LocalTime, endTime: LocalTime, endDayOffset: Number, timeZone: String) : returns (rule: AvailabilityRule)`
+  - Refuses `AVAILABILITY_RULE_INVALID`: Availability rule fields are invalid.
+- `update(group: Group, person: Person, rule: AvailabilityRule, kind: AvailabilityKind, recurrence: Recurrence, firstDate: LocalDate, throughDate?: LocalDate, startTime: LocalTime, endTime: LocalTime, endDayOffset: Number, timeZone: String) : returns (rule: AvailabilityRule)`
+  - Refuses `AVAILABILITY_NOT_FOUND`: There is no such availability rule.
+  - Refuses `AVAILABILITY_RULE_INVALID`: Availability rule fields are invalid.
+- `remove(group: Group, person: Person, rule: AvailabilityRule) : returns (rule: AvailabilityRule)`
+  - Refuses `AVAILABILITY_NOT_FOUND`: There is no such availability rule.
+- `setException(group: Group, person: Person, rule: AvailabilityRule, date: LocalDate, removed?: Flag, kind?: AvailabilityKind, startTime?: LocalTime, endTime?: LocalTime, endDayOffset?: Number) : returns (rule: AvailabilityRule, date: LocalDate)`
+  - Refuses `AVAILABILITY_NOT_FOUND`: There is no such availability occurrence.
+- `removePerson(group: Group, person: Person) : returns (person: Person, removed: Number)`
+
+#### Queries
+
+- `_rules(group: Group, person: Person) : many (rule: AvailabilityRule, person: Person, kind: AvailabilityKind, recurrence: Recurrence, firstDate: LocalDate, throughDate?: LocalDate, startTime: LocalTime, endTime: LocalTime, endDayOffset: Number, timeZone: String, exceptions: AvailabilityExceptionSet)`
+- `_windowRows(group: Group, person: Person, from: DateTime, until: DateTime) : one (rows: AvailabilityWindow)`
+- `_window(group: Group, person: Person, from: DateTime, until: DateTime) : many (availability: Availability, person: Person, rule: AvailabilityRule, occurrenceDate: LocalDate, kind: AvailabilityKind, recurrence: Recurrence, firstDate: LocalDate, throughDate?: LocalDate, startTime: LocalTime, endTime: LocalTime, endDayOffset: Number, timeZone: String, exceptions: AvailabilityExceptionSet, interval: Interval)`
+- `_availabilityPeriods(group: Group, person: Person, from: DateTime, until: DateTime) : one (periods: AvailabilityPeriodSet)`
+- `_availabilityPeriodsForGroup(group: Group, from: DateTime, until: DateTime) : one (periods: GroupAvailabilityPeriodSet)`
+- `_effectiveAvailability(group: Group, person: Person, from: DateTime, until: DateTime) : many (interval: Interval)`
+- `_isAvailable(group: Group, person: Person, interval: Interval) : one (available: Flag)`
+- `_hasAvailability(group: Group) : one (available: Flag)`
+
+#### Instances
+
+- `AvailabilityTracking` — instance of `AvailabilityTracking` — [Shift Happens Application Types](../design/types.md), line 27.
+  - `Group` is `HouseholdManaging.Household` — [Shift Happens Application Types](../design/types.md), line 28.
+  - `Person` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 29.
 
 ### ChoreCataloguing
 
@@ -89,10 +123,10 @@ Defined in [ChorePreferring](../design/concepts/ChorePreferring.md), line 1.
 
 #### Instances
 
-- `ChorePreferring` — instance of `ChorePreferring` — [Shift Happens Application Types](../design/types.md), line 26.
-  - `Group` is `HouseholdManaging.Household` — [Shift Happens Application Types](../design/types.md), line 27.
-  - `Item` is `ChoreCataloguing.Chore` — [Shift Happens Application Types](../design/types.md), line 29.
-  - `Person` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 28.
+- `ChorePreferring` — instance of `ChorePreferring` — [Shift Happens Application Types](../design/types.md), line 31.
+  - `Group` is `HouseholdManaging.Household` — [Shift Happens Application Types](../design/types.md), line 32.
+  - `Item` is `ChoreCataloguing.Chore` — [Shift Happens Application Types](../design/types.md), line 34.
+  - `Person` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 33.
 
 ### HouseholdManaging
 
@@ -177,11 +211,11 @@ Defined in [PhotoChecking](../design/concepts/PhotoChecking.md), line 1.
 
 #### Instances
 
-- `PhotoChecking` — instance of `PhotoChecking` — [Shift Happens Application Types](../design/types.md), line 41.
-  - `Person` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 42.
-  - `Photo` is `PhotoReference` — [Shift Happens Application Types](../design/types.md), line 44.
-  - `Reviewer` is `ReviewerIdentity` — [Shift Happens Application Types](../design/types.md), line 45.
-  - `Subject` is `TaskScheduling.Task` — [Shift Happens Application Types](../design/types.md), line 43.
+- `PhotoChecking` — instance of `PhotoChecking` — [Shift Happens Application Types](../design/types.md), line 46.
+  - `Person` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 47.
+  - `Photo` is `PhotoReference` — [Shift Happens Application Types](../design/types.md), line 49.
+  - `Reviewer` is `ReviewerIdentity` — [Shift Happens Application Types](../design/types.md), line 50.
+  - `Subject` is `TaskScheduling.Task` — [Shift Happens Application Types](../design/types.md), line 48.
 
 ### Ranking
 
@@ -198,10 +232,10 @@ Defined in [Ranking](../design/concepts/Ranking.md), line 1.
 
 #### Instances
 
-- `Ranking` — instance of `Ranking` — [Shift Happens Application Types](../design/types.md), line 36.
-  - `Contribution` is `TaskScheduling.Task` — [Shift Happens Application Types](../design/types.md), line 39.
-  - `Group` is `HouseholdManaging.Household` — [Shift Happens Application Types](../design/types.md), line 37.
-  - `Person` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 38.
+- `Ranking` — instance of `Ranking` — [Shift Happens Application Types](../design/types.md), line 41.
+  - `Contribution` is `TaskScheduling.Task` — [Shift Happens Application Types](../design/types.md), line 44.
+  - `Group` is `HouseholdManaging.Household` — [Shift Happens Application Types](../design/types.md), line 42.
+  - `Person` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 43.
 
 ### Registering
 
@@ -220,7 +254,7 @@ Defined in [Registering](../design/concepts/Registering.md), line 1.
 
 #### Instances
 
-- `Registering` — instance of `Registering` — [Shift Happens Application Types](../design/types.md), line 47.
+- `Registering` — instance of `Registering` — [Shift Happens Application Types](../design/types.md), line 52.
 
 ### Sessioning
 
@@ -236,8 +270,8 @@ Defined in [Sessioning](../design/concepts/Sessioning.md), line 1.
 
 #### Instances
 
-- `Sessioning` — instance of `Sessioning` — [Shift Happens Application Types](../design/types.md), line 52.
-  - `Subject` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 53.
+- `Sessioning` — instance of `Sessioning` — [Shift Happens Application Types](../design/types.md), line 57.
+  - `Subject` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 58.
 
 ### TaskScheduling
 
@@ -287,10 +321,11 @@ Defined in [TaskScheduling](../design/concepts/TaskScheduling.md), line 1.
   - Refuses `TASK_STATUS_CONFLICT`: This occurrence cannot be skipped.
 - `generateTaskOccurrences(group: Group, from: DateTime, until: DateTime) : returns (created: TaskSet, existing: TaskSet, skipped: StringSet)`
   - Refuses `SCHEDULE_WINDOW_INVALID`: The period must end after it starts.
-- `autoSchedule(group: Group, from: DateTime, until: DateTime, people: PersonSet, preferences: PreferenceSet, onlyUnassigned: Flag) : returns (scheduled: ScheduledTaskSet, unassigned: TaskSet)`
+- `recheckAutoAssignments(group: Group, person: Person, from: DateTime, until: DateTime, availability: AvailabilityCoverageSet) : returns (freed: TaskSet)`
+- `autoSchedule(group: Group, from: DateTime, until: DateTime, people: PersonSet, preferences: PreferenceSet, onlyUnassigned: Flag, availability?: AvailabilityCoverageSet) : returns (scheduled: ScheduledTaskSet, unassigned: TaskSet)`
   - Refuses `SCHEDULE_WINDOW_INVALID`: The period must end after it starts.
   - Refuses `PREFERENCES_INVALID`: The supplied preferences are invalid.
-- `setSchedule(group: Group, entries: ScheduleEntrySet) : returns (entries: ScheduleEntrySet)`
+- `setSchedule(group: Group, entries: ScheduleEntrySet, eligible?: EligibleAssignmentSet) : returns (entries: ScheduleEntrySet)`
   - Refuses `TASK_NOT_FOUND`: One of these tasks is not on this schedule.
   - Refuses `TASK_STATUS_CONFLICT`: A completed task cannot be reassigned.
   - Refuses `TASK_INTERVAL_INVALID`: Task must have a scheduled interval before assignment.
@@ -320,6 +355,10 @@ Defined in [TaskScheduling](../design/concepts/TaskScheduling.md), line 1.
 - `_completedInInterval(group: Group, from: DateTime, until: DateTime) : many (task: Task, completedBy: Person, completedAt: DateTime, status: Status)`
 - `_availability(group: Group, person: Person) : many (availability: Availability, interval: Interval)`
 - `_availabilityWindow(group: Group, person: Person, from: DateTime, until: DateTime) : many (availability: Availability, person: Person, kind: AvailabilityKind, interval: Interval, rule?: AvailabilityRule, occurrenceDate?: LocalDate)`
+- `_availabilityPeriods(group: Group, person: Person, from: DateTime, until: DateTime) : one (periods: AvailabilityPeriodSet)`
+- `_availabilityRead(group: Group, person: Person, from: DateTime, until: DateTime) : one (availability: LegacyAvailabilityWindowRows, rules: LegacyAvailabilityRuleRows)`
+- `_assignmentTasks(group: Group) : one (tasks: TaskScheduleRows)`
+- `_assignmentSnapshot(group: Group, from: DateTime, until: DateTime) : one (tasks: TaskScheduleRows, periods: GroupAvailabilityPeriodSet)`
 - `_availabilityRules(group: Group, person: Person, from: DateTime, until: DateTime) : many (rule: AvailabilityRule, person: Person, kind: AvailabilityKind, recurrence: Recurrence, firstDate: LocalDate, throughDate?: LocalDate, startTime: LocalTime, endTime: LocalTime, endDayOffset: Number, timeZone: String, exceptions: AvailabilityExceptionSet, occurrenceDate: LocalDate, interval: Interval)`
 - `_effectiveAvailability(group: Group, person: Person, from: DateTime, until: DateTime) : many (interval: Interval)`
 - `_taskSeries(group: Group) : many (rule: TaskSeries, item: Item, category: Category, weight: Number, firstDate: LocalDate, throughDate: LocalDate, timeZone: String, interval?: LocalTimeTemplate, deadline?: LocalDeadlineTemplate, defaultAssignee?: Person, skippedDates: StringSet, active: Flag)`
@@ -331,10 +370,11 @@ Defined in [TaskScheduling](../design/concepts/TaskScheduling.md), line 1.
 #### Instances
 
 - `TaskScheduling` — instance of `TaskScheduling` — [Shift Happens Application Types](../design/types.md), line 20.
-  - `Category` is `HouseholdManaging.Category` — [Shift Happens Application Types](../design/types.md), line 23.
-  - `Group` is `HouseholdManaging.Household` — [Shift Happens Application Types](../design/types.md), line 22.
-  - `Item` is `ChoreCataloguing.Chore` — [Shift Happens Application Types](../design/types.md), line 24.
-  - `Person` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 21.
+  - `AvailabilityRule` is `AvailabilityTracking.AvailabilityRule` — [Shift Happens Application Types](../design/types.md), line 21.
+  - `Category` is `HouseholdManaging.Category` — [Shift Happens Application Types](../design/types.md), line 24.
+  - `Group` is `HouseholdManaging.Household` — [Shift Happens Application Types](../design/types.md), line 23.
+  - `Item` is `ChoreCataloguing.Chore` — [Shift Happens Application Types](../design/types.md), line 25.
+  - `Person` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 22.
 
 ### Trading
 
@@ -362,10 +402,10 @@ Defined in [Trading](../design/concepts/Trading.md), line 1.
 
 #### Instances
 
-- `Trading` — instance of `Trading` — [Shift Happens Application Types](../design/types.md), line 31.
-  - `Group` is `HouseholdManaging.Household` — [Shift Happens Application Types](../design/types.md), line 32.
-  - `Item` is `TaskScheduling.Task` — [Shift Happens Application Types](../design/types.md), line 34.
-  - `Person` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 33.
+- `Trading` — instance of `Trading` — [Shift Happens Application Types](../design/types.md), line 36.
+  - `Group` is `HouseholdManaging.Household` — [Shift Happens Application Types](../design/types.md), line 37.
+  - `Item` is `TaskScheduling.Task` — [Shift Happens Application Types](../design/types.md), line 39.
+  - `Person` is `Registering.User` — [Shift Happens Application Types](../design/types.md), line 38.
 
 ## Application types
 
@@ -376,13 +416,23 @@ Concrete types:
 
 ## Computations
 
-- `activeChorePreferences(people: ResidentRows, items: ItemSet, choices: ChoiceRows) : PreferenceSet` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 133.
-- `assignmentDate(value: String) : DateTime` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 125.
-- `assignmentInterval(value: IntervalInput) : Interval` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 127.
-- `assignmentPeople(entries: ScheduleEntries) : People` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 129.
+- `activeChorePreferences(people: ResidentRows, items: ItemSet, choices: ChoiceRows) : PreferenceSet` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 152.
+- `assignmentDate(value: String) : DateTime` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 134.
+- `assignmentInterval(value: IntervalInput) : Interval` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 136.
+- `assignmentPeople(entries: ScheduleEntries) : People` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 138.
+- `assignmentWindow(entries: ScheduleEntries, tasks: TaskRows) : Window` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 142.
+- `autoAssignmentWindow(tasks: TaskRows, person: Person) : Window` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 128.
+- `availabilityCovers(start: DateTime, end: DateTime, legacyPeriods: AvailabilityPeriods, trackedPeriods: AvailabilityPeriods) : AvailabilityResult` — [TaskSwapping](../design/compositions/TaskSwapping.md), line 36.
+- `combineAvailabilityWindow(legacyAvailability: AvailabilityRows, legacyRules: RuleRows, trackedRules: RuleRows) : AvailabilityWindow` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 150.
+- `effectiveAvailability(legacyPeriods: AvailabilityPeriods, trackedPeriods: AvailabilityPeriods, from: DateTime, until: DateTime) : AvailabilityRows` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 144.
+- `eligibleAssignmentRows(entries: ScheduleEntries, tasks: TaskRows, legacyPeriods: AvailabilityPeriods, trackedPeriods: AvailabilityPeriods, from: DateTime, until: DateTime) : EligibleRows` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 146.
 - `evidenceInstructions(requirements?: Requirements, references?: Photos) : EvidenceInstructions` — [Completion Checking](../design/compositions/CompletionChecking.md), line 70.
-- `matchesPersonalTask(person: String, assignee?: String, completedBy?: String, mode: String) : TaskMatch` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 131.
-- `swapEntries(offered: String, requested: String, proposer: String, recipient: String) : ScheduleEntries` — [TaskSwapping](../design/compositions/TaskSwapping.md), line 34.
+- `intervalBounds(interval: Interval) : Interval` — [TaskSwapping](../design/compositions/TaskSwapping.md), line 34.
+- `matchesPersonalTask(person: String, assignee?: String, completedBy?: String, mode: String) : TaskMatch` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 140.
+- `optionalAssignee(person: String) : People` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 130.
+- `optionalLocalDate(value: String) : String` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 132.
+- `scheduleCoverage(people: ResidentRows, legacyPeriods: AvailabilityPeriods, trackedPeriods: AvailabilityPeriods, from: DateTime, until: DateTime) : AvailabilityRows` — [Chore Assignments](../design/compositions/ChoreAssignments.md), line 148.
+- `swapEntries(offered: String, requested: String, proposer: String, recipient: String) : ScheduleEntries` — [TaskSwapping](../design/compositions/TaskSwapping.md), line 38.
 
 ## Views
 
@@ -423,6 +473,18 @@ Authored path: `CompletionChecking.CanSubmit`.
     TaskScheduling._completionContext (task) has (assignee: person, completion: "INCOMPLETE", group, item)
     HouseholdManaging._residents (household: group) has (person)
     PhotoChecking._ownedUpload (person, photo)
+```
+
+### (person) has availability coverage for (task) in (household)
+
+```view
+(person) has availability coverage for (task) in (household) — inputs (person, task, household); outputs (); bindings (interval, start, end, legacyPeriods, trackedPeriods)
+  where
+    TaskScheduling._get (task) has (group: household, interval)
+    (end, start) is intervalBounds (interval)
+    TaskScheduling._availabilityPeriods (from: start, group: household, person, until: end) has (periods: legacyPeriods)
+    AvailabilityTracking._availabilityPeriods (from: start, group: household, person, until: end) has (periods: trackedPeriods)
+    (available: true) is availabilityCovers (end, legacyPeriods, start, trackedPeriods)
 ```
 
 ### (person) holds the open (task) in (household)
@@ -591,47 +653,6 @@ Former "availability for (person) in (household)" — inputs (household, person)
   each TaskScheduling._availability (group: household, person) has (availability, interval)
     form a record of
       availability
-      interval
-```
-
-### availability periods for (person) in (household) from (from) until (until)
-
-```former
-Former "availability periods for (person) in (household) from (from) until (until)" — inputs (household, person, from, until); bindings (availability, kind, interval); promises exactly one record — forms:
-  each TaskScheduling._availabilityWindow (from, group: household, person, until) has (availability, interval, kind, person)
-    form a record of
-      availability
-      interval
-      kind
-      person
-```
-
-### availability rule occurrences for (person) in (household) from (from) until (until)
-
-```former
-Former "availability rule occurrences for (person) in (household) from (from) until (until)" — inputs (household, person, from, until); bindings (rule, kind, recurrence, firstDate, throughDate, startTime, endTime, endDayOffset, timeZone, exceptions, occurrenceDate, interval); promises exactly one record — forms:
-  each TaskScheduling._availabilityRules (from, group: household, person, until) has (endDayOffset, endTime, exceptions, firstDate, interval, kind, occurrenceDate, recurrence, rule, startTime, throughDate, timeZone)
-    form a record of
-      endDayOffset
-      endTime
-      exceptions
-      firstDate
-      interval
-      kind
-      occurrenceDate
-      recurrence
-      rule
-      startTime
-      throughDate
-      timeZone
-```
-
-### effective availability for (person) in (household) from (from) until (until)
-
-```former
-Former "effective availability for (person) in (household) from (from) until (until)" — inputs (household, person, from, until); bindings (interval); promises exactly one record — forms:
-  each TaskScheduling._effectiveAvailability (from, group: household, person, until) has (interval)
-    form a record of
       interval
 ```
 
@@ -834,7 +855,7 @@ Former "the scheduling overview of (household)" — inputs (household); bindings
 ### the swap card for (task) in (household) at (asOf)
 
 Authored path: `TaskSwapping.SwapTask`.
-- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 40.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 44.
 
 ```former
 Former "the swap card for (task) in (household) at (asOf)" — inputs (task, household, asOf); bindings (item, interval, deadline, status, name); promises at most one record — forms:
@@ -854,7 +875,7 @@ Former "the swap card for (task) in (household) at (asOf)" — inputs (task, hou
 ### the swap (offer) in (household) at (asOf)
 
 Authored path: `TaskSwapping.SwapDetails`.
-- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 40.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 44.
 
 ```former
 Former "the swap (offer) in (household) at (asOf)" — inputs (offer, household, asOf); bindings (proposer, recipient, offered, requested, status, createdAt, resolvedAt); promises exactly one record — forms:
@@ -874,7 +895,7 @@ Former "the swap (offer) in (household) at (asOf)" — inputs (offer, household,
 ### the swaps of (person) in (household) at (asOf)
 
 Authored path: `TaskSwapping.MySwaps`.
-- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 40.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 44.
 
 ```former
 Former "the swaps of (person) in (household) at (asOf)" — inputs (person, household, asOf); bindings (offer); promises exactly one record — forms:
@@ -1001,8 +1022,9 @@ where
   earlier, RequestBoundary.request (endDayOffset, endTime, firstDate, household, kind, path: "/assignments/availability/rules/add", person, recurrence, requestId, session, startTime, throughDate, timeZone)
   view "(requester) may set availability for (person) in (household)" with (household, person, requester)
   HouseholdManaging._residents (household) has (person)
+  endDate is optionalLocalDate (value: throughDate)
 then
-  TaskScheduling.addAvailabilityRule (endDayOffset, endTime, firstDate, group: household, kind, person, recurrence, startTime, throughDate, timeZone)
+  AvailabilityTracking.add (endDayOffset, endTime, firstDate, group: household, kind, person, recurrence, startTime, throughDate: endDate, timeZone)
 ```
 
 ### ChoreAssignments.AddAvailabilityRule:addedRule#3
@@ -1012,11 +1034,11 @@ Authored path: `ChoreAssignments.AddAvailabilityRule`.
 - Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 34.
 
 ```reaction
-when TaskScheduling.addAvailabilityRule (endDayOffset, endTime, firstDate, group: household, kind, person, recurrence, startTime, throughDate, timeZone, freed, rule), asked by ChoreAssignments.AddAvailabilityRule:addedRule#2
+when AvailabilityTracking.add (endDayOffset, endTime, firstDate, group: household, kind, person, recurrence, startTime, throughDate: endDate, timeZone, rule), asked by ChoreAssignments.AddAvailabilityRule:addedRule#2
 where
   earlier, RequestBoundary.request (endDayOffset, endTime, firstDate, household, kind, path: "/assignments/availability/rules/add", person, recurrence, requestId, session, startTime, throughDate, timeZone)
 then
-  RequestBoundary.respond (freed, requestId, rule)
+  RequestBoundary.respond (freed: [], requestId, rule)
 ```
 
 ### ChoreAssignments.AddAvailabilityRule:denied#2
@@ -1095,6 +1117,24 @@ then
   RequestBoundary.respond (error: "ACCESS_DENIED", requestId)
 ```
 
+### ChoreAssignments.AutoSchedule:invalidWindow#2
+
+Authored path: `ChoreAssignments.AutoSchedule`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 68.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 75.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.AutoSchedule
+where
+  earlier, RequestBoundary.request (from, household, onlyUnassigned, path: "/assignments/auto-schedule", requestId, session, until)
+  view "(requester) oversees (household)" with (household, requester)
+  fromDate is assignmentDate (value: from)
+  untilDate is assignmentDate (value: until)
+  fromDate is at least untilDate
+then
+  RequestBoundary.respond (error: "SCHEDULE_WINDOW_INVALID", requestId)
+```
+
 ### ChoreAssignments.AutoSchedule:missingHousehold#2
 
 Authored path: `ChoreAssignments.AutoSchedule`.
@@ -1123,12 +1163,16 @@ where
   view "(requester) oversees (household)" with (household, requester)
   fromDate is assignmentDate (value: from)
   untilDate is assignmentDate (value: until)
+  fromDate is less than untilDate
   HouseholdManaging._eligiblePeople (household) has (people)
   ChoreCataloguing._items (group: household) has (items)
   ChorePreferring._savedChoices (group: household) has (choices)
   preferences is activeChorePreferences (choices, items, people)
+  TaskScheduling._assignmentSnapshot (from: fromDate, group: household, until: untilDate) has (periods: legacyPeriods)
+  AvailabilityTracking._availabilityPeriodsForGroup (from: fromDate, group: household, until: untilDate) has (periods: trackedPeriods)
+  availability is scheduleCoverage (from: fromDate, legacyPeriods, people, trackedPeriods, until: untilDate)
 then
-  TaskScheduling.autoSchedule (from: fromDate, group: household, onlyUnassigned, people, preferences, until: untilDate)
+  TaskScheduling.autoSchedule (availability, from: fromDate, group: household, onlyUnassigned, people, preferences, until: untilDate)
 ```
 
 ### ChoreAssignments.AutoSchedule:scheduled#3
@@ -1138,11 +1182,79 @@ Authored path: `ChoreAssignments.AutoSchedule`.
 - Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 75.
 
 ```reaction
-when TaskScheduling.autoSchedule (from: fromDate, group: household, onlyUnassigned, people, preferences, until: untilDate, scheduled, unassigned), asked by ChoreAssignments.AutoSchedule:scheduled#2
+when TaskScheduling.autoSchedule (availability, from: fromDate, group: household, onlyUnassigned, people, preferences, until: untilDate, scheduled, unassigned), asked by ChoreAssignments.AutoSchedule:scheduled#2
 where
   earlier, RequestBoundary.request (from, household, onlyUnassigned, path: "/assignments/auto-schedule", requestId, session, until)
 then
   RequestBoundary.respond (requestId, scheduled, unassigned)
+```
+
+### ChoreAssignments.AvailabilityAdded
+
+Authored path: `ChoreAssignments.AvailabilityAdded`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 119.
+
+```reaction
+when AvailabilityTracking.add (group, person)
+where
+  TaskScheduling._assignmentTasks (group) has (tasks)
+  (from, until) is autoAssignmentWindow (person, tasks)
+  TaskScheduling._availabilityPeriods (from, group, person, until) has (periods: legacyPeriods)
+  AvailabilityTracking._availabilityPeriods (from, group, person, until) has (periods: trackedPeriods)
+  coverage is effectiveAvailability (from, legacyPeriods, trackedPeriods, until)
+then
+  TaskScheduling.recheckAutoAssignments (availability: coverage, from, group, person, until)
+```
+
+### ChoreAssignments.AvailabilityExceptionChanged
+
+Authored path: `ChoreAssignments.AvailabilityExceptionChanged`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 119.
+
+```reaction
+when AvailabilityTracking.setException (group, person)
+where
+  TaskScheduling._assignmentTasks (group) has (tasks)
+  (from, until) is autoAssignmentWindow (person, tasks)
+  TaskScheduling._availabilityPeriods (from, group, person, until) has (periods: legacyPeriods)
+  AvailabilityTracking._availabilityPeriods (from, group, person, until) has (periods: trackedPeriods)
+  coverage is effectiveAvailability (from, legacyPeriods, trackedPeriods, until)
+then
+  TaskScheduling.recheckAutoAssignments (availability: coverage, from, group, person, until)
+```
+
+### ChoreAssignments.AvailabilityRemoved
+
+Authored path: `ChoreAssignments.AvailabilityRemoved`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 119.
+
+```reaction
+when AvailabilityTracking.remove (group, person)
+where
+  TaskScheduling._assignmentTasks (group) has (tasks)
+  (from, until) is autoAssignmentWindow (person, tasks)
+  TaskScheduling._availabilityPeriods (from, group, person, until) has (periods: legacyPeriods)
+  AvailabilityTracking._availabilityPeriods (from, group, person, until) has (periods: trackedPeriods)
+  coverage is effectiveAvailability (from, legacyPeriods, trackedPeriods, until)
+then
+  TaskScheduling.recheckAutoAssignments (availability: coverage, from, group, person, until)
+```
+
+### ChoreAssignments.AvailabilityUpdated
+
+Authored path: `ChoreAssignments.AvailabilityUpdated`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 119.
+
+```reaction
+when AvailabilityTracking.update (group, person)
+where
+  TaskScheduling._assignmentTasks (group) has (tasks)
+  (from, until) is autoAssignmentWindow (person, tasks)
+  TaskScheduling._availabilityPeriods (from, group, person, until) has (periods: legacyPeriods)
+  AvailabilityTracking._availabilityPeriods (from, group, person, until) has (periods: trackedPeriods)
+  coverage is effectiveAvailability (from, legacyPeriods, trackedPeriods, until)
+then
+  TaskScheduling.recheckAutoAssignments (availability: coverage, from, group, person, until)
 ```
 
 ### ChoreAssignments.CreateTask
@@ -1260,7 +1372,8 @@ where
   earlier, RequestBoundary.request (chore, deadline, defaultAssignee, firstDate, household, interval, path: "/assignments/tasks/series/add", requestId, session, throughDate, timeZone)
   view "(requester) oversees (household)" with (household, requester)
   view "(chore) has a valid category in (household)" with (chore, household) has (category, difficulty: weight)
-  HouseholdManaging._residents (household) has (person: defaultAssignee)
+  people is optionalAssignee (person: defaultAssignee)
+  HouseholdManaging._allResidents (household, people) has (all: true)
 then
   TaskScheduling.createTaskSeries (category, deadline, defaultAssignee, firstDate, group: household, interval, item: chore, throughDate, timeZone, weight)
 ```
@@ -1306,7 +1419,8 @@ when Sessioning.use (session, subject: requester), asked by ChoreAssignments.Cre
 where
   earlier, RequestBoundary.request (chore, deadline, defaultAssignee, firstDate, household, interval, path: "/assignments/tasks/series/add", requestId, session, throughDate, timeZone)
   view "(requester) oversees (household)" with (household, requester)
-  no HouseholdManaging._residents (household) has (person: defaultAssignee)
+  people is optionalAssignee (person: defaultAssignee)
+  HouseholdManaging._allResidents (household, people) has (all: false)
 then
   RequestBoundary.respond (error: "NOT_FOUND", requestId)
 ```
@@ -1584,8 +1698,11 @@ where
   fromDate is assignmentDate (value: from)
   untilDate is assignmentDate (value: until)
   fromDate is less than untilDate
+  TaskScheduling._availabilityRead (from: fromDate, group: household, person, until: untilDate) has (availability: legacyAvailability, rules: legacyRules)
+  AvailabilityTracking._windowRows (from: fromDate, group: household, person, until: untilDate) has (rows: trackedRules)
+  (availability, rules) is combineAvailabilityWindow (legacyAvailability, legacyRules, trackedRules)
 then
-  RequestBoundary.respond (availability: former "availability periods for (person) in (household) from (from) until (until)" with (from: fromDate, household, person, until: untilDate), requestId, rules: former "availability rule occurrences for (person) in (household) from (from) until (until)" with (from: fromDate, household, person, until: untilDate))
+  RequestBoundary.respond (availability, requestId, rules)
 ```
 
 ### ChoreAssignments.GetEffectiveAvailability
@@ -1631,8 +1748,11 @@ where
   fromDate is assignmentDate (value: from)
   untilDate is assignmentDate (value: until)
   fromDate is less than untilDate
+  TaskScheduling._availabilityPeriods (from: fromDate, group: household, person, until: untilDate) has (periods: legacyPeriods)
+  AvailabilityTracking._availabilityPeriods (from: fromDate, group: household, person, until: untilDate) has (periods: trackedPeriods)
+  intervals is effectiveAvailability (from: fromDate, legacyPeriods, trackedPeriods, until: untilDate)
 then
-  RequestBoundary.respond (intervals: former "effective availability for (person) in (household) from (from) until (until)" with (from: fromDate, household, person, until: untilDate), requestId)
+  RequestBoundary.respond (intervals, requestId)
 ```
 
 ### ChoreAssignments.GetEffectiveAvailability:invalidWindow#2
@@ -2101,6 +2221,37 @@ then
   Sessioning.use (session)
 ```
 
+### ChoreAssignments.RemoveAvailabilityRule:changedLegacyRule#2
+
+Authored path: `ChoreAssignments.RemoveAvailabilityRule`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 36.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.RemoveAvailabilityRule
+where
+  earlier, RequestBoundary.request (household, path: "/assignments/availability/rules/remove", person, requestId, rule, session)
+  view "(requester) may set availability for (person) in (household)" with (household, person, requester)
+  HouseholdManaging._residents (household) has (person)
+  no AvailabilityTracking._rules (group: household, person) has (rule)
+then
+  TaskScheduling.removeAvailabilityRule (group: household, person, rule)
+```
+
+### ChoreAssignments.RemoveAvailabilityRule:changedLegacyRule#3
+
+Authored path: `ChoreAssignments.RemoveAvailabilityRule`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 36.
+
+```reaction
+when TaskScheduling.removeAvailabilityRule (group: household, person, rule, freed), asked by ChoreAssignments.RemoveAvailabilityRule:changedLegacyRule#2
+where
+  earlier, RequestBoundary.request (household, path: "/assignments/availability/rules/remove", person, requestId, rule, session)
+then
+  RequestBoundary.respond (freed, requestId)
+```
+
 ### ChoreAssignments.RemoveAvailabilityRule:denied#2
 
 Authored path: `ChoreAssignments.RemoveAvailabilityRule`.
@@ -2161,8 +2312,9 @@ where
   earlier, RequestBoundary.request (household, path: "/assignments/availability/rules/remove", person, requestId, rule, session)
   view "(requester) may set availability for (person) in (household)" with (household, person, requester)
   HouseholdManaging._residents (household) has (person)
+  AvailabilityTracking._rules (group: household, person) has (rule)
 then
-  TaskScheduling.removeAvailabilityRule (group: household, person, rule)
+  AvailabilityTracking.remove (group: household, person, rule)
 ```
 
 ### ChoreAssignments.RemoveAvailabilityRule:removedRule#3
@@ -2172,11 +2324,11 @@ Authored path: `ChoreAssignments.RemoveAvailabilityRule`.
 - Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 36.
 
 ```reaction
-when TaskScheduling.removeAvailabilityRule (group: household, person, rule, freed), asked by ChoreAssignments.RemoveAvailabilityRule:removedRule#2
+when AvailabilityTracking.remove (group: household, person, rule), asked by ChoreAssignments.RemoveAvailabilityRule:removedRule#2
 where
   earlier, RequestBoundary.request (household, path: "/assignments/availability/rules/remove", person, requestId, rule, session)
 then
-  RequestBoundary.respond (freed, requestId)
+  RequestBoundary.respond (freed: [], requestId)
 ```
 
 ### ChoreAssignments.RemoveTask
@@ -2445,6 +2597,18 @@ then
   TaskScheduling.removePerson (group: household, person)
 ```
 
+### ChoreAssignments.ResidentRemoved#2
+
+Authored path: `ChoreAssignments.ResidentRemoved`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 11.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 23.
+
+```reaction
+when TaskScheduling.removePerson (group: household, person), asked by ChoreAssignments.ResidentRemoved
+then
+  AvailabilityTracking.removePerson (group: household, person)
+```
+
 ### ChoreAssignments.RetryResidentCleanup
 
 Authored path: `ChoreAssignments.RetryResidentCleanup`.
@@ -2497,7 +2661,21 @@ Authored path: `ChoreAssignments.RetryResidentCleanup`.
 
 ```reaction
 when TaskScheduling.removePerson (group: household, person, freed), asked by ChoreAssignments.RetryResidentCleanup:cleaned#3
+then
+  AvailabilityTracking.removePerson (group: household, person)
+```
+
+### ChoreAssignments.RetryResidentCleanup:cleaned#5
+
+Authored path: `ChoreAssignments.RetryResidentCleanup`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 13.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 16.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 23.
+
+```reaction
+when AvailabilityTracking.removePerson (group: household, person), asked by ChoreAssignments.RetryResidentCleanup:cleaned#4
 where
+  earlier, TaskScheduling.removePerson (group: household, person, freed), asked by ChoreAssignments.RetryResidentCleanup:cleaned#3
   earlier, RequestBoundary.request (household, path: "/assignments/residents/cleanup", person, requestId, session)
 then
   RequestBoundary.respond (freed, requestId)
@@ -2565,6 +2743,37 @@ then
   Sessioning.use (session)
 ```
 
+### ChoreAssignments.SetAvailabilityException:changedLegacyRule#2
+
+Authored path: `ChoreAssignments.SetAvailabilityException`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 37.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.SetAvailabilityException
+where
+  earlier, RequestBoundary.request (date, endDayOffset, endTime, household, kind, path: "/assignments/availability/occurrence", person, removed, requestId, rule, session, startTime)
+  view "(requester) may set availability for (person) in (household)" with (household, person, requester)
+  HouseholdManaging._residents (household) has (person)
+  no AvailabilityTracking._rules (group: household, person) has (rule)
+then
+  TaskScheduling.setAvailabilityException (date, endDayOffset, endTime, group: household, kind, person, removed, rule, startTime)
+```
+
+### ChoreAssignments.SetAvailabilityException:changedLegacyRule#3
+
+Authored path: `ChoreAssignments.SetAvailabilityException`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 37.
+
+```reaction
+when TaskScheduling.setAvailabilityException (date, endDayOffset, endTime, group: household, kind, person, removed, rule, startTime, freed), asked by ChoreAssignments.SetAvailabilityException:changedLegacyRule#2
+where
+  earlier, RequestBoundary.request (date, endDayOffset, endTime, household, kind, path: "/assignments/availability/occurrence", person, removed, requestId, rule, session, startTime)
+then
+  RequestBoundary.respond (freed, requestId)
+```
+
 ### ChoreAssignments.SetAvailabilityException:changedOccurrence#2
 
 Authored path: `ChoreAssignments.SetAvailabilityException`.
@@ -2577,8 +2786,9 @@ where
   earlier, RequestBoundary.request (date, endDayOffset, endTime, household, kind, path: "/assignments/availability/occurrence", person, removed, requestId, rule, session, startTime)
   view "(requester) may set availability for (person) in (household)" with (household, person, requester)
   HouseholdManaging._residents (household) has (person)
+  AvailabilityTracking._rules (group: household, person) has (rule)
 then
-  TaskScheduling.setAvailabilityException (date, endDayOffset, endTime, group: household, kind, person, removed, rule, startTime)
+  AvailabilityTracking.setException (date, endDayOffset, endTime, group: household, kind, person, removed, rule, startTime)
 ```
 
 ### ChoreAssignments.SetAvailabilityException:changedOccurrence#3
@@ -2588,11 +2798,11 @@ Authored path: `ChoreAssignments.SetAvailabilityException`.
 - Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 37.
 
 ```reaction
-when TaskScheduling.setAvailabilityException (date, endDayOffset, endTime, group: household, kind, person, removed, rule, startTime, freed), asked by ChoreAssignments.SetAvailabilityException:changedOccurrence#2
+when AvailabilityTracking.setException (date, endDayOffset, endTime, group: household, kind, person, removed, rule, startTime), asked by ChoreAssignments.SetAvailabilityException:changedOccurrence#2
 where
   earlier, RequestBoundary.request (date, endDayOffset, endTime, household, kind, path: "/assignments/availability/occurrence", person, removed, requestId, rule, session, startTime)
 then
-  RequestBoundary.respond (freed, requestId)
+  RequestBoundary.respond (freed: [], requestId)
 ```
 
 ### ChoreAssignments.SetAvailabilityException:denied#2
@@ -2668,8 +2878,13 @@ where
   view "(requester) oversees (household)" with (household, requester)
   people is assignmentPeople (entries)
   HouseholdManaging._allResidents (household, people) has (all: true)
+  TaskScheduling._assignmentTasks (group: household) has (tasks)
+  (from: fromDate, until: untilDate) is assignmentWindow (entries, tasks)
+  TaskScheduling._assignmentSnapshot (from: fromDate, group: household, until: untilDate) has (periods: legacyPeriods)
+  AvailabilityTracking._availabilityPeriodsForGroup (from: fromDate, group: household, until: untilDate) has (periods: trackedPeriods)
+  eligible is eligibleAssignmentRows (entries, from: fromDate, legacyPeriods, tasks, trackedPeriods, until: untilDate)
 then
-  TaskScheduling.setSchedule (entries, group: household)
+  TaskScheduling.setSchedule (eligible, entries, group: household)
 ```
 
 ### ChoreAssignments.SetSchedule:assigned#3
@@ -2679,7 +2894,7 @@ Authored path: `ChoreAssignments.SetSchedule`.
 - Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 89.
 
 ```reaction
-when TaskScheduling.setSchedule (entries, group: household, result.entries: updated), asked by ChoreAssignments.SetSchedule:assigned#2
+when TaskScheduling.setSchedule (eligible, entries, group: household, result.entries: updated), asked by ChoreAssignments.SetSchedule:assigned#2
 where
   earlier, RequestBoundary.request (entries, household, path: "/assignments/set", requestId, session)
 then
@@ -2818,6 +3033,38 @@ then
   Sessioning.use (session)
 ```
 
+### ChoreAssignments.UpdateAvailabilityRule:changedLegacyRule#2
+
+Authored path: `ChoreAssignments.UpdateAvailabilityRule`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 35.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.UpdateAvailabilityRule
+where
+  earlier, RequestBoundary.request (endDayOffset, endTime, firstDate, household, kind, path: "/assignments/availability/rules/update", person, recurrence, requestId, rule, session, startTime, throughDate, timeZone)
+  view "(requester) may set availability for (person) in (household)" with (household, person, requester)
+  HouseholdManaging._residents (household) has (person)
+  no AvailabilityTracking._rules (group: household, person) has (rule)
+  endDate is optionalLocalDate (value: throughDate)
+then
+  TaskScheduling.updateAvailabilityRule (endDayOffset, endTime, firstDate, group: household, kind, person, recurrence, rule, startTime, throughDate: endDate, timeZone)
+```
+
+### ChoreAssignments.UpdateAvailabilityRule:changedLegacyRule#3
+
+Authored path: `ChoreAssignments.UpdateAvailabilityRule`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 21.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 35.
+
+```reaction
+when TaskScheduling.updateAvailabilityRule (endDayOffset, endTime, firstDate, group: household, kind, person, recurrence, rule, startTime, throughDate: endDate, timeZone, freed), asked by ChoreAssignments.UpdateAvailabilityRule:changedLegacyRule#2
+where
+  earlier, RequestBoundary.request (endDayOffset, endTime, firstDate, household, kind, path: "/assignments/availability/rules/update", person, recurrence, requestId, rule, session, startTime, throughDate, timeZone)
+then
+  RequestBoundary.respond (freed, requestId)
+```
+
 ### ChoreAssignments.UpdateAvailabilityRule:denied#2
 
 Authored path: `ChoreAssignments.UpdateAvailabilityRule`.
@@ -2878,8 +3125,10 @@ where
   earlier, RequestBoundary.request (endDayOffset, endTime, firstDate, household, kind, path: "/assignments/availability/rules/update", person, recurrence, requestId, rule, session, startTime, throughDate, timeZone)
   view "(requester) may set availability for (person) in (household)" with (household, person, requester)
   HouseholdManaging._residents (household) has (person)
+  AvailabilityTracking._rules (group: household, person) has (rule)
+  endDate is optionalLocalDate (value: throughDate)
 then
-  TaskScheduling.updateAvailabilityRule (endDayOffset, endTime, firstDate, group: household, kind, person, recurrence, rule, startTime, throughDate, timeZone)
+  AvailabilityTracking.update (endDayOffset, endTime, firstDate, group: household, kind, person, recurrence, rule, startTime, throughDate: endDate, timeZone)
 ```
 
 ### ChoreAssignments.UpdateAvailabilityRule:updatedRule#3
@@ -2889,11 +3138,11 @@ Authored path: `ChoreAssignments.UpdateAvailabilityRule`.
 - Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 35.
 
 ```reaction
-when TaskScheduling.updateAvailabilityRule (endDayOffset, endTime, firstDate, group: household, kind, person, recurrence, rule, startTime, throughDate, timeZone, freed), asked by ChoreAssignments.UpdateAvailabilityRule:updatedRule#2
+when AvailabilityTracking.update (endDayOffset, endTime, firstDate, group: household, kind, person, recurrence, rule, startTime, throughDate: endDate, timeZone), asked by ChoreAssignments.UpdateAvailabilityRule:updatedRule#2
 where
   earlier, RequestBoundary.request (endDayOffset, endTime, firstDate, household, kind, path: "/assignments/availability/rules/update", person, recurrence, requestId, rule, session, startTime, throughDate, timeZone)
 then
-  RequestBoundary.respond (freed, requestId)
+  RequestBoundary.respond (freed: [], requestId)
 ```
 
 ### ChoreAssignments.UpdateDeadline
@@ -3149,7 +3398,8 @@ when Sessioning.use (session, subject: requester), asked by ChoreAssignments.Upd
 where
   earlier, RequestBoundary.request (chore, deadline, defaultAssignee, firstDate, household, interval, path: "/assignments/tasks/series/update", requestId, rule, session, throughDate, timeZone)
   view "(requester) oversees (household)" with (household, requester)
-  no HouseholdManaging._residents (household) has (person: defaultAssignee)
+  people is optionalAssignee (person: defaultAssignee)
+  HouseholdManaging._allResidents (household, people) has (all: false)
 then
   RequestBoundary.respond (error: "NOT_FOUND", requestId)
 ```
@@ -3197,7 +3447,8 @@ where
   earlier, RequestBoundary.request (chore, deadline, defaultAssignee, firstDate, household, interval, path: "/assignments/tasks/series/update", requestId, rule, session, throughDate, timeZone)
   view "(requester) oversees (household)" with (household, requester)
   view "(chore) has a valid category in (household)" with (chore, household) has (category, difficulty: weight)
-  HouseholdManaging._residents (household) has (person: defaultAssignee)
+  people is optionalAssignee (person: defaultAssignee)
+  HouseholdManaging._allResidents (household, people) has (all: true)
 then
   TaskScheduling.updateTaskSeries (category, deadline, defaultAssignee, firstDate, group: household, interval, item: chore, rule, throughDate, timeZone, weight)
 ```
@@ -3244,6 +3495,24 @@ then
   RequestBoundary.respond (error: "ACCESS_DENIED", requestId)
 ```
 
+### ChoreAssignments.WeeklyAutoSchedule:invalidWindow#2
+
+Authored path: `ChoreAssignments.WeeklyAutoSchedule`.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 66.
+- Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 76.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by ChoreAssignments.WeeklyAutoSchedule
+where
+  earlier, RequestBoundary.request (from, household, path: "/assignments/weekly", requestId, session, until)
+  view "(requester) oversees (household)" with (household, requester)
+  fromDate is assignmentDate (value: from)
+  untilDate is assignmentDate (value: until)
+  fromDate is at least untilDate
+then
+  RequestBoundary.respond (error: "SCHEDULE_WINDOW_INVALID", requestId)
+```
+
 ### ChoreAssignments.WeeklyAutoSchedule:missingHousehold#2
 
 Authored path: `ChoreAssignments.WeeklyAutoSchedule`.
@@ -3272,12 +3541,16 @@ where
   view "(requester) oversees (household)" with (household, requester)
   fromDate is assignmentDate (value: from)
   untilDate is assignmentDate (value: until)
+  fromDate is less than untilDate
   HouseholdManaging._eligiblePeople (household) has (people)
   ChoreCataloguing._items (group: household) has (items)
   ChorePreferring._savedChoices (group: household) has (choices)
   preferences is activeChorePreferences (choices, items, people)
+  TaskScheduling._assignmentSnapshot (from: fromDate, group: household, until: untilDate) has (periods: legacyPeriods)
+  AvailabilityTracking._availabilityPeriodsForGroup (from: fromDate, group: household, until: untilDate) has (periods: trackedPeriods)
+  availability is scheduleCoverage (from: fromDate, legacyPeriods, people, trackedPeriods, until: untilDate)
 then
-  TaskScheduling.autoSchedule (from: fromDate, group: household, onlyUnassigned: true, people, preferences, until: untilDate)
+  TaskScheduling.autoSchedule (availability, from: fromDate, group: household, onlyUnassigned: true, people, preferences, until: untilDate)
 ```
 
 ### ChoreAssignments.WeeklyAutoSchedule:scheduled#3
@@ -3287,7 +3560,7 @@ Authored path: `ChoreAssignments.WeeklyAutoSchedule`.
 - Covered by [Chore Assignments](../design/compositions/ChoreAssignments.md), line 76.
 
 ```reaction
-when TaskScheduling.autoSchedule (from: fromDate, group: household, onlyUnassigned: true, people, preferences, until: untilDate, scheduled, unassigned), asked by ChoreAssignments.WeeklyAutoSchedule:scheduled#2
+when TaskScheduling.autoSchedule (availability, from: fromDate, group: household, onlyUnassigned: true, people, preferences, until: untilDate, scheduled, unassigned), asked by ChoreAssignments.WeeklyAutoSchedule:scheduled#2
 where
   earlier, RequestBoundary.request (from, household, path: "/assignments/weekly", requestId, session, until)
 then
@@ -4349,6 +4622,25 @@ then
   RequestBoundary.respond (error: "HOUSEHOLD_IN_USE", requestId)
 ```
 
+### HouseholdManagement.RemoveHousehold:hasTrackedAvailability#2
+
+Authored path: `HouseholdManagement.RemoveHousehold`.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 117.
+- Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 122.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by HouseholdManagement.RemoveHousehold
+where
+  earlier, RequestBoundary.request (household, path: "/households/remove", requestId, session)
+  view "(requester) oversees (household)" with (household, requester)
+  no ChoreCataloguing._chores (group: household, sortByDifficulty: false)
+  no TaskScheduling._tasks (group: household)
+  no TaskScheduling._hasAvailability (group: household) has (available: true)
+  AvailabilityTracking._hasAvailability (group: household) has (available: true)
+then
+  RequestBoundary.respond (error: "HOUSEHOLD_IN_USE", requestId)
+```
+
 ### HouseholdManagement.RemoveHousehold:missingHousehold#2
 
 Authored path: `HouseholdManagement.RemoveHousehold`.
@@ -4378,6 +4670,7 @@ where
   no ChoreCataloguing._chores (group: household, sortByDifficulty: false)
   no TaskScheduling._tasks (group: household)
   no TaskScheduling._hasAvailability (group: household) has (available: true)
+  no AvailabilityTracking._hasAvailability (group: household) has (available: true)
 then
   HouseholdManaging.remove (household)
 ```
@@ -5033,8 +5326,8 @@ where
   view "the terms of the pending (offer) in (household)" with (household, offer) has (offered, proposer, recipient: requester, requested)
   view "(person) holds the open (task) in (household)" with (household, person: proposer, task: offered)
   view "(person) holds the open (task) in (household)" with (household, person: requester, task: requested)
-  TaskScheduling._isAvailable (person: requester, task: offered) has (available: true)
-  TaskScheduling._isAvailable (person: proposer, task: requested) has (available: true)
+  view "(person) has availability coverage for (task) in (household)" with (household, person: requester, task: offered)
+  view "(person) has availability coverage for (task) in (household)" with (household, person: proposer, task: requested)
   entries is swapEntries (offered, proposer, recipient: requester, requested)
 then
   TaskScheduling.setSchedule (entries, group: household)
@@ -5163,8 +5456,8 @@ where
   view "the terms of the pending (offer) in (household)" with (household, offer) has (offered, proposer, recipient: requester, requested)
   view "(person) holds the open (task) in (household)" with (household, person: proposer, task: offered)
   view "(person) holds the open (task) in (household)" with (household, person: requester, task: requested)
-  TaskScheduling._isAvailable (person: requester, task: offered) has (available: true)
-  TaskScheduling._isAvailable (person: proposer, task: requested) has (available: false)
+  view "(person) has availability coverage for (task) in (household)" with (household, person: requester, task: offered)
+  no view "(person) has availability coverage for (task) in (household)" with (household, person: proposer, task: requested)
 then
   RequestBoundary.respond (error: "PERSON_NOT_AVAILABLE", requestId)
 ```
@@ -5183,7 +5476,7 @@ where
   view "the terms of the pending (offer) in (household)" with (household, offer) has (offered, proposer, recipient: requester, requested)
   view "(person) holds the open (task) in (household)" with (household, person: proposer, task: offered)
   view "(person) holds the open (task) in (household)" with (household, person: requester, task: requested)
-  TaskScheduling._isAvailable (person: requester, task: offered) has (available: false)
+  no view "(person) has availability coverage for (task) in (household)" with (household, person: requester, task: offered)
 then
   RequestBoundary.respond (error: "PERSON_NOT_AVAILABLE", requestId)
 ```
@@ -5298,8 +5591,8 @@ then
 ### TaskSwapping.ListSwaps
 
 Authored path: `TaskSwapping.ListSwaps`.
-- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 40.
-- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 43.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 44.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 47.
 
 ```reaction
 when RequestBoundary.request (household, path: "/swaps/mine", requestId, session)
@@ -5310,8 +5603,8 @@ then
 ### TaskSwapping.ListSwaps:denied#2
 
 Authored path: `TaskSwapping.ListSwaps`.
-- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 40.
-- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 43.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 44.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 47.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.ListSwaps
@@ -5326,8 +5619,8 @@ then
 ### TaskSwapping.ListSwaps:missingHousehold#2
 
 Authored path: `TaskSwapping.ListSwaps`.
-- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 40.
-- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 43.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 44.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 47.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.ListSwaps
@@ -5341,8 +5634,8 @@ then
 ### TaskSwapping.ListSwaps:swaps#2
 
 Authored path: `TaskSwapping.ListSwaps`.
-- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 40.
-- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 43.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 44.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 47.
 
 ```reaction
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.ListSwaps
@@ -5443,8 +5736,8 @@ where
   view "(requester) may swap tasks in (household)" with (household, requester)
   view "(person) holds the open (task) in (household)" with (household, person: requester, task: offered)
   view "the holder of the open (task) in (household)" with (household, task: requested) has (holder: recipient)
-  TaskScheduling._isAvailable (person: requester, task: requested) has (available: true)
-  TaskScheduling._isAvailable (person: recipient, task: offered) has (available: true)
+  view "(person) has availability coverage for (task) in (household)" with (household, person: requester, task: requested)
+  view "(person) has availability coverage for (task) in (household)" with (household, person: recipient, task: offered)
 then
   Trading.propose (group: household, offered, proposer: requester, recipient, requested)
 ```
@@ -5476,7 +5769,7 @@ where
   view "(requester) may swap tasks in (household)" with (household, requester)
   view "(person) holds the open (task) in (household)" with (household, person: requester, task: offered)
   view "the holder of the open (task) in (household)" with (household, task: requested)
-  TaskScheduling._isAvailable (person: requester, task: requested) has (available: false)
+  no view "(person) has availability coverage for (task) in (household)" with (household, person: requester, task: requested)
 then
   RequestBoundary.respond (error: "PERSON_NOT_AVAILABLE", requestId)
 ```
@@ -5494,8 +5787,8 @@ where
   view "(requester) may swap tasks in (household)" with (household, requester)
   view "(person) holds the open (task) in (household)" with (household, person: requester, task: offered)
   view "the holder of the open (task) in (household)" with (household, task: requested) has (holder: recipient)
-  TaskScheduling._isAvailable (person: requester, task: requested) has (available: true)
-  TaskScheduling._isAvailable (person: recipient, task: offered) has (available: false)
+  view "(person) has availability coverage for (task) in (household)" with (household, person: requester, task: requested)
+  no view "(person) has availability coverage for (task) in (household)" with (household, person: recipient, task: offered)
 then
   RequestBoundary.respond (error: "PERSON_NOT_AVAILABLE", requestId)
 ```

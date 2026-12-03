@@ -109,11 +109,16 @@ async function setupTask(overseer: Page, resident: Page, withBaseline: boolean) 
     difficulty: 2, requirements: ["Empty the sink"], references,
   });
   const now = Date.now();
+  const taskInterval = { start: new Date(now).toISOString(), end: new Date(now + 3_600_000).toISOString() };
   const { task } = await post(overseer.request, "/assignments/tasks/create", {
-    household, chore, interval: { start: new Date(now).toISOString(), end: new Date(now + 3_600_000).toISOString() },
+    household, chore, interval: taskInterval,
   });
-  await post(overseer.request, "/assignments/set", { household, entries: [{ task, assignee: user }] });
-  return { title, user, username };
+  await post(overseer.request, "/assignments/availability/add", { household, person: user, ...taskInterval });
+  await post(overseer.request, "/assignments/set", {
+    household,
+    entries: [{ task, assignee: user }],
+  });
+  return { title, user, username, household };
 }
 
 async function openTask(page: Page, title: string) {
@@ -140,6 +145,60 @@ async function expectDecoded(image: Locator) {
     return element.naturalWidth;
   })).toBeGreaterThan(0);
 }
+
+test("shows effective availability under the pointer and uses the shared weekly editor", async () => {
+  const overseer = await newPage({ timezoneId: "UTC", viewport: { width: 1440, height: 900 } });
+  const resident = await newPage({ timezoneId: "UTC", viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+  const { household, user, username } = await setupTask(overseer, resident, false);
+  const day = new Date();
+  day.setUTCDate(day.getUTCDate() - day.getUTCDay());
+  const firstDate = day.toISOString().slice(0, 10);
+  day.setUTCDate(day.getUTCDate() + 21);
+  const throughDate = day.toISOString().slice(0, 10);
+
+  await post(resident.request, "/assignments/availability/rules/add", {
+    household, person: user, kind: "AVAILABLE", recurrence: "WEEKLY", firstDate, throughDate,
+    startTime: "12:00", endTime: "14:00", endDayOffset: 0, timeZone: "UTC",
+  });
+  await post(resident.request, "/assignments/availability/rules/add", {
+    household, person: user, kind: "UNAVAILABLE", recurrence: "ONCE", firstDate,
+    startTime: "12:30", endTime: "13:00", endDayOffset: 0, timeZone: "UTC",
+  });
+
+  const openAvailability = async (page: Page) => {
+    await page.goto(origin);
+    await page.getByRole("button", { name: "Me", exact: true }).click();
+    await page.getByRole("button", { name: "Add availability", exact: true }).click();
+    await page.getByRole("heading", { name: "Availability", exact: true }).waitFor();
+  };
+
+  await openAvailability(overseer);
+  await overseer.getByRole("switch", { name: "Show only my availability" }).click();
+  const green = overseer.locator(".availability-slot.availability-available").filter({ hasText: username }).first();
+  const red = overseer.locator(".availability-slot.availability-unavailable").filter({ hasText: username }).first();
+  const panel = overseer.locator(".availability-hover-panel");
+  await green.hover({ position: { x: 12, y: 6 } });
+  await panel.getByText(username, { exact: true }).waitFor();
+  await red.hover({ position: { x: 12, y: 12 } });
+  await panel.getByText("No one is available at this time.").waitFor();
+
+  await openAvailability(resident);
+  expect(await resident.getByRole("switch", { name: "Show only my availability" }).count()).toBe(0);
+  await resident.locator(".availability-slot.availability-available").first().click({ position: { x: 12, y: 6 } });
+  await resident.getByRole("radio", { name: "Entire series" }).check();
+  const editor = resident.getByRole("dialog", { name: "Edit availability" });
+  await editor.getByRole("group", { name: "Weekly schedule" }).waitFor();
+  await editor.getByRole("button", { name: /^Choose start on calendar/ }).waitFor();
+  expect(await editor.getByText("End time is on the next day").count()).toBe(0);
+  await editor.getByRole("checkbox", { name: "All day" }).check();
+  const end = editor.getByRole("button", { name: /^Choose end on calendar/ });
+  expect(await end.isDisabled()).toBe(true);
+  expect(await end.textContent()).toContain("Mon");
+  await editor.getByRole("checkbox", { name: "All day" }).uncheck();
+  await editor.getByLabel("Repeat through").fill(throughDate);
+  await editor.getByRole("button", { name: "Save", exact: true }).click();
+  await resident.getByText("Weekly availability saved.", { exact: true }).waitFor();
+});
 
 test("captures, compares, rejects, resubmits, and approves a real photo submission", async () => {
   const overseer = await newPage();

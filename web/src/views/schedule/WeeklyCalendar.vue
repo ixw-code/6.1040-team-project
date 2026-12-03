@@ -410,14 +410,16 @@ async function saveDragProposal(clearAssignee = false) {
   if (!proposal) return;
   const scroll = board.value?.scrollPosition();
   const { task, interval } = proposal;
-  let timingSaved = false;
+  let assignmentCleared = false;
   try {
+    if (clearAssignee && task.assignee) {
+      await taskManagement.assign(proposal.household, task.task, "");
+      assignmentCleared = true;
+    }
     await taskManagement.writeTiming(proposal.household, task.task, "interval", { interval, deadline: task.deadline });
-    timingSaved = true;
-    if (clearAssignee && task.assignee) await taskManagement.assign(proposal.household, task.task, "");
     notice.value = { message: "Task rescheduled." };
   } catch (reason) {
-    notice.value = { message: timingSaved ? `Time changed, but assignment clearing failed: ${reason instanceof Error ? reason.message : String(reason)}` : `Could not reschedule task: ${reason instanceof Error ? reason.message : String(reason)}`, warning: true };
+    notice.value = { message: assignmentCleared ? `Assignment cleared, but the time did not change: ${reason instanceof Error ? reason.message : String(reason)}` : `Could not reschedule task: ${reason instanceof Error ? reason.message : String(reason)}`, warning: true };
   } finally {
     dragProposal.value = undefined;
     await refresh();
@@ -497,17 +499,16 @@ watch(calendarProofNav.isTabScreen, (atCalendar) => {
     <ConfirmDialog ref="confirmation" />
     <div v-if="dragProposal?.unavailable" class="drag-choice-backdrop" role="presentation" @click.self="dragProposal = undefined">
       <section class="drag-choice cw-dialog" role="alertdialog" aria-labelledby="availability-title" aria-modal="true">
-        <header><h2 id="availability-title">Resident may be unavailable</h2></header>
+        <header><h2 id="availability-title">Resident is unavailable</h2></header>
         <div class="cw-dialog-body">
           <p>{{ dragProposal.task.chore?.name ?? "Task" }}</p>
           <p>Original: {{ formatInterval(dragProposal.task.interval ?? dragProposal.interval) }}</p>
           <p>Proposed: {{ formatInterval(dragProposal.interval) }}</p>
-          <p class="cw-error">Availability does not cover this time. Choose how to continue.</p>
+          <p class="cw-error">Clear the assignment to move this task to an uncovered time.</p>
         </div>
         <footer>
           <QuietAction label="Cancel" @click="dragProposal = undefined" />
-          <button type="button" class="cw-green-action" @click="saveDragProposal(true)">Clear assignment</button>
-          <button type="button" class="cw-primary" @click="saveDragProposal()">Keep assignee</button>
+          <button type="button" class="cw-primary" @click="saveDragProposal(true)">Clear assignment and move</button>
         </footer>
       </section>
     </div>
@@ -554,6 +555,7 @@ watch(calendarProofNav.isTabScreen, (atCalendar) => {
 .selection-active > .week-loading,
 .selection-active > .week-toolbar .week-controls {
   opacity: 0.35;
+  filter: brightness(0.82);
   pointer-events: none;
 }
 .selection-active .week-toolbar .week-navigation {

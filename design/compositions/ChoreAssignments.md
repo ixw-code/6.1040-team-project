@@ -2,7 +2,7 @@
 
 Chore Assignments turns a household's catalogued chores into dated tasks and assigns each task to a resident who is available for it. It spreads the work fairly by difficulty.
 
-ChoreCataloguing stores reusable chores with their category, difficulty weight, requirements, and reference photos. TaskScheduling stores each dated task, its deadline and optional scheduled interval, assignee, and completion information; it also owns availability and the automatic assignment algorithm. HouseholdManaging stores residents, the overseer, and categories. ChorePreferring stores choices by reusable chore.
+ChoreCataloguing stores reusable chores with their category, difficulty weight, requirements, and reference photos. TaskScheduling stores each dated task, its deadline and optional scheduled interval, assignee, and completion information; it also owns the automatic assignment algorithm. AvailabilityTracking stores recurring availability rules and exceptions. TaskScheduling retains dated availability records for compatibility. HouseholdManaging stores residents, the overseer, and categories. ChorePreferring stores choices by reusable chore.
 
 ## Joining and leaving the schedule
 
@@ -18,9 +18,9 @@ ChoreAssignments.RetryResidentCleanup at /assignments/residents/cleanup
 
 ## Setting availability
 
-A signed-in resident can add and remove one-time availability through the existing endpoints. Residents can also create weekly AVAILABLE and UNAVAILABLE rules with [AddAvailabilityRule](reaction:ChoreAssignments.AddAvailabilityRule), update the full rule with [UpdateAvailabilityRule](reaction:ChoreAssignments.UpdateAvailabilityRule), remove it with [RemoveAvailabilityRule](reaction:ChoreAssignments.RemoveAvailabilityRule), and edit or remove one occurrence with [SetAvailabilityException](reaction:ChoreAssignments.SetAvailabilityException). Overseers can read household availability but cannot edit another resident's rules through the resident-only UI. The composition authorizes writes against the requested person and household before calling TaskScheduling. Rules store local wall-clock times and an IANA timezone. The backend expands rules only for a bounded read window. Existing dated availability rows remain readable and are treated as available periods.
+A signed-in resident can add and remove one-time availability through the legacy endpoints. Residents can also create weekly AVAILABLE and UNAVAILABLE rules with [AddAvailabilityRule](reaction:ChoreAssignments.AddAvailabilityRule), update the full rule with [UpdateAvailabilityRule](reaction:ChoreAssignments.UpdateAvailabilityRule), remove it with [RemoveAvailabilityRule](reaction:ChoreAssignments.RemoveAvailabilityRule), and edit or remove one occurrence with [SetAvailabilityException](reaction:ChoreAssignments.SetAvailabilityException). These rule operations write to AvailabilityTracking. Overseers can read household availability and can edit rules for household residents; residents can edit only their own. The composition authorizes each write against the requested person and household. Rules store local wall-clock times and an IANA timezone. The backend expands rules only for a bounded read window. Existing dated availability rows and older TaskScheduling rules remain readable and are merged with tracked rule occurrences.
 
-Effective availability is the union of positive windows minus all unavailable windows. The rule evaluation is independent of creation order. When a rule or occurrence changes, TaskScheduling clears incomplete AUTO assignments that are no longer fully covered. MANUAL assignments and completed tasks remain unchanged. Automatic scheduling uses this same effective availability calculation. Manual assignment remains allowed without availability coverage.
+Effective availability is the union of positive windows minus all unavailable windows. The rule evaluation is independent of creation order. When tracked rules or occurrences change, the composition clears incomplete AUTO assignments that are no longer fully covered. MANUAL assignments and completed tasks remain unchanged. Automatic scheduling uses this same effective availability calculation. Manual assignment requires full availability coverage. Availability coverage is checked by the composition and supplied to TaskScheduling; concepts do not query one another.
 
 The [can-edit-availability view](view:ChoreAssignments.CanEditAvailability) allows an overseer to edit any current resident's availability and allows residents to edit their own. Removal matches the supplied availability identity against the target resident's availability in that household. The [GetEffectiveAvailability endpoint](reaction:ChoreAssignments.GetEffectiveAvailability) returns merged, clipped positive intervals after unavailable periods are subtracted. Unauthorized requests are refused with `ACCESS_DENIED`; unauthenticated requests with `UNAUTHENTICATED`.
 
@@ -81,7 +81,7 @@ ChoreAssignments.Reset at /assignments/reset
 
 The overseer can manually assign, reassign, or unassign residents for incomplete tasks that are scheduled over an interval. They retrieve the current schedule through the [HouseholdSchedule former](former:ChoreAssignments.HouseholdSchedule), edit or clear any assignments and submit changes all at once through the [SetSchedule endpoint](reaction:ChoreAssignments.SetSchedule).
 
-The [CanManageSchedule view](view:ChoreAssignments.CanManageSchedule) verifies their permission, while `HouseholdManaging._allResidents` checks the supplied assignees as a set. `TaskScheduling.setSchedule` verifies that each task belongs to the household and is incomplete as part of the atomic batch. Omit the assignee to unassign a task. Manual assignment does not check availability. The contract reserves `PERSON_NOT_AVAILABLE` for future enforcement and maps it to HTTP 409.
+The [CanManageSchedule view](view:ChoreAssignments.CanManageSchedule) verifies their permission, while `HouseholdManaging._allResidents` checks the supplied assignees as a set. `EligibleAssignments` combines dated and tracked availability periods for each task interval. It passes only fully available task/person pairs to `TaskScheduling.setSchedule`, which rejects an assigned pair outside that set with `PERSON_NOT_AVAILABLE`. Omit the assignee to unassign a task. The concept validates the supplied eligibility set without querying AvailabilityTracking.
 
 Requests for missing assignees are refused with `NOT_FOUND`. A missing or out-of-household task is refused by TaskScheduling with `TASK_NOT_FOUND`, which maps to HTTP 404. Other requests are refused with `TASK_STATUS_CONFLICT`, `TASK_INTERVAL_INVALID`, or `SCHEDULE_ENTRIES_INVALID`, as applicable. The entire batch is refused without partial changes. Unauthorized requests return `ACCESS_DENIED`; unauthenticated requests return `UNAUTHENTICATED`.
 
@@ -115,13 +115,24 @@ ChoreAssignments.GetEffectiveAvailability at /assignments/availability/effective
 ChoreAssignments.GetHouseholdOverview at /assignments/overview
 ```
 
+
+The [AvailabilityAdded reaction](reaction:ChoreAssignments.AvailabilityAdded), [AvailabilityUpdated reaction](reaction:ChoreAssignments.AvailabilityUpdated), [AvailabilityRemoved reaction](reaction:ChoreAssignments.AvailabilityRemoved), and [AvailabilityExceptionChanged reaction](reaction:ChoreAssignments.AvailabilityExceptionChanged) recheck incomplete automatic assignments after tracked rule writes. The rule response confirms the rule write. The recheck runs as a separate reaction.
+
 ## Notes
 ### Assumptions
-The composition assumes that all household residents, including the overseer, are eligible for assignment. HouseholdManaging owns membership and oversight. ChorePreferring owns preferences. TaskScheduling owns availability, assignments, and completion state. Authorization is checked by the composition using `Sessioning.use` on the existing session cookie. Signed-out requests use the shared `NOT_SIGNED_IN` refusal for the unauthenticated case. The HTTP policy maps it to 401 and preserves the standard HTTP categories for the other domain refusals.
+The composition assumes that all household residents, including the overseer, are eligible for assignment. HouseholdManaging owns membership and oversight. ChorePreferring owns preferences. AvailabilityTracking owns recurring rules and exceptions. TaskScheduling owns task assignments, completion state, the scheduling algorithm, and legacy availability records. The composition combines both availability sources and coordinates authorization, manual assignment checks, automatic scheduling, and AUTO-assignment rechecks after tracked rule writes. Authorization is checked by the composition using `Sessioning.use` on the existing session cookie. Signed-out requests use the shared `NOT_SIGNED_IN` refusal for the unauthenticated case. The HTTP policy maps it to 401 and preserves the standard HTTP categories for the other domain refusals.
 
 One-time task and availability records continue to use UTC ISO timestamps and half-open intervals. Recurring rules use local date and wall-clock templates plus an IANA timezone, and expand to UTC intervals only within requested windows. Task recurrence is stored in TaskScheduling so rule definition, occurrence identity, and generated task are committed by the same Mongo compare-and-swap state update. Sync Engine does not provide cross-concept transactions; this design avoids needing one for occurrence generation.
 
 ```computations
+autoAssignmentWindow(tasks: TaskRows, person: Person) : Window
+  Returns the interval range for the person's incomplete automatic assignments.
+intervalCheckWindow(interval: Interval) : Window
+  Returns the proposed interval range for an availability check.
+optionalAssignee(person: String) : People
+  Returns a list with the assignee, or an empty list for an unassigned series.
+optionalLocalDate(value: String) : String
+  Converts null to an absent recurrence end date.
 assignmentDate(value: String) : DateTime
   Converts a validated UTC timestamp to a date, or maps null to an absent optional date.
 assignmentInterval(value: IntervalInput) : Interval
@@ -130,6 +141,18 @@ assignmentPeople(entries: ScheduleEntries) : People
   Returns the distinct assignees supplied in the batch.
 matchesPersonalTask(person: String, assignee?: String, completedBy?: String, mode: String) : TaskMatch
   Reports whether the resident matches the assignment or completion filter.
+automaticCoverageWindow(from: DateTime, until: DateTime, tasks: TaskRows) : DateTime
+  Extends the availability read through the last end of tasks that start inside the window.
+assignmentWindow(entries: ScheduleEntries, tasks: TaskRows) : Window
+  Finds the interval range for the tasks that receive assignees.
+effectiveAvailability(legacyPeriods: AvailabilityPeriods, trackedPeriods: AvailabilityPeriods, from: DateTime, until: DateTime) : AvailabilityRows
+  Combines positive periods and subtracts unavailable periods.
+eligibleAssignmentRows(entries: ScheduleEntries, tasks: TaskRows, legacyPeriods: AvailabilityPeriods, trackedPeriods: AvailabilityPeriods, from: DateTime, until: DateTime) : EligibleRows
+  Lists assignments with full coverage.
+scheduleCoverage(people: ResidentRows, legacyPeriods: AvailabilityPeriods, trackedPeriods: AvailabilityPeriods, from: DateTime, until: DateTime) : AvailabilityRows
+  Returns effective availability for each resident in the window.
+combineAvailabilityWindow(legacyAvailability: AvailabilityRows, legacyRules: RuleRows, trackedRules: RuleRows) : AvailabilityWindow
+  Returns legacy and tracked occurrences in the same response.
 activeChorePreferences(people: ResidentRows, items: ItemSet, choices: ChoiceRows) : PreferenceSet
   Returns the saved choices for the supplied people and items.
 ```

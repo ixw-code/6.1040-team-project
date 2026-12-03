@@ -14,7 +14,8 @@ import TaskDialog from "../tasks/TaskDialog.vue";
 import WeeklyCalendar from "../schedule/WeeklyCalendar.vue";
 import "../../assets/chore-workspace.css";
 
-defineProps<{ tab: WorkspaceTab }>();
+const props = defineProps<{ tab: WorkspaceTab }>();
+const emit = defineEmits<{ selectionActive: [active: boolean] }>();
 const { household, me } = useSession();
 const route = useHouseholdWorkspace();
 const name = ref("");
@@ -41,6 +42,11 @@ const confirmDiscard = () =>
     destructive: true,
   });
 const notice = ref<{ message: string; tone: "success" | "deleted" | "partial" } | null>(null);
+
+watch(calendarTimingSelection, (active) => emit("selectionActive", active), { flush: "sync" });
+watch(() => props.tab, () => {
+  calendarTimingSelection.value = false;
+});
 
 function showNotice(message: string, tone: "success" | "deleted" | "partial" = "success") {
   notice.value = { message, tone };
@@ -117,7 +123,10 @@ onMounted(() => {
   window.addEventListener("keydown", onEscape);
   void load();
 });
-onBeforeUnmount(() => window.removeEventListener("keydown", onEscape));
+onBeforeUnmount(() => {
+  window.removeEventListener("keydown", onEscape);
+  emit("selectionActive", false);
+});
 watch(household, () => {
   canManage.value = false;
   name.value = "";

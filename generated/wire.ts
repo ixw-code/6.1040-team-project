@@ -64,27 +64,27 @@ export type ShiftHappensWire = {
       "until": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.computations)["assignmentDate"]["fn"]>[0], ["value"]>>;
     };
     output: {
-      "intervals": {
-        "interval": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_effectiveAvailability"]>>>, ["interval"]>>;
-      }[];
+      "intervals": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.computations)["effectiveAvailability"]["fn"]>>, []>>;
     };
     error: { error: AppWideError | "ACCESS_DENIED" | "INVALID_INPUT" | "NOT_FOUND" | "NOT_SIGNED_IN" | "SCHEDULE_WINDOW_INVALID" };
   };
   "/assignments/availability/occurrence": {
     input: {
-      "date": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["date"]>>;
-      "endDayOffset"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["endDayOffset"]>>;
-      "endTime"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["endTime"]>>;
-      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>]>>;
-      "kind"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["kind"]>>;
-      "person": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["person"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>]>>;
-      "removed"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["removed"]>>;
-      "rule": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["rule"]>>;
+      "date": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["date"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["setException"]>[0], ["date"]>]>>;
+      "endDayOffset"?: Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["endDayOffset"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["setException"]>[0], ["endDayOffset"]>]>>;
+      "endTime"?: Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["endTime"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["setException"]>[0], ["endTime"]>]>>;
+      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["setException"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>]>>;
+      "kind"?: Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["kind"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["setException"]>[0], ["kind"]>]>>;
+      "person": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["person"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["setException"]>[0], ["person"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>]>>;
+      "removed"?: Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["removed"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["setException"]>[0], ["removed"]>]>>;
+      "rule": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["rule"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["setException"]>[0], ["rule"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["_rules"]>>>, ["rule"]>]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["setException"]>[0], ["rule"]>, AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["setException"]>>, ["rule"]>]>]>>;
       "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["use"]>[0], ["session"]>>;
-      "startTime"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["startTime"]>>;
+      "startTime"?: Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["startTime"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["setException"]>[0], ["startTime"]>]>>;
     };
     output: {
       "freed": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>>, ["freed"]>>;
+    } | {
+      "freed": never[];
     };
     error: { error: AppWideError | "ACCESS_DENIED" | "AVAILABILITY_NOT_FOUND" | "INVALID_INPUT" | "NOT_FOUND" | "NOT_SIGNED_IN" | "TASK_INTERVAL_INVALID" };
   };
@@ -102,55 +102,59 @@ export type ShiftHappensWire = {
   };
   "/assignments/availability/rules/add": {
     input: {
-      "endDayOffset": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["addAvailabilityRule"]>[0], ["endDayOffset"]>>;
-      "endTime": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["addAvailabilityRule"]>[0], ["endTime"]>>;
-      "firstDate": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["addAvailabilityRule"]>[0], ["firstDate"]>>;
-      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["addAvailabilityRule"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>]>>;
-      "kind": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["addAvailabilityRule"]>[0], ["kind"]>>;
-      "person": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["addAvailabilityRule"]>[0], ["person"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>]>>;
-      "recurrence": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["addAvailabilityRule"]>[0], ["recurrence"]>>;
+      "endDayOffset": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["add"]>[0], ["endDayOffset"]>>;
+      "endTime": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["add"]>[0], ["endTime"]>>;
+      "firstDate": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["add"]>[0], ["firstDate"]>>;
+      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["add"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>]>>;
+      "kind": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["add"]>[0], ["kind"]>>;
+      "person": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["add"]>[0], ["person"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>]>>;
+      "recurrence": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["add"]>[0], ["recurrence"]>>;
       "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["use"]>[0], ["session"]>>;
-      "startTime": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["addAvailabilityRule"]>[0], ["startTime"]>>;
-      "throughDate"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["addAvailabilityRule"]>[0], ["throughDate"]>>;
-      "timeZone": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["addAvailabilityRule"]>[0], ["timeZone"]>>;
+      "startTime": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["add"]>[0], ["startTime"]>>;
+      "throughDate"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.computations)["optionalLocalDate"]["fn"]>[0], ["value"]>>;
+      "timeZone": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["add"]>[0], ["timeZone"]>>;
     };
     output: {
-      "freed": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["addAvailabilityRule"]>>, ["freed"]>>;
-      "rule": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["addAvailabilityRule"]>>, ["rule"]>>;
+      "freed": never[];
+      "rule": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["add"]>>, ["rule"]>>;
     };
-    error: { error: AppWideError | "ACCESS_DENIED" | "INVALID_INPUT" | "NOT_FOUND" | "NOT_SIGNED_IN" | "TASK_INTERVAL_INVALID" };
+    error: { error: AppWideError | "ACCESS_DENIED" | "AVAILABILITY_RULE_INVALID" | "INVALID_INPUT" | "NOT_FOUND" | "NOT_SIGNED_IN" };
   };
   "/assignments/availability/rules/remove": {
     input: {
-      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["removeAvailabilityRule"]>[0], ["group"]>]>>;
-      "person": Jsonify<OneOf<[AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["removeAvailabilityRule"]>[0], ["person"]>]>>;
-      "rule": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["removeAvailabilityRule"]>[0], ["rule"]>>;
+      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["removeAvailabilityRule"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["remove"]>[0], ["group"]>]>>;
+      "person": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["removeAvailabilityRule"]>[0], ["person"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["remove"]>[0], ["person"]>]>>;
+      "rule": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["removeAvailabilityRule"]>[0], ["rule"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["remove"]>[0], ["rule"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["_rules"]>>>, ["rule"]>]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["remove"]>[0], ["rule"]>, AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["remove"]>>, ["rule"]>]>]>>;
       "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["use"]>[0], ["session"]>>;
     };
     output: {
       "freed": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["removeAvailabilityRule"]>>, ["freed"]>>;
+    } | {
+      "freed": never[];
     };
     error: { error: AppWideError | "ACCESS_DENIED" | "AVAILABILITY_NOT_FOUND" | "INVALID_INPUT" | "NOT_FOUND" | "NOT_SIGNED_IN" };
   };
   "/assignments/availability/rules/update": {
     input: {
-      "endDayOffset": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["endDayOffset"]>>;
-      "endTime": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["endTime"]>>;
-      "firstDate": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["firstDate"]>>;
-      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["group"]>]>>;
-      "kind": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["kind"]>>;
-      "person": Jsonify<OneOf<[AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["person"]>]>>;
-      "recurrence": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["recurrence"]>>;
-      "rule": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["rule"]>>;
+      "endDayOffset": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["endDayOffset"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["update"]>[0], ["endDayOffset"]>]>>;
+      "endTime": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["endTime"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["update"]>[0], ["endTime"]>]>>;
+      "firstDate": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["firstDate"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["update"]>[0], ["firstDate"]>]>>;
+      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["update"]>[0], ["group"]>]>>;
+      "kind": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["kind"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["update"]>[0], ["kind"]>]>>;
+      "person": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["person"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["update"]>[0], ["person"]>]>>;
+      "recurrence": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["recurrence"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["update"]>[0], ["recurrence"]>]>>;
+      "rule": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["rule"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["update"]>[0], ["rule"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["_rules"]>>>, ["rule"]>]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["update"]>[0], ["rule"]>, AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["update"]>>, ["rule"]>]>]>>;
       "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["use"]>[0], ["session"]>>;
-      "startTime": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["startTime"]>>;
-      "throughDate"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["throughDate"]>>;
-      "timeZone": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["timeZone"]>>;
+      "startTime": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["startTime"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["update"]>[0], ["startTime"]>]>>;
+      "throughDate"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.computations)["optionalLocalDate"]["fn"]>[0], ["value"]>>;
+      "timeZone": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["timeZone"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["update"]>[0], ["timeZone"]>]>>;
     };
     output: {
       "freed": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>>, ["freed"]>>;
+    } | {
+      "freed": never[];
     };
-    error: { error: AppWideError | "ACCESS_DENIED" | "AVAILABILITY_NOT_FOUND" | "INVALID_INPUT" | "NOT_FOUND" | "NOT_SIGNED_IN" | "TASK_INTERVAL_INVALID" };
+    error: { error: AppWideError | "ACCESS_DENIED" | "AVAILABILITY_NOT_FOUND" | "AVAILABILITY_RULE_INVALID" | "INVALID_INPUT" | "NOT_FOUND" | "NOT_SIGNED_IN" | "TASK_INTERVAL_INVALID" };
   };
   "/assignments/availability/window": {
     input: {
@@ -161,26 +165,8 @@ export type ShiftHappensWire = {
       "until": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.computations)["assignmentDate"]["fn"]>[0], ["value"]>>;
     };
     output: {
-      "availability": {
-        "availability": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityWindow"]>>>, ["availability"]>>;
-        "interval": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityWindow"]>>>, ["interval"]>>;
-        "kind": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityWindow"]>>>, ["kind"]>>;
-        "person": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityWindow"]>[0], ["person"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityWindow"]>>>, ["person"]>]>>;
-      }[];
-      "rules": {
-        "endDayOffset": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityRules"]>>>, ["endDayOffset"]>>;
-        "endTime": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityRules"]>>>, ["endTime"]>>;
-        "exceptions": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityRules"]>>>, ["exceptions"]>>;
-        "firstDate": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityRules"]>>>, ["firstDate"]>>;
-        "interval": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityRules"]>>>, ["interval"]>>;
-        "kind": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityRules"]>>>, ["kind"]>>;
-        "occurrenceDate": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityRules"]>>>, ["occurrenceDate"]>>;
-        "recurrence": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityRules"]>>>, ["recurrence"]>>;
-        "rule": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityRules"]>>>, ["rule"]>>;
-        "startTime": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityRules"]>>>, ["startTime"]>>;
-        "throughDate": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityRules"]>>>, ["throughDate"]>>;
-        "timeZone": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityRules"]>>>, ["timeZone"]>>;
-      }[];
+      "availability": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.computations)["combineAvailabilityWindow"]["fn"]>>, ["availability"]>>;
+      "rules": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.computations)["combineAvailabilityWindow"]["fn"]>>, ["rules"]>>;
     };
     error: { error: AppWideError | "ACCESS_DENIED" | "INVALID_INPUT" | "NOT_FOUND" | "NOT_SIGNED_IN" | "SCHEDULE_WINDOW_INVALID" };
   };
@@ -252,8 +238,8 @@ export type ShiftHappensWire = {
   };
   "/assignments/residents/cleanup": {
     input: {
-      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["removePerson"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>]>>;
-      "person": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["removePerson"]>[0], ["person"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>]>>;
+      "household": Jsonify<OneOf<[AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["removePerson"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["removePerson"]>[0], ["group"]>]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>]>>;
+      "person": Jsonify<OneOf<[AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["removePerson"]>[0], ["person"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["removePerson"]>[0], ["person"]>]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>]>>;
       "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["use"]>[0], ["session"]>>;
     };
     output: {
@@ -357,7 +343,7 @@ export type ShiftHappensWire = {
     input: {
       "chore": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["createTaskSeries"]>[0], ["item"]>>;
       "deadline": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["createTaskSeries"]>[0], ["deadline"]>>;
-      "defaultAssignee": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["createTaskSeries"]>[0], ["defaultAssignee"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>]>>;
+      "defaultAssignee": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["createTaskSeries"]>[0], ["defaultAssignee"]>, AtPath<Parameters<(typeof ApplicationConceptSet.computations)["optionalAssignee"]["fn"]>[0], ["person"]>]>>;
       "firstDate": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["createTaskSeries"]>[0], ["firstDate"]>>;
       "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["createTaskSeries"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>]>>;
       "interval": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["createTaskSeries"]>[0], ["interval"]>>;
@@ -412,7 +398,7 @@ export type ShiftHappensWire = {
     input: {
       "chore": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateTaskSeries"]>[0], ["item"]>>;
       "deadline": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateTaskSeries"]>[0], ["deadline"]>>;
-      "defaultAssignee": Jsonify<OneOf<[AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateTaskSeries"]>[0], ["defaultAssignee"]>]>>;
+      "defaultAssignee": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.computations)["optionalAssignee"]["fn"]>[0], ["person"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateTaskSeries"]>[0], ["defaultAssignee"]>]>>;
       "firstDate": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateTaskSeries"]>[0], ["firstDate"]>>;
       "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateTaskSeries"]>[0], ["group"]>]>>;
       "interval": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateTaskSeries"]>[0], ["interval"]>>;
@@ -768,7 +754,7 @@ export type ShiftHappensWire = {
     input: {
       "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["propose"]>[0], ["group"]>]>>;
       "offered": Jsonify<OneOf<[AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>[0], ["task"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_incomplete"]>[0], ["task"]>]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["propose"]>[0], ["offered"]>]>>;
-      "requested": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["propose"]>[0], ["requested"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>[0], ["task"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_incomplete"]>[0], ["task"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_isAvailable"]>[0], ["task"]>]>]>>;
+      "requested": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["propose"]>[0], ["requested"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>[0], ["task"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_incomplete"]>[0], ["task"]>]>]>>;
       "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["use"]>[0], ["session"]>>;
     };
     output: {
@@ -879,26 +865,26 @@ export type ShiftHappensWireHttp = {
       "until": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.computations)["assignmentDate"]["fn"]>[0], ["value"]>>;
     };
     output: {
-      "intervals": {
-        "interval": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_effectiveAvailability"]>>>, ["interval"]>>;
-      }[];
+      "intervals": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.computations)["effectiveAvailability"]["fn"]>>, []>>;
     };
     error: { error: HttpAppWideError | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
   };
   "/assignments/availability/occurrence": {
     input: {
-      "date": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["date"]>>;
-      "endDayOffset"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["endDayOffset"]>>;
-      "endTime"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["endTime"]>>;
-      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>]>>;
-      "kind"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["kind"]>>;
-      "person": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["person"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>]>>;
-      "removed"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["removed"]>>;
-      "rule": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["rule"]>>;
-      "startTime"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["startTime"]>>;
+      "date": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["date"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["setException"]>[0], ["date"]>]>>;
+      "endDayOffset"?: Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["endDayOffset"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["setException"]>[0], ["endDayOffset"]>]>>;
+      "endTime"?: Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["endTime"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["setException"]>[0], ["endTime"]>]>>;
+      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["setException"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>]>>;
+      "kind"?: Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["kind"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["setException"]>[0], ["kind"]>]>>;
+      "person": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["person"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["setException"]>[0], ["person"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>]>>;
+      "removed"?: Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["removed"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["setException"]>[0], ["removed"]>]>>;
+      "rule": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["rule"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["setException"]>[0], ["rule"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["_rules"]>>>, ["rule"]>]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["setException"]>[0], ["rule"]>, AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["setException"]>>, ["rule"]>]>]>>;
+      "startTime"?: Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>[0], ["startTime"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["setException"]>[0], ["startTime"]>]>>;
     };
     output: {
       "freed": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["setAvailabilityException"]>>, ["freed"]>>;
+    } | {
+      "freed": never[];
     };
     error: { error: HttpAppWideError | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
   };
@@ -915,50 +901,54 @@ export type ShiftHappensWireHttp = {
   };
   "/assignments/availability/rules/add": {
     input: {
-      "endDayOffset": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["addAvailabilityRule"]>[0], ["endDayOffset"]>>;
-      "endTime": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["addAvailabilityRule"]>[0], ["endTime"]>>;
-      "firstDate": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["addAvailabilityRule"]>[0], ["firstDate"]>>;
-      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["addAvailabilityRule"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>]>>;
-      "kind": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["addAvailabilityRule"]>[0], ["kind"]>>;
-      "person": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["addAvailabilityRule"]>[0], ["person"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>]>>;
-      "recurrence": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["addAvailabilityRule"]>[0], ["recurrence"]>>;
-      "startTime": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["addAvailabilityRule"]>[0], ["startTime"]>>;
-      "throughDate"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["addAvailabilityRule"]>[0], ["throughDate"]>>;
-      "timeZone": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["addAvailabilityRule"]>[0], ["timeZone"]>>;
+      "endDayOffset": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["add"]>[0], ["endDayOffset"]>>;
+      "endTime": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["add"]>[0], ["endTime"]>>;
+      "firstDate": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["add"]>[0], ["firstDate"]>>;
+      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["add"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>]>>;
+      "kind": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["add"]>[0], ["kind"]>>;
+      "person": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["add"]>[0], ["person"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>]>>;
+      "recurrence": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["add"]>[0], ["recurrence"]>>;
+      "startTime": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["add"]>[0], ["startTime"]>>;
+      "throughDate"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.computations)["optionalLocalDate"]["fn"]>[0], ["value"]>>;
+      "timeZone": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["add"]>[0], ["timeZone"]>>;
     };
     output: {
-      "freed": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["addAvailabilityRule"]>>, ["freed"]>>;
-      "rule": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["addAvailabilityRule"]>>, ["rule"]>>;
+      "freed": never[];
+      "rule": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["add"]>>, ["rule"]>>;
     };
     error: { error: HttpAppWideError | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
   };
   "/assignments/availability/rules/remove": {
     input: {
-      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["removeAvailabilityRule"]>[0], ["group"]>]>>;
-      "person": Jsonify<OneOf<[AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["removeAvailabilityRule"]>[0], ["person"]>]>>;
-      "rule": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["removeAvailabilityRule"]>[0], ["rule"]>>;
+      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["removeAvailabilityRule"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["remove"]>[0], ["group"]>]>>;
+      "person": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["removeAvailabilityRule"]>[0], ["person"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["remove"]>[0], ["person"]>]>>;
+      "rule": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["removeAvailabilityRule"]>[0], ["rule"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["remove"]>[0], ["rule"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["_rules"]>>>, ["rule"]>]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["remove"]>[0], ["rule"]>, AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["remove"]>>, ["rule"]>]>]>>;
     };
     output: {
       "freed": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["removeAvailabilityRule"]>>, ["freed"]>>;
+    } | {
+      "freed": never[];
     };
     error: { error: HttpAppWideError | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
   };
   "/assignments/availability/rules/update": {
     input: {
-      "endDayOffset": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["endDayOffset"]>>;
-      "endTime": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["endTime"]>>;
-      "firstDate": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["firstDate"]>>;
-      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["group"]>]>>;
-      "kind": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["kind"]>>;
-      "person": Jsonify<OneOf<[AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["person"]>]>>;
-      "recurrence": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["recurrence"]>>;
-      "rule": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["rule"]>>;
-      "startTime": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["startTime"]>>;
-      "throughDate"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["throughDate"]>>;
-      "timeZone": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["timeZone"]>>;
+      "endDayOffset": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["endDayOffset"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["update"]>[0], ["endDayOffset"]>]>>;
+      "endTime": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["endTime"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["update"]>[0], ["endTime"]>]>>;
+      "firstDate": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["firstDate"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["update"]>[0], ["firstDate"]>]>>;
+      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["update"]>[0], ["group"]>]>>;
+      "kind": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["kind"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["update"]>[0], ["kind"]>]>>;
+      "person": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["person"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["update"]>[0], ["person"]>]>>;
+      "recurrence": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["recurrence"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["update"]>[0], ["recurrence"]>]>>;
+      "rule": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["rule"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["update"]>[0], ["rule"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["_rules"]>>>, ["rule"]>]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["update"]>[0], ["rule"]>, AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["update"]>>, ["rule"]>]>]>>;
+      "startTime": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["startTime"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["update"]>[0], ["startTime"]>]>>;
+      "throughDate"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.computations)["optionalLocalDate"]["fn"]>[0], ["value"]>>;
+      "timeZone": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>[0], ["timeZone"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["update"]>[0], ["timeZone"]>]>>;
     };
     output: {
       "freed": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateAvailabilityRule"]>>, ["freed"]>>;
+    } | {
+      "freed": never[];
     };
     error: { error: HttpAppWideError | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
   };
@@ -970,26 +960,8 @@ export type ShiftHappensWireHttp = {
       "until": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.computations)["assignmentDate"]["fn"]>[0], ["value"]>>;
     };
     output: {
-      "availability": {
-        "availability": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityWindow"]>>>, ["availability"]>>;
-        "interval": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityWindow"]>>>, ["interval"]>>;
-        "kind": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityWindow"]>>>, ["kind"]>>;
-        "person": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityWindow"]>[0], ["person"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityWindow"]>>>, ["person"]>]>>;
-      }[];
-      "rules": {
-        "endDayOffset": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityRules"]>>>, ["endDayOffset"]>>;
-        "endTime": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityRules"]>>>, ["endTime"]>>;
-        "exceptions": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityRules"]>>>, ["exceptions"]>>;
-        "firstDate": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityRules"]>>>, ["firstDate"]>>;
-        "interval": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityRules"]>>>, ["interval"]>>;
-        "kind": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityRules"]>>>, ["kind"]>>;
-        "occurrenceDate": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityRules"]>>>, ["occurrenceDate"]>>;
-        "recurrence": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityRules"]>>>, ["recurrence"]>>;
-        "rule": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityRules"]>>>, ["rule"]>>;
-        "startTime": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityRules"]>>>, ["startTime"]>>;
-        "throughDate": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityRules"]>>>, ["throughDate"]>>;
-        "timeZone": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_availabilityRules"]>>>, ["timeZone"]>>;
-      }[];
+      "availability": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.computations)["combineAvailabilityWindow"]["fn"]>>, ["availability"]>>;
+      "rules": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.computations)["combineAvailabilityWindow"]["fn"]>>, ["rules"]>>;
     };
     error: { error: HttpAppWideError | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
   };
@@ -1058,8 +1030,8 @@ export type ShiftHappensWireHttp = {
   };
   "/assignments/residents/cleanup": {
     input: {
-      "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["removePerson"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>]>>;
-      "person": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["removePerson"]>[0], ["person"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>]>>;
+      "household": Jsonify<OneOf<[AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["removePerson"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["removePerson"]>[0], ["group"]>]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>]>>;
+      "person": Jsonify<OneOf<[AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["AvailabilityTracking"]["removePerson"]>[0], ["person"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["removePerson"]>[0], ["person"]>]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>]>>;
     };
     output: {
       "freed": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["removePerson"]>>, ["freed"]>>;
@@ -1156,7 +1128,7 @@ export type ShiftHappensWireHttp = {
     input: {
       "chore": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["createTaskSeries"]>[0], ["item"]>>;
       "deadline": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["createTaskSeries"]>[0], ["deadline"]>>;
-      "defaultAssignee": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["createTaskSeries"]>[0], ["defaultAssignee"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>]>>;
+      "defaultAssignee": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["createTaskSeries"]>[0], ["defaultAssignee"]>, AtPath<Parameters<(typeof ApplicationConceptSet.computations)["optionalAssignee"]["fn"]>[0], ["person"]>]>>;
       "firstDate": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["createTaskSeries"]>[0], ["firstDate"]>>;
       "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["createTaskSeries"]>[0], ["group"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>]>>;
       "interval": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["createTaskSeries"]>[0], ["interval"]>>;
@@ -1207,7 +1179,7 @@ export type ShiftHappensWireHttp = {
     input: {
       "chore": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateTaskSeries"]>[0], ["item"]>>;
       "deadline": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateTaskSeries"]>[0], ["deadline"]>>;
-      "defaultAssignee": Jsonify<OneOf<[AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>>>, ["person"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateTaskSeries"]>[0], ["defaultAssignee"]>]>>;
+      "defaultAssignee": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.computations)["optionalAssignee"]["fn"]>[0], ["person"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateTaskSeries"]>[0], ["defaultAssignee"]>]>>;
       "firstDate": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateTaskSeries"]>[0], ["firstDate"]>>;
       "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateTaskSeries"]>[0], ["group"]>]>>;
       "interval": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["updateTaskSeries"]>[0], ["interval"]>>;
@@ -1536,7 +1508,7 @@ export type ShiftHappensWireHttp = {
     input: {
       "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["propose"]>[0], ["group"]>]>>;
       "offered": Jsonify<OneOf<[AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>[0], ["task"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_incomplete"]>[0], ["task"]>]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["propose"]>[0], ["offered"]>]>>;
-      "requested": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["propose"]>[0], ["requested"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>[0], ["task"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_incomplete"]>[0], ["task"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_isAvailable"]>[0], ["task"]>]>]>>;
+      "requested": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["propose"]>[0], ["requested"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>[0], ["task"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_incomplete"]>[0], ["task"]>]>]>>;
     };
     output: {
       "offer": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["propose"]>>, ["offer"]>>;

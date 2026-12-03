@@ -11,7 +11,7 @@
 - **Implemented and covered by automated tests:** household chore catalog, category management, task creation and editing, manual assignment, the shared weekly calendar, interval drag and resize helpers, completion evidence submission, and overseer photo review.
 - **Partially integrated:** the catalog and new shared calendar use live APIs. The existing resident footer calendar remains for comparison. Other resident screens, including swaps, still use mock data.
 - **Still planned:** AI-assisted review, recurring tasks, automatic task creation, and functional task swaps. Automatic assignment exists in the backend. The newly implemented shared calendar does not yet expose an automatic-scheduling control.
-- **Availability:** manual assignment can proceed without availability coverage. The interface displays advisory warnings. Automatic scheduling continues to enforce its existing availability rules.
+- **Availability:** the calendar edits one-time rules, weekly rules, and occurrence exceptions. Manual assignment through the schedule API requires effective availability. Automatic scheduling uses the same coverage.
 
 ## Responsibilities
 

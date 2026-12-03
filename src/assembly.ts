@@ -17,6 +17,7 @@ import { HouseholdManagingConcept } from "./concepts/HouseholdManaging/Household
 import { ChoreCataloguingConcept } from "./concepts/ChoreCataloguing/ChoreCataloguing.ts";
 import { ChorePreferringConcept } from "./concepts/ChorePreferring/ChorePreferring.ts";
 import { TaskSchedulingConcept } from "./concepts/TaskScheduling/TaskScheduling.ts";
+import { AvailabilityTrackingConcept } from "./concepts/AvailabilityTracking/AvailabilityTracking.ts";
 import { TradingConcept } from "./concepts/Trading/Trading.ts";
 
 // Use the app database by default and let tests supply an isolated database.
@@ -34,6 +35,7 @@ export function assembleApplication(database = getDb) {
       HouseholdManaging: new HouseholdManagingConcept(database),
       ChoreCataloguing: new ChoreCataloguingConcept(database),
       TaskScheduling: new TaskSchedulingConcept(database),
+      AvailabilityTracking: new AvailabilityTrackingConcept(database),
       ChorePreferring: new ChorePreferringConcept(database),
       Trading: new TradingConcept(database),
       Ranking: new RankingConcept(database),

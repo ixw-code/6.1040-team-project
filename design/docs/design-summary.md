@@ -8,7 +8,7 @@ The overall design of *Shift Happens* is visualized in the below concept map, wh
 
 `HouseholdManagement` coordinates household membership, oversight, and work categories through `HouseholdManaging`. `ChorePreferring` stores resident choices for individual reusable chores. Chores with no saved choice default to neutral.
 
-`ChoreAssignments` connects reusable definitions in `ChoreCataloguing` to dated tasks in `TaskScheduling`. Categories organize the catalogue and remain in task snapshots for schedule display. `TaskScheduling` stores availability, assignments, and completion. It balances workload by difficulty and uses preferences for each task’s reusable chore when it assigns work automatically.
+`ChoreAssignments` connects reusable definitions in `ChoreCataloguing` to dated tasks in `TaskScheduling`. Categories organize the catalogue and remain in task snapshots for schedule display. `TaskScheduling` stores assignments and completion. `AvailabilityTracking` stores new rules and exceptions. TaskScheduling keeps legacy availability records. It balances workload by difficulty and uses preferences for each task’s reusable chore when it assigns work automatically.
 
 `CompletionChecking` is the composition that primarily addresses the problem of **tedious chore verification**. Given a task and a photo, `PhotoChecking` is used to prompt the Overseer or agent to verify that the chore is in fact completed. (`Reasoning` is how that agent interacts with the `PhotoChecking` concept.)
 
@@ -22,9 +22,9 @@ References above to "the Overseer" are designated by `Roling`. `Roling` defines 
 
 ## Beta frontend workflow
 
-The chore catalog stores reusable chore definitions and category labels. A dated task is a separate TaskScheduling record created from one of those chores. Overseers manage the catalog, create task instances, edit schedules, assign residents, and run automatic assignment for the displayed week. Residents use read-only chore details and a shared calendar; assigned residents use the existing completion workflow to submit evidence.
+The chore catalog stores reusable chore definitions and category labels. A dated task is a separate TaskScheduling record created from one of those chores. Overseers manage the catalog, create task instances, edit schedules, and assign residents. Residents use read-only chore details and a shared calendar; assigned residents use the existing completion workflow to submit evidence.
 
-Availability supports one-time and bounded weekly rules. Red unavailability windows are subtracted from the union of available periods. Missing availability is advisory for manual assignment. Automatic assignment uses effective availability, chore-specific preferences, and existing workload balancing. A weekly task series creates ordinary dated task instances. A callable generator command fills a rolling window; the repository does not configure its production schedule.
+Availability supports one-time and bounded weekly rules. Red unavailability windows are subtracted from the union of available periods. The manual assignment endpoint requires full coverage of the scheduled interval. The automatic assignment API uses effective availability, chore-specific preferences, and existing workload balancing. A weekly task series creates ordinary dated task instances. A callable generator command fills a rolling window; the repository does not configure its production schedule.
 
 Current limits: automatic assignment handles interval-based tasks only; deadline-only tasks remain unassigned by that operation. Series edits update incomplete occurrences and preserve completed tasks. Drag selection for task creation stays within one calendar day, while stored overnight tasks and recurring overnight templates remain supported. Other resident screens, including swaps, are not all migrated from mock data. AI review and recurrence deployment are not implemented.
 

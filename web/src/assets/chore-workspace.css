@@ -449,3 +449,16 @@
     width: calc(100% - 28px);
   }
 }
+
+/* Calendar time controls in task and availability dialogs. */
+.cw-timing-row {
+  display: block;
+  width: 100%;
+  margin: 4px 0;
+  padding: 8px 10px;
+  border: 1px solid #d2b994;
+  border-radius: 8px;
+  background: #fffaf0;
+  color: inherit;
+  text-align: left;
+}
