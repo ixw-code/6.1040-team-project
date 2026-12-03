@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { MongoClient } from "mongodb";
 import * as householdManaging from "../../src/concepts/HouseholdManaging/HouseholdManaging.ts";
+import { mongoConnectionString } from "../../src/db.ts";
 import { useMongoTestDb } from "../helpers/mongo.ts";
 
 const {
@@ -107,7 +108,7 @@ describe("HouseholdManaging", () => {
       second.removeResident({ household, person: "bob" }),
     ]);
     expect(transfer.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
-    const client = new MongoClient(process.env.MONGODB_URI!);
+    const client = new MongoClient(mongoConnectionString());
     try {
       const reopened = new HouseholdManagingConcept(() => client.db(database().databaseName));
       expect(await reopened._categories({ household })).toHaveLength(2);

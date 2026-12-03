@@ -1,47 +1,36 @@
 import { expect, test } from "bun:test";
-import { calendarProofNav, useNav } from "../../web/src/router/residentNavigation.ts";
+import { frontendPage, frontendPath, frontendPaths, type FrontendPage } from "../../src/frontendRoutes.ts";
+import { safeReturnPath } from "../../web/src/router/residentNavigation.ts";
 
-test("calendar proof uses the resident task and photo screens without changing the dashboard stack", () => {
-  const dashboard = useNav();
-  calendarProofNav.go({ name: "task", taskId: "task-1" });
-  expect(calendarProofNav.backLabel.value).toBe("Calendar");
+test("frontend links resolve to the same pages in the server and router", () => {
+  for (const name of Object.keys(frontendPaths) as (keyof typeof frontendPaths)[]) {
+    expect(frontendPage(frontendPaths[name])).toEqual({ name });
+  }
 
-  calendarProofNav.go({
-    name: "photo",
-    taskId: "task-1",
-    file: new File([], "proof.jpg"),
-    baseline: null,
-    criteria: "",
-  });
-  calendarProofNav.back();
-  expect(calendarProofNav.current.value).toEqual({ name: "task", taskId: "task-1" });
+  const taskId = "task-1";
+  const attemptId = "photo-1";
+  const details = [
+    [{ name: "task", taskId }, "/tasks/task-1"],
+    [{ name: "photo", taskId }, "/tasks/task-1/photo"],
+    [{ name: "baseline", taskId }, "/tasks/task-1/baseline"],
+    [{ name: "swap", taskId }, "/tasks/task-1/swap"],
+    [{ name: "attempt", taskId, attemptId }, "/tasks/task-1/submissions/photo-1"],
+    [{ name: "submittedPhoto", taskId, attemptId }, "/tasks/task-1/submissions/photo-1/photo"],
+  ] satisfies [FrontendPage, string][];
 
-  calendarProofNav.back();
-  expect(calendarProofNav.isTabScreen.value).toBe(true);
-  expect(dashboard.current.value).toEqual({ name: "tasks" });
+  for (const [page, path] of details) {
+    expect(frontendPath(page)).toBe(path);
+    expect(frontendPage(path)).toEqual(page);
+  }
+  for (const path of ["/api/user/me", "/health", "/assets/missing.js", "/tasks", "/tasks/task-1/missing"]) {
+    expect(frontendPage(path)).toBeUndefined();
+  }
 });
 
-test("calendar swaps leave the Me section and its preference screen independent", () => {
-  const dashboard = useNav();
-  try {
-    dashboard.switchTab("me");
-    dashboard.go({ name: "prefs" });
-    expect(dashboard.tab.value).toBe("me");
-    expect(dashboard.backLabel.value).toBe("Me");
-
-    calendarProofNav.go({
-      name: "swap",
-      task: { id: "task-1", title: "Dishes", ownerId: "resident", due: "2026-12-02", status: "todo" },
-    });
-    expect(calendarProofNav.backLabel.value).toBe("Calendar");
-    calendarProofNav.back();
-    expect(calendarProofNav.isTabScreen.value).toBe(true);
-
-    expect(dashboard.current.value).toEqual({ name: "prefs" });
-    dashboard.back();
-    expect(dashboard.current.value).toEqual({ name: "me" });
-  } finally {
-    dashboard.switchTab("tasks");
-    calendarProofNav.switchTab("calendar");
+test("sign-in resumes only recognized frontend destinations", () => {
+  expect(safeReturnPath("/tasks/id?household=home")).toBe("/tasks/id?household=home");
+  expect(safeReturnPath("/calendar")).toBe("/calendar");
+  for (const path of ["//example.com", "//[", "/\n/[", "/\\example.com", "https://example.com", "/api/user/me", "/unknown", "/register", "/sign-in"]) {
+    expect(safeReturnPath(path)).toBeUndefined();
   }
 });

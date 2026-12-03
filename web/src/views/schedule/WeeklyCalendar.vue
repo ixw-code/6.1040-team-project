@@ -12,13 +12,14 @@ import QuietAction from "../../components/ui/QuietAction.vue";
 import StickyNote from "../../components/ui/StickyNote.vue";
 import { useSession } from "../../composables/useSession.ts";
 import { coversInterval } from "../tasks/taskTiming.ts";
-import { calendarProofNav } from "../../router/residentNavigation.ts";
+import { useNav } from "../../router/residentNavigation.ts";
 import TaskDialog from "../tasks/TaskDialog.vue";
 import WeeklyBoard from "./WeeklyBoard.vue";
 import { calendarColor, calendarStatus, localDays, scopedTasks, startOfWeek } from "./weekLayout.ts";
 import "../../assets/chore-workspace.css";
 
 const props = defineProps<{ canManage: boolean }>();
+const nav = useNav();
 const { household, me } = useSession();
 const now = ref(new Date());
 const week = ref(startOfWeek(now.value));
@@ -252,7 +253,7 @@ function changed() {
 
 function submitProof(taskId: string) {
   closeEditor();
-  calendarProofNav.go({ name: "task", taskId });
+  nav.go({ name: "task", taskId });
 }
 
 function canSwap(task: ScheduledTask) {
@@ -268,16 +269,7 @@ function requestSwap() {
   const { task } = current;
   if (!canSwap(task) || !task.assignee || !task.interval) return;
   closeEditor();
-  calendarProofNav.go({
-    name: "swap",
-    task: {
-      id: task.task,
-      ownerId: task.assignee,
-      title: task.chore?.name ?? choresById.value.get(task.item)?.name ?? "Chore",
-      due: task.interval.end,
-      status: "todo",
-    },
-  });
+  nav.go({ name: "swap", taskId: task.task }, { scheduledAt: task.interval.start });
 }
 
 function formatInterval(interval: { start: string; end: string }) {
@@ -335,8 +327,8 @@ async function saveDragProposal(clearAssignee = false) {
   }
 }
 
-watch(calendarProofNav.isTabScreen, (atCalendar) => {
-  if (atCalendar) void refresh();
+watch(nav.current, (page) => {
+  if (page.name === "calendar") void refresh();
 });
 </script>
 

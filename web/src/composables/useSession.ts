@@ -35,7 +35,28 @@ async function enter(answer: Promise<object>, messages: Record<string, string>):
 /** Signs out, then reloads the page so that the tab's uploads, polling, and requests stop. */
 async function signOut() {
   await api.user.logout();
-  window.location.assign("/");
+  window.location.assign("/sign-in");
+}
+
+async function deleteAccount(password: string): Promise<string | undefined> {
+  const result = await api.user.delete({ password });
+  if (!("error" in result)) {
+    window.location.replace("/sign-in");
+    return;
+  }
+  if (result.error === "CONFLICT") {
+    return "Transfer oversight or delete each household you oversee before deleting your account.";
+  }
+  if (result.error === "UNAUTHORIZED") {
+    // The HTTP API returns 401 for both an expired session and an incorrect password.
+    const current = await api.user.me();
+    if (!("error" in current)) return "Your password is incorrect.";
+    if (current.error === "UNAUTHORIZED") {
+      sessionEnded();
+      return;
+    }
+  }
+  return "Couldn't delete your account. Try again.";
 }
 
 /** Shows the sign-in screen when an endpoint call is refused because the session ended. */
@@ -47,5 +68,5 @@ function sessionEnded() {
 
 /** The signed-in person, and the functions that call `/auth/me` and `/auth/logout`, shared by every component and every way of signing in. */
 export function useSession() {
-  return { me, checked, error, household, load, enter, signOut, sessionEnded };
+  return { me, checked, error, household, load, enter, signOut, deleteAccount, sessionEnded };
 }

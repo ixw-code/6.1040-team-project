@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import { chromium, type APIRequestContext, type Browser, type BrowserContextOptions, type Locator, type Page } from "playwright";
 import { MongoClient } from "mongodb";
 import { createServer } from "node:net";
+import { mongoConnectionString } from "../../src/db.ts";
 import { baselinePng } from "../helpers/photoFixtures.ts";
 
 let app: ReturnType<typeof Bun.spawn> | undefined;
@@ -11,8 +12,7 @@ let database: string;
 let origin: string;
 
 beforeAll(async () => {
-  const uri = process.env.MONGODB_URI;
-  if (!uri) throw new Error("Set MONGODB_URI to run the browser tests.");
+  const uri = mongoConnectionString();
   const portProbe = createServer();
   const port = await new Promise<number>((resolve, reject) => {
     portProbe.once("error", reject).listen(0, "127.0.0.1", () => {
@@ -86,9 +86,10 @@ async function post(api: APIRequestContext, path: string, data: object) {
 async function setupTask(overseer: Page, resident: Page, withBaseline: boolean) {
   const suffix = crypto.randomUUID().slice(0, 8);
   const username = `resident-${suffix}`;
+  const overseerUsername = `overseer-${suffix}`;
   const password = "browser-test-password";
-  const [, { user }] = await Promise.all([
-    post(overseer.request, "/user/register", { username: `overseer-${suffix}`, password }),
+  const [{ user: owner }, { user }] = await Promise.all([
+    post(overseer.request, "/user/register", { username: overseerUsername, password }),
     post(resident.request, "/user/register", { username, password }),
   ]);
   const { household } = await post(overseer.request, "/households/create", { name: "Photo test household" });
@@ -113,7 +114,7 @@ async function setupTask(overseer: Page, resident: Page, withBaseline: boolean) 
     household, chore, interval: { start: new Date(now).toISOString(), end: new Date(now + 3_600_000).toISOString() },
   });
   await post(overseer.request, "/assignments/set", { household, entries: [{ task, assignee: user }] });
-  return { title, user, username };
+  return { title, task, chore, household, owner, user, username, overseerUsername, password };
 }
 
 async function openTask(page: Page, title: string) {
@@ -144,11 +145,12 @@ async function expectDecoded(image: Locator) {
 test("captures, compares, rejects, resubmits, and approves a real photo submission", async () => {
   const overseer = await newPage();
   const resident = await newPage({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
-  const { title, user, username } = await setupTask(overseer, resident, true);
+  const { title, task, user, username } = await setupTask(overseer, resident, true);
   await openTask(resident, title);
   const takePhoto = resident.getByRole("button", { name: "Take Photo" });
   await takePhoto.click();
   await capturePhoto(resident);
+  expect(new URL(resident.url()).pathname).toBe(`/tasks/${task}/photo`);
   await expectDecoded(resident.getByRole("img", { name: "Your captured photo" }));
   await expectDecoded(resident.getByRole("img", { name: "Baseline photo" }));
   await resident.getByRole("button", { name: "Submit for review" }).click();
@@ -189,6 +191,249 @@ test("captures, compares, rejects, resubmits, and approves a real photo submissi
   await openTask(resident, title);
   await resident.getByText("Approved", { exact: true }).waitFor();
   expect(await takePhoto.count()).toBe(0);
+  await resident.getByRole("button", { name: /Approved/ }).click();
+  expect(new URL(resident.url()).pathname).toMatch(new RegExp(`^/tasks/${task}/submissions/[\\w-]+$`));
+  await resident.reload();
+  await expectDecoded(resident.getByRole("img", { name: "Submitted photo, view full screen" }));
+  await resident.getByRole("img", { name: "Submitted photo, view full screen" }).click();
+  await resident.reload();
+  await expectDecoded(resident.getByRole("img", { name: "Submitted photo", exact: true }));
+});
+
+test("production URLs survive reload and browser history and resume after sign-in", async () => {
+  const overseer = await newPage();
+  const resident = await newPage();
+  const visitor = await newPage();
+  const { title, task, chore, household, owner, username, password } = await setupTask(overseer, resident, true);
+
+  await overseer.goto(`${origin}/catalog`);
+  await overseer.getByRole("heading", { name: "Chore Catalog" }).waitFor();
+  await resident.goto(`${origin}/me`);
+  await resident.getByRole("heading", { name: "Me", exact: true }).waitFor();
+  await resident.getByRole("button", { name: "Add availability" }).click();
+  await resident.getByRole("heading", { name: "Availability", exact: true }).waitFor();
+  expect(new URL(resident.url()).pathname).toBe("/me/availability");
+  await resident.reload();
+  await resident.getByRole("heading", { name: "Availability", exact: true }).waitFor();
+  await resident.goBack();
+  await resident.getByRole("heading", { name: "Me", exact: true }).waitFor();
+  await resident.goForward();
+  await resident.getByRole("heading", { name: "Availability", exact: true }).waitFor();
+
+  for (const [path, heading] of [["/me/preferences", "Preferences"], ["/swaps", "Swap Requests"], ["/calendar", "Weekly Calendar"]]) {
+    const response = await resident.goto(origin + path);
+    expect(response?.status()).toBe(200);
+    await resident.getByRole("heading", { name: heading, exact: true }).waitFor();
+  }
+  await resident.getByRole("button", { name: new RegExp(title) }).click();
+  await resident.getByRole("button", { name: "Submit proof of completion" }).click();
+  await resident.getByRole("heading", { name: title, exact: true }).waitFor();
+  expect(new URL(resident.url()).pathname).toBe(`/tasks/${task}`);
+  await resident.goBack();
+  await resident.getByRole("heading", { name: "Weekly Calendar" }).waitFor();
+
+  const start = new Date(Date.now() + 3600_000).toISOString();
+  const end = new Date(Date.now() + 7200_000).toISOString();
+  const wanted = await post(overseer.request, "/assignments/tasks/create", { household, chore, interval: { start, end } });
+  await post(overseer.request, "/assignments/set", { household, entries: [{ task: wanted.task, assignee: owner }] });
+  const swapPath = `/tasks/${wanted.task}/swap?${new URLSearchParams({ household, at: start })}`;
+  await resident.goto(origin + swapPath);
+  await resident.getByRole("button", { name: "Send Swap Request" }).waitFor();
+  await resident.reload();
+  await resident.getByRole("button", { name: "Send Swap Request" }).waitFor();
+
+  const taskPath = `/tasks/${task}?household=${household}`;
+  await visitor.goto(origin + taskPath);
+  await visitor.getByRole("heading", { name: "Sign in", exact: true }).waitFor();
+  expect(new URL(visitor.url()).searchParams.get("next")).toBe(taskPath);
+  await visitor.getByRole("button", { name: "Create an account" }).click();
+  await visitor.getByRole("heading", { name: "Create account", exact: true }).waitFor();
+  expect(new URL(visitor.url()).pathname).toBe("/register");
+  await visitor.getByRole("button", { name: "Sign in", exact: true }).click();
+  await visitor.getByLabel("Username").fill(username);
+  await visitor.getByLabel("Password").fill(password);
+  await visitor.getByRole("button", { name: "Sign in", exact: true }).click();
+  await visitor.getByRole("heading", { name: title, exact: true }).waitFor();
+  expect(visitor.url()).toBe(origin + taskPath);
+  await visitor.goto(`${origin}/tasks/${task}/photo?household=${household}`);
+  await visitor.getByRole("heading", { name: title, exact: true }).waitFor();
+  expect(visitor.url()).toBe(origin + taskPath);
+});
+
+test("Me lists household roles and lets an overseer delete an empty household", async () => {
+  const overseer = await newPage();
+  const resident = await newPage({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+  const { username, overseerUsername } = await setupTask(overseer, resident, false);
+  const emptyHome = "Quiet loft";
+  const sharedHome = "Photo test household";
+  await post(resident.request, "/households/create", { name: emptyHome });
+  await post(resident.request, "/households/create", { name: "Spare loft" });
+
+  await resident.goto(origin);
+  await resident.getByText(`Overseer: ${overseerUsername}`, { exact: true }).waitFor();
+  const meTab = resident.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Me", exact: true });
+  await meTab.click();
+  const list = resident.getByRole("region", { name: "Households" });
+  const sharedRow = list.getByRole("listitem").filter({ hasText: sharedHome });
+  const emptyRow = list.getByRole("listitem").filter({ hasText: emptyHome });
+  await emptyRow.getByRole("img", { name: "Overseer" }).waitFor();
+  expect(await list.evaluate(card => new DOMMatrix(getComputedStyle(card).transform).b)).toBe(0);
+  expect(await list.evaluate(card => getComputedStyle(card, "::before").backgroundImage)).toContain("radial-gradient");
+  const tilts = await list.getByRole("button", { name: /^Delete / }).evaluateAll(notes =>
+    notes.map(note => Math.sign(new DOMMatrix(getComputedStyle(note).transform).b)));
+  expect(tilts).toEqual([-1, 1]);
+  expect(await sharedRow.getByRole("img", { name: "Overseer" }).count()).toBe(0);
+  expect(await sharedRow.getByRole("button", { name: `Delete ${sharedHome}` }).count()).toBe(0);
+
+  await emptyRow.getByRole("button", { name: /Quiet loft Overseer/ }).click();
+  await resident.getByRole("heading", { name: emptyHome }).waitFor();
+  await resident.getByText(`Overseer: ${username}`, { exact: true }).waitFor();
+  await meTab.click();
+  await emptyRow.getByText("Current", { exact: true }).waitFor();
+
+  const deleteButton = emptyRow.getByRole("button", { name: `Delete ${emptyHome}` });
+  await deleteButton.locator("svg.pin").waitFor();
+  expect(await deleteButton.evaluate(button => getComputedStyle(button).backgroundColor)).toBe("rgb(242, 189, 179)");
+  const confirm = resident.getByRole("alertdialog", { name: "Delete household?" });
+  await deleteButton.click();
+  const cancel = confirm.getByRole("button", { name: "Cancel" });
+  const confirmDelete = confirm.getByRole("button", { name: "Delete household", exact: true });
+  await cancel.waitFor();
+  expect(await cancel.evaluate(button => document.activeElement === button)).toBe(true);
+  expect(await confirm.evaluate(dialog => getComputedStyle(dialog, "::before").backgroundImage)).toContain("radial-gradient");
+  await confirmDelete.locator("svg.pin").waitFor();
+  expect(await confirmDelete.evaluate(button => getComputedStyle(button).backgroundColor)).toBe("rgb(242, 189, 179)");
+  await cancel.click();
+  await deleteButton.waitFor();
+  await deleteButton.click();
+  await confirmDelete.click();
+  await list.getByRole("status").filter({ hasText: `${emptyHome} was deleted.` }).waitFor();
+  await sharedRow.getByText("Current", { exact: true }).waitFor();
+  await resident.reload();
+  await sharedRow.getByText("Current", { exact: true }).waitFor();
+  expect(await emptyRow.count()).toBe(0);
+
+  await overseer.goto(`${origin}/me`);
+  const owned = overseer.getByRole("region", { name: "Households" });
+  await owned.getByRole("button", { name: `Delete ${sharedHome}` }).click();
+  await overseer.getByRole("alertdialog", { name: "Delete household?" }).getByRole("button", { name: "Delete household" }).click();
+  await owned.getByRole("alert").filter({ hasText: "scheduled tasks" }).waitFor();
+  await owned.getByRole("button", { name: `Delete ${sharedHome}` }).waitFor();
+});
+
+test("Me confirms account deletion with a password and returns to sign-in", async () => {
+  const page = await newPage({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+  const secondSession = await newPage();
+  const username = `delete-${crypto.randomUUID().slice(0, 8)}`;
+  const password = "browser-test-password";
+  await post(page.request, "/user/register", { username, password });
+  await post(secondSession.request, "/user/login", { username, password });
+  const { household } = await post(page.request, "/households/create", { name: "Account deletion test household" });
+
+  await Promise.all([page.goto(`${origin}/me`), secondSession.goto(`${origin}/me`)]);
+  const deleteButton = page.getByRole("button", { name: "Delete account", exact: true });
+  const secondDeleteButton = secondSession.getByRole("button", { name: "Delete account", exact: true });
+  await secondDeleteButton.waitFor();
+  const dialog = page.getByRole("alertdialog", { name: "Delete account?" });
+  const passwordField = dialog.getByLabel("Current password");
+  const confirm = dialog.getByRole("button", { name: "Delete account", exact: true });
+  let deletionRequests = 0;
+  page.on("request", request => {
+    if (new URL(request.url()).pathname === "/api/user/delete") deletionRequests++;
+  });
+
+  await deleteButton.click();
+  await passwordField.fill(password);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  expect(deletionRequests).toBe(0);
+  expect(await deleteButton.evaluate(button => document.activeElement === button)).toBe(true);
+
+  await deleteButton.click();
+  expect(await passwordField.inputValue()).toBe("");
+  await passwordField.fill("incorrect-password");
+  const [wrongPassword] = await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === "/api/user/delete"),
+    confirm.click(),
+  ]);
+  expect(wrongPassword.status()).toBe(401);
+  await dialog.getByRole("alert").filter({ hasText: "Your password is incorrect." }).waitFor();
+
+  await passwordField.fill(password);
+  await confirm.click();
+  await dialog.getByRole("alert").filter({ hasText: "Transfer oversight" }).waitFor();
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  await post(page.request, "/households/remove", { household });
+
+  await deleteButton.click();
+  await passwordField.fill(password);
+  await confirm.click();
+  await page.waitForURL(`${origin}/sign-in`);
+  await page.getByRole("heading", { name: "Sign in" }).waitFor();
+  expect(deletionRequests).toBe(3);
+
+  await secondDeleteButton.click();
+  const expiredDialog = secondSession.getByRole("alertdialog", { name: "Delete account?" });
+  await expiredDialog.getByLabel("Current password").fill(password);
+  await expiredDialog.getByRole("button", { name: "Delete account", exact: true }).click();
+  await secondSession.getByRole("alert").filter({ hasText: "Your session has ended." }).waitFor();
+});
+
+test("transfers household ownership and lets the former overseer delete their account", async () => {
+  const overseer = await newPage();
+  const resident = await newPage({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+  const { username, overseerUsername, password, title } = await setupTask(overseer, resident, false);
+  const membersPath = `${origin}/households/members`;
+  await Promise.all([overseer.goto(`${origin}/me`), resident.goto(membersPath)]);
+
+  const residentMembers = resident.getByRole("region", { name: "Members" });
+  const residentRow = residentMembers.getByRole("listitem").filter({ hasText: username });
+  const oldOwnerRow = residentMembers.getByRole("listitem").filter({ hasText: overseerUsername });
+  await residentRow.waitFor();
+  await oldOwnerRow.getByRole("img", { name: "Overseer" }).waitFor();
+  expect(await residentMembers.getByRole("button", { name: /Transfer ownership/ }).count()).toBe(0);
+  const residentNav = resident.getByRole("navigation", { name: "Main navigation" });
+  expect(await residentNav.getByRole("button", { name: "Me", exact: true }).getAttribute("aria-current")).toBe("page");
+  await resident.getByRole("main").getByRole("button", { name: "Me", exact: true }).click();
+  await resident.waitForURL(`${origin}/me`);
+
+  await overseer.getByRole("button", { name: "Members", exact: true }).click();
+  await overseer.waitForURL(membersPath);
+  const members = overseer.getByRole("region", { name: "Members" });
+  const transfer = members.getByRole("button", { name: `Transfer ownership to ${username}` });
+  const confirmation = overseer.getByRole("alertdialog", { name: "Transfer ownership?" });
+  await transfer.click();
+  await confirmation.getByRole("button", { name: "Cancel" }).click();
+  await transfer.click();
+  const confirm = confirmation.getByRole("button", { name: "Confirm", exact: true });
+  expect(await confirm.evaluate(button => getComputedStyle(button).backgroundColor)).toBe("rgb(200, 227, 168)");
+  await confirm.click();
+
+  await members.getByRole("status").filter({ hasText: `${username} is now the overseer.` }).waitFor();
+  await members.getByRole("listitem").filter({ hasText: username }).getByRole("img", { name: "Overseer" }).waitFor();
+  expect(await members.getByRole("button", { name: /Transfer ownership/ }).count()).toBe(0);
+  await resident.getByRole("button", { name: "Members", exact: true }).click();
+  await residentRow.getByRole("img", { name: "Overseer" }).waitFor();
+  await oldOwnerRow.getByRole("button", { name: `Transfer ownership to ${overseerUsername}` }).waitFor();
+
+  const overseerNav = overseer.getByRole("navigation", { name: "Main navigation" });
+  await overseerNav.getByRole("button", { name: "Home" }).click();
+  await overseer.getByText(`Overseer: ${username}`, { exact: true }).waitFor();
+  await overseerNav.getByRole("button", { name: "Me", exact: true }).click();
+  await overseer.getByRole("button", { name: "Delete account", exact: true }).click();
+  const deletion = overseer.getByRole("alertdialog", { name: "Delete account?" });
+  await deletion.getByLabel("Current password").fill(password);
+  await deletion.getByRole("button", { name: "Delete account", exact: true }).click();
+  await overseer.waitForURL(`${origin}/sign-in`);
+
+  await resident.reload();
+  await residentRow.getByRole("img", { name: "Overseer" }).waitFor();
+  expect(await oldOwnerRow.count()).toBe(0);
+  await residentNav.getByRole("button", { name: "Home" }).click();
+  await resident.getByRole("heading", { name: "Photo test household" }).waitFor();
+  await resident.getByRole("button", { name: "Manage Chores" }).waitFor();
+  await resident.getByRole("region", { name: "Assigned chores" }).getByRole("button", { name: title }).waitFor();
 });
 
 test("retries denied camera permission and preserves a capture when a retake is canceled", async () => {

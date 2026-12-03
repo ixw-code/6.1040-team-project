@@ -51,6 +51,12 @@ authenticate(user: User, password: String) : returns (user: User)
   where password matches the user's verifier
   then
     returns user
+
+remove(user: User) : returns (user: User)
+  where true
+  then
+    remove the user's verifier if present
+    returns user
 ```
 
 ## Queries
