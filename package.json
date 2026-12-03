@@ -24,6 +24,7 @@
   "scripts": {
     "generate": "sync-engine artifacts pin",
     "check": "sync-engine check && sync-engine artifacts check && tsc --noEmit && bun run check:frontend",
+    "check:release": "bun run check:design && bun run check && bun test && bun run build",
     "check:types": "tsc --noEmit",
     "check:frontend": "vue-tsc --noEmit -p web/tsconfig.json",
     "start": "NODE_ENV=production bun src/main.ts",

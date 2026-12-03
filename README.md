@@ -76,18 +76,18 @@ Run these commands from the repository root:
 
 ```sh
 bun install --frozen-lockfile
-bun run build
-bun run start
+bun run build   # frontend build script
+bun run start   # backend start script
 ```
 
-Set `MONGODB_URI` to the deployment database and `PUBLIC_ORIGIN` to the
-public HTTPS origin before starting the server. The production server defaults
-to listening on `0.0.0.0:3000` and accepts `HOST` and `PORT` overrides.
-Configure HTTPS on the reverse proxy and forward the frontend, `/api`, and
-`/health` to this one process. Browser sign-in uses a Secure session cookie.
+Set `MONGODB_URI` for the deployment database. If the public site uses a host
+other than `https://shift-happens.mit-sdg.dev`, also set `PUBLIC_ORIGIN` to its
+HTTPS origin. The server listens on port 3000 by default. Check `/health` after
+startup.
 
-Keep `web/dist` with the backend source and runtime dependencies in the deployed
-artifact. Vite runs during the build. Bun serves the generated HTML and assets.
+For optional pre-release testing, run `bun run check:release` against a test 
+database. It includes the browser tests, which use Playwright and Chromium.
+Deployment only uses the commands above.
 
 ## Backend tests
 

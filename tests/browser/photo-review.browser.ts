@@ -748,3 +748,48 @@ test("marks Home active during first-time household setup", async () => {
   await page.waitForURL(`${origin}/new`);
   expect(await home.getAttribute("aria-current")).toBe("page");
 });
+
+test("serves production routes and assets without sending HTML for missing API paths", async () => {
+  const page = await newPage();
+  for (const path of [
+    "/", "/home", "/new", "/households/new", "/households/members", "/calendar", "/catalog",
+    "/me", "/me/availability", "/me/preferences", "/swaps", "/sign-in", "/register",
+    "/tasks/task-1", "/tasks/task-1/photo", "/tasks/task-1/baseline", "/tasks/task-1/swap",
+    "/tasks/task-1/submissions/photo-1", "/tasks/task-1/submissions/photo-1/photo",
+    "/home/", "/new/", "/tasks/task-1/swap/",
+  ]) {
+    const response = await page.request.get(origin + path);
+    expect(response.status(), path).toBe(200);
+    expect(response.headers()["content-type"], path).toContain("text/html");
+  }
+
+  const index = await page.request.get(origin + "/home");
+  expect(index.headers()["cache-control"]).toBe("no-cache");
+  const html = await index.text();
+  const assets = Array.from(html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g), (match) => match[1]);
+  expect(assets.length).toBeGreaterThan(0);
+  for (const path of assets) {
+    const response = await page.request.get(origin + path);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["cache-control"]).toContain("immutable");
+    expect((await page.request.head(origin + path)).status()).toBe(200);
+  }
+
+  for (const path of ["/assets/missing.js", "/unknown"]) {
+    const response = await page.request.get(origin + path);
+    expect(response.status()).toBe(404);
+    expect(response.headers()["content-type"] ?? "").not.toContain("text/html");
+  }
+
+  const missingEndpoint = await page.request.post(origin + "/api/unknown", { data: {} });
+  expect(missingEndpoint.status()).toBe(404);
+  expect(missingEndpoint.headers()["content-type"]).toContain("application/json");
+
+  const health = await page.request.get(origin + "/health");
+  expect(health.status()).toBe(200);
+  expect(await health.json()).toEqual({ status: "ok" });
+
+  await page.goto(origin + "/calendar/?source=bookmark#everyone");
+  await page.getByRole("heading", { name: "Sign in", exact: true }).waitFor();
+  expect(new URL(page.url()).searchParams.get("next")).toBe("/calendar?source=bookmark#everyone");
+});
