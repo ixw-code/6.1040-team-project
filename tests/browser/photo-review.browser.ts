@@ -259,6 +259,63 @@ test("production URLs survive reload and browser history and resume after sign-i
   expect(visitor.url()).toBe(origin + taskPath);
 });
 
+test("Me lists household roles and lets an overseer delete an empty household", async () => {
+  const overseer = await newPage();
+  const resident = await newPage({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+  await setupTask(overseer, resident, false);
+  const emptyHome = "Quiet loft";
+  const sharedHome = "Photo test household";
+  await post(resident.request, "/households/create", { name: emptyHome });
+  await post(resident.request, "/households/create", { name: "Spare loft" });
+
+  await resident.goto(`${origin}/me`);
+  const list = resident.getByRole("region", { name: "Households" });
+  const sharedRow = list.getByRole("listitem").filter({ hasText: sharedHome });
+  const emptyRow = list.getByRole("listitem").filter({ hasText: emptyHome });
+  await emptyRow.getByRole("img", { name: "Overseer" }).waitFor();
+  expect(await list.evaluate(card => new DOMMatrix(getComputedStyle(card).transform).b)).toBe(0);
+  expect(await list.evaluate(card => getComputedStyle(card, "::before").backgroundImage)).toContain("radial-gradient");
+  const tilts = await list.getByRole("button", { name: /^Delete / }).evaluateAll(notes =>
+    notes.map(note => Math.sign(new DOMMatrix(getComputedStyle(note).transform).b)));
+  expect(tilts).toEqual([-1, 1]);
+  expect(await sharedRow.getByRole("img", { name: "Overseer" }).count()).toBe(0);
+  expect(await sharedRow.getByRole("button", { name: `Delete ${sharedHome}` }).count()).toBe(0);
+
+  await emptyRow.getByRole("button", { name: /Quiet loft Overseer/ }).click();
+  await resident.getByRole("heading", { name: emptyHome }).waitFor();
+  await resident.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Me", exact: true }).click();
+  await emptyRow.getByText("Current", { exact: true }).waitFor();
+
+  const deleteButton = emptyRow.getByRole("button", { name: `Delete ${emptyHome}` });
+  await deleteButton.locator("svg.pin").waitFor();
+  expect(await deleteButton.evaluate(button => getComputedStyle(button).backgroundColor)).toBe("rgb(242, 189, 179)");
+  const confirm = resident.getByRole("alertdialog", { name: "Delete household?" });
+  await deleteButton.click();
+  const cancel = confirm.getByRole("button", { name: "Cancel" });
+  const confirmDelete = confirm.getByRole("button", { name: "Delete household", exact: true });
+  await cancel.waitFor();
+  expect(await cancel.evaluate(button => document.activeElement === button)).toBe(true);
+  expect(await confirm.evaluate(dialog => getComputedStyle(dialog, "::before").backgroundImage)).toContain("radial-gradient");
+  await confirmDelete.locator("svg.pin").waitFor();
+  expect(await confirmDelete.evaluate(button => getComputedStyle(button).backgroundColor)).toBe("rgb(242, 189, 179)");
+  await cancel.click();
+  await deleteButton.waitFor();
+  await deleteButton.click();
+  await confirmDelete.click();
+  await list.getByRole("status").filter({ hasText: `${emptyHome} was deleted.` }).waitFor();
+  await sharedRow.getByText("Current", { exact: true }).waitFor();
+  await resident.reload();
+  await sharedRow.getByText("Current", { exact: true }).waitFor();
+  expect(await emptyRow.count()).toBe(0);
+
+  await overseer.goto(`${origin}/me`);
+  const owned = overseer.getByRole("region", { name: "Households" });
+  await owned.getByRole("button", { name: `Delete ${sharedHome}` }).click();
+  await overseer.getByRole("alertdialog", { name: "Delete household?" }).getByRole("button", { name: "Delete household" }).click();
+  await owned.getByRole("alert").filter({ hasText: "scheduled tasks" }).waitFor();
+  await owned.getByRole("button", { name: `Delete ${sharedHome}` }).waitFor();
+});
+
 test("retries denied camera permission and preserves a capture when a retake is canceled", async () => {
   const resident = await newPage();
   const overseer = await newPage();

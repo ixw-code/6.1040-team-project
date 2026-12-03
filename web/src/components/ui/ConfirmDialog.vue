@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from "vue";
+import StickyNote from "./StickyNote.vue";
 import "../../assets/chore-workspace.css";
 
 type Prompt = { title: string; message: string; action: string; destructive?: boolean };
+defineProps<{ pinned?: boolean }>();
 
 const dialog = ref<HTMLDialogElement>();
 const prompt = ref<Prompt>();
@@ -31,10 +33,11 @@ defineExpose({ ask });
 </script>
 
 <template>
-  <Teleport to="body">
+  <Teleport to="body" :disabled="pinned">
     <dialog
       ref="dialog"
       class="cw-dialog confirmation"
+      :class="{ 'cw-pin-paper pinned': pinned }"
       :aria-label="prompt?.title"
       role="alertdialog"
       @close="finish"
@@ -50,7 +53,16 @@ defineExpose({ ask });
         </div>
         <footer>
           <button class="cancel" value="cancel" autofocus>Cancel</button>
-          <button class="cw-primary" :class="{ destructive: prompt?.destructive }" value="confirm">
+          <StickyNote
+            v-if="pinned && prompt?.destructive"
+            class="confirm-note"
+            compact
+            clickable
+            button-type="submit"
+            color="var(--rs-redo)"
+            value="confirm"
+          >{{ prompt.action }}</StickyNote>
+          <button v-else class="cw-primary" :class="{ destructive: prompt?.destructive }" value="confirm">
             {{ prompt?.action }}
           </button>
         </footer>
@@ -73,6 +85,24 @@ defineExpose({ ask });
 .confirmation::backdrop {
   background: rgb(29 23 16 / 55%);
 }
+
+.confirmation.pinned {
+  --paper-angle: 0deg;
+  position: fixed;
+  inset: 0;
+  height: fit-content;
+  margin: auto;
+  overflow: visible;
+  border-radius: var(--paper-radius);
+  color: var(--ink);
+}
+
+.pinned form { display: flex; flex-direction: column; max-height: inherit; }
+.pinned header, .pinned footer { flex-shrink: 0; }
+.pinned .cw-dialog-body { overflow-wrap: anywhere; }
+.pinned .cw-dialog-body p { margin: 0; }
+.pinned .cancel { min-height: 44px; padding-inline: .65rem; color: var(--muted); }
+.pinned .confirm-note { color: var(--red); }
 
 .cancel {
   border: 0;

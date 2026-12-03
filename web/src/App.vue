@@ -18,7 +18,7 @@ const { me, checked, load, signOut } = useSession();
 onMounted(load);
 
 const {
-  household, households, selected, isOverseer, loading, problem, loadHouseholds, refreshHouseholds, createHousehold,
+  household, households, selected, isOverseer, loading, problem, loadHouseholds, refreshHouseholds, createHousehold, removeHousehold,
 } = useHouseholds();
 const workspace = useOverseerWorkspace(isOverseer);
 const { saving } = workspace;
@@ -78,8 +78,9 @@ async function joinHousehold() {
     <MeScreen
       v-if="page.name === 'me'"
       :household="household" :user="me" :households="households" :household-controls-disabled="saving || loading"
+      :households-loading="loading" :household-load-error="problem" :remove-household="removeHousehold"
       @update:household="selectHousehold" @new-household="nav.go({ name: 'newHousehold' })" @sign-out="signOut"
-      @availability="nav.go({ name: 'availability' })" @preferences="nav.go({ name: 'prefs' })"
+      @availability="nav.go({ name: 'availability' })" @preferences="nav.go({ name: 'prefs' })" @retry-households="loadHouseholds"
     />
     <main v-else-if="loading" class="workspace"><p role="status">Loading households…</p></main>
     <main v-else-if="problem" class="workspace">

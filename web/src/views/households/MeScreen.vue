@@ -1,16 +1,36 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 import { pinOffset } from "../../components/resident/display.ts";
+import ConfirmDialog from "../../components/ui/ConfirmDialog.vue";
 import StickyNote from "../../components/ui/StickyNote.vue";
+import TrashIcon from "../../components/ui/TrashIcon.vue";
+import type { Household } from "../../composables/useHouseholds.ts";
 
-defineProps<{
+const props = defineProps<{
   user: { user: string; username: string };
-  households: { household: string; name: string }[];
+  household: string;
+  households: Household[];
   householdControlsDisabled: boolean;
+  householdsLoading: boolean;
+  householdLoadError: string;
+  removeHousehold: (id: string) => Promise<boolean>;
 }>();
-const household = defineModel<string>("household", { required: true });
-defineEmits<{ newHousehold: []; signOut: []; availability: []; preferences: [] }>();
+defineEmits<{
+  "update:household": [id: string];
+  newHousehold: []; signOut: []; availability: []; preferences: []; retryHouseholds: [];
+}>();
 const copyStatus = ref("");
+const confirmation = ref<InstanceType<typeof ConfirmDialog>>();
+const householdHeading = ref<HTMLHeadingElement>();
+const deleting = ref("");
+const deleteError = ref("");
+const deleteStatus = ref("");
+const householdActionsDisabled = computed(() => props.householdControlsDisabled || Boolean(deleting.value));
+const deleteTilts = computed(() => new Map(
+  props.households
+    .filter(home => home.overseer === props.user.user)
+    .map((home, index) => [home.household, index % 2 === 0 ? "-0.8deg" : "0.8deg"]),
+));
 
 async function copyId(id: string) {
   try {
@@ -18,6 +38,32 @@ async function copyId(id: string) {
     copyStatus.value = "User ID copied.";
   } catch {
     copyStatus.value = "Select the user ID to copy it.";
+  }
+}
+
+async function confirmDelete(home: Household) {
+  if (householdActionsDisabled.value) return;
+  const confirmed = await confirmation.value?.ask({
+    title: "Delete household?",
+    message: `“${home.name}” will be deleted for everyone, including its memberships and categories.`,
+    action: "Delete household",
+    destructive: true,
+  });
+  if (!confirmed) return;
+
+  deleting.value = home.household;
+  deleteError.value = "";
+  deleteStatus.value = "";
+  try {
+    if (await props.removeHousehold(home.household)) {
+      deleteStatus.value = `${home.name} was deleted.`;
+      await nextTick();
+      householdHeading.value?.focus();
+    }
+  } catch (error) {
+    deleteError.value = error instanceof Error ? error.message : "Couldn't delete the household. Try again.";
+  } finally {
+    deleting.value = "";
   }
 }
 </script>
@@ -44,15 +90,52 @@ async function copyId(id: string) {
         <p v-if="copyStatus" role="status">{{ copyStatus }}</p>
       </div>
 
-      <div class="rs-paper account-card household-card cw-pin-paper" :style="{ '--pin-offset': pinOffset('me-household') }">
-        <label v-if="households.length" class="household-field">
-          <span class="rs-heading">Current household</span>
-          <select v-model="household" class="rs-select" :disabled="householdControlsDisabled">
-            <option v-for="home in households" :key="home.household" :value="home.household">{{ home.name }}</option>
-          </select>
-        </label>
-        <p v-else>No household selected.</p>
-      </div>
+      <section class="rs-paper account-card household-card cw-pin-paper" :style="{ '--pin-offset': pinOffset('me-household') }" aria-labelledby="me-households">
+        <h2 id="me-households" ref="householdHeading" class="rs-heading" tabindex="-1">Households</h2>
+        <p v-if="householdsLoading" role="status">Loading households…</p>
+        <div v-else-if="householdLoadError" class="household-error">
+          <p role="alert">{{ householdLoadError }}</p>
+          <button type="button" class="button button-secondary" @click="$emit('retryHouseholds')">Try again</button>
+        </div>
+        <ul v-else-if="households.length" class="household-list">
+          <li v-for="home in households" :key="home.household" class="household-row">
+            <button
+              type="button"
+              class="household-name rs-heading"
+              :aria-current="home.household === household ? 'true' : undefined"
+              :disabled="householdActionsDisabled"
+              @click="$emit('update:household', home.household)"
+            >
+              <span class="household-label">
+                <span class="home-name">{{ home.name }}</span>
+                <svg v-if="home.overseer === user.user" class="overseer-crown" viewBox="0 0 24 24" role="img" aria-label="Overseer">
+                  <path d="m3 6 4.5 4L12 4l4.5 6L21 6l-2.5 11h-13L3 6Zm3 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
+              <span v-if="home.household === household" class="current-home">Current</span>
+            </button>
+            <StickyNote
+              v-if="home.overseer === user.user"
+              class="delete-household"
+              compact
+              clickable
+              color="var(--rs-redo)"
+              :tilt="deleteTilts.get(home.household)"
+              :pin-key="`delete-household-${home.household}`"
+              :label="`Delete ${home.name}`"
+              :disabled="householdActionsDisabled"
+              @open="confirmDelete(home)"
+            >
+              <TrashIcon />
+              {{ deleting === home.household ? "Deleting…" : "Delete" }}
+            </StickyNote>
+          </li>
+        </ul>
+        <p v-else>You haven’t joined a household yet.</p>
+        <p v-if="deleteError" class="field-error" role="alert">{{ deleteError }}</p>
+        <p v-if="deleteStatus" role="status">{{ deleteStatus }}</p>
+      </section>
+      <ConfirmDialog ref="confirmation" pinned />
 
       <div class="account-actions">
         <StickyNote
@@ -62,7 +145,7 @@ async function copyId(id: string) {
           color="var(--rs-submitted)"
           tilt="-1.6deg"
           pin-key="me-new-household"
-          :disabled="householdControlsDisabled"
+          :disabled="householdActionsDisabled"
           @open="$emit('newHousehold')"
         >Create new household</StickyNote>
         <StickyNote
@@ -73,6 +156,7 @@ async function copyId(id: string) {
           color="var(--rs-todo)"
           tilt="1.35deg"
           pin-key="me-availability"
+          :disabled="householdActionsDisabled"
           @open="$emit('availability')"
         >Add availability</StickyNote>
         <StickyNote
@@ -83,6 +167,7 @@ async function copyId(id: string) {
           color="#d3bdee"
           tilt="-1deg"
           pin-key="me-preferences"
+          :disabled="householdActionsDisabled"
           @open="$emit('preferences')"
         >Add preferences</StickyNote>
       </div>
@@ -109,11 +194,47 @@ async function copyId(id: string) {
   transform-origin: calc(50% + var(--pin-offset)) top;
 }
 .identity-card { --paper-angle: -0.45deg; }
-.household-card { --paper-angle: 0.3deg; }
+.household-card { --paper-angle: 0deg; }
 .account-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; gap: .35rem .85rem; margin: 0; width: 100%; }
 .account-details dd { margin: 0; overflow-wrap: anywhere; }
 .user-id { font-family: ui-monospace, monospace; font-size: .9rem; }
-.household-field { display: grid; gap: .35rem; width: 100%; }
+.household-error { display: grid; gap: .5rem; justify-items: center; }
+.household-list { width: 100%; list-style: none; padding: 0; margin: 0; }
+.household-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .6rem;
+  padding: .35rem 0;
+  border-top: 1px solid var(--rule);
+}
+.household-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .15rem .5rem;
+  min-width: 0;
+  min-height: 44px;
+  padding: .35rem .45rem;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+}
+.household-name:hover, .household-name[aria-current="true"] { background: var(--paper-wash); }
+.household-label { display: inline-flex; align-items: center; gap: .35rem; min-width: 0; }
+.home-name { overflow-wrap: anywhere; }
+.overseer-crown { width: 20px; height: 20px; flex: none; color: #8a5715; }
+.current-home { font-size: .85rem; color: var(--muted); }
+.household-row .delete-household {
+  flex-direction: row;
+  gap: .3rem;
+  grid-column: 2;
+  min-height: 44px;
+  padding: .72rem .45rem .45rem;
+  color: var(--red);
+}
+.household-name:disabled { opacity: .65; }
 .account-actions {
   --note-gap: .85rem;
   display: flex;
