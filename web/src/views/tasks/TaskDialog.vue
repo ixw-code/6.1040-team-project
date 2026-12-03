@@ -570,10 +570,10 @@ function timingLabel(value: string) {
           </label>
           <p v-if="validationError" class="task-validation-error" role="status">{{ validationError }}</p>
           <hr class="task-section-rule" />
-          <fieldset v-if="taskId && task?.seriesDetails" class="task-weekly-box">
+          <fieldset v-if="taskId && task?.seriesDetails" class="cw-edit-scope">
             <legend>Apply changes to</legend>
-            <label class="task-repeat-toggle"><input v-model="seriesEditScope" type="radio" value="occurrence" :disabled="busy" /> Edit this occurrence</label>
-            <label class="task-repeat-toggle"><input v-model="seriesEditScope" type="radio" value="series" :disabled="busy || !task.seriesDetails.active" /> Edit the series</label>
+            <label><input v-model="seriesEditScope" name="task-edit-scope" type="radio" value="occurrence" :disabled="busy" /> This occurrence</label>
+            <label><input v-model="seriesEditScope" name="task-edit-scope" type="radio" value="series" :disabled="busy || !task.seriesDetails.active" /> Entire series</label>
           </fieldset>
           <WeeklyScheduleFields
             v-if="editableTiming && (!taskId || (task?.seriesDetails && seriesEditScope === 'series'))"
@@ -717,21 +717,11 @@ fieldset {
   display: block;
   font-weight: 600;
 }
-.task-repeat-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 .task-section-rule {
   width: 100%;
   margin: 12px 0 8px;
   border: 0;
   border-top: 1px solid #d2b994;
-}
-.task-weekly-box {
-  padding: 12px;
-  border-radius: 8px;
-  background: #fff8e9;
 }
 .task-validation-error {
   margin: 4px 0 8px;

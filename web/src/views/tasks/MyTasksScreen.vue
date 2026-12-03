@@ -24,7 +24,17 @@ onMounted(async () => {
 
 <template>
   <section aria-labelledby="assigned-chores-heading">
-    <h2 id="assigned-chores-heading" class="rs-section-title rs-heading">Assigned chores</h2>
+    <div class="section-heading">
+      <h2 id="assigned-chores-heading" class="rs-section-title rs-heading">Assigned chores</h2>
+      <StickyNote
+        compact
+        clickable
+        color="var(--rs-submitted)"
+        tilt="-1deg"
+        pin-key="home-view-tasks"
+        @open="nav.go({ name: 'calendar' }, { scope: 'everyone' })"
+      >View Tasks</StickyNote>
+    </div>
 
     <p v-if="failed" class="rs-status-line rs-hand rs-error">Couldn't load your tasks. Try again.</p>
     <p v-else-if="!tasks" class="rs-status-line rs-hand">Loading…</p>
@@ -51,6 +61,14 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+}
+
 .board { margin: 0; padding: 14px 2px 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 22px 18px; }
 .label { font-size: 17px; }
 .overdue { color: var(--rs-overdue); }

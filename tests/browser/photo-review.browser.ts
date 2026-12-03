@@ -289,7 +289,7 @@ test("production URLs survive reload and browser history and resume after sign-i
   await resident.getByRole("heading", { name: "Availability", exact: true }).waitFor();
 
   await resident.goto(origin);
-  await resident.getByRole("button", { name: "View Tasks", exact: true }).click();
+  await resident.getByRole("region", { name: "Assigned chores" }).getByRole("button", { name: "View Tasks", exact: true }).click();
   await resident.waitForURL(`${origin}/calendar#everyone`);
   const taskScope = resident.getByRole("switch", { name: "Show only my tasks" });
   expect(await taskScope.getAttribute("aria-checked")).toBe("false");
@@ -477,7 +477,9 @@ test("transfers household ownership and lets the former overseer delete their ac
   await resident.getByRole("main").getByRole("button", { name: "Home", exact: true }).click();
   await resident.waitForURL(`${origin}/`);
 
-  await overseer.getByRole("button", { name: "View Members", exact: true }).click();
+  const householdMembers = overseer.getByRole("region", { name: "Household members" });
+  await householdMembers.getByRole("button", { name: "Add member", exact: true }).waitFor();
+  await householdMembers.getByRole("button", { name: "View Members", exact: true }).click();
   await overseer.waitForURL(membersPath);
   const members = overseer.getByRole("region", { name: "Members" });
   const transfer = members.getByRole("button", { name: `Transfer ownership to ${username}` });
@@ -492,7 +494,9 @@ test("transfers household ownership and lets the former overseer delete their ac
   await members.getByRole("status").filter({ hasText: `${username} is now the overseer.` }).waitFor();
   await members.getByRole("listitem").filter({ hasText: username }).getByRole("img", { name: "Overseer" }).waitFor();
   expect(await members.getByRole("button", { name: /Transfer ownership/ }).count()).toBe(0);
-  await resident.getByRole("button", { name: "View Members", exact: true }).click();
+  const residentMembersPanel = resident.getByRole("region", { name: "Household members" });
+  expect(await residentMembersPanel.getByRole("button", { name: "Add member", exact: true }).count()).toBe(0);
+  await residentMembersPanel.getByRole("button", { name: "View Members", exact: true }).click();
   await residentRow.getByRole("img", { name: "Overseer" }).waitFor();
   await oldOwnerRow.getByRole("button", { name: `Transfer ownership to ${overseerUsername}` }).waitFor();
 

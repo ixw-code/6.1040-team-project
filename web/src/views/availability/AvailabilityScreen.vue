@@ -622,7 +622,7 @@ async function refresh() {
             </div>
           </fieldset>
           <label class="check-row"><input :checked="draft.allDay" type="checkbox" :disabled="saving" @change="setAllDay(($event.target as HTMLInputElement).checked)" /> All day</label>
-          <fieldset v-if="draft.recurringRule" class="edit-scope">
+          <fieldset v-if="draft.recurringRule" class="cw-edit-scope">
             <legend>Apply changes to</legend>
             <label><input :checked="draft.editScope === 'occurrence'" type="radio" name="availability-scope" @change="changeEditScope('occurrence')" /> This occurrence</label>
             <label><input :checked="draft.editScope === 'series'" type="radio" name="availability-scope" @change="changeEditScope('series')" /> Entire series</label>
@@ -690,18 +690,11 @@ async function refresh() {
   width: 100%;
 }
 
-.check-row,
-.edit-scope label {
+.check-row {
   display: flex;
   align-items: center;
   gap: .45rem;
   margin-top: .55rem;
-}
-
-.edit-scope {
-  border: 1px solid #d2b994;
-  margin: .75rem 0 0;
-  padding: .5rem .75rem;
 }
 
 .availability-layout {
