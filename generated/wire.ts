@@ -348,13 +348,13 @@ export type ShiftHappensWire = {
     input: {
       "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["propose"]>[0], ["group"]>]>>;
       "offered": Jsonify<OneOf<[AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>[0], ["task"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_incomplete"]>[0], ["task"]>]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["propose"]>[0], ["offered"]>]>>;
-      "requested": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["propose"]>[0], ["requested"]>>;
+      "requested": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["propose"]>[0], ["requested"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>[0], ["task"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_incomplete"]>[0], ["task"]>]>]>>;
       "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["use"]>[0], ["session"]>>;
     };
     output: {
       "offer": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["propose"]>>, ["offer"]>>;
     };
-    error: { error: AppWideError | "ACCESS_DENIED" | "INVALID_INPUT" | "NOT_FOUND" | "NOT_SIGNED_IN" | "SWAP_TASK_INVALID" | "TRADE_DUPLICATE" | "TRADE_INVALID" };
+    error: { error: AppWideError | "ACCESS_DENIED" | "INVALID_INPUT" | "NOT_FOUND" | "NOT_SIGNED_IN" | "PERSON_NOT_AVAILABLE" | "SWAP_TASK_INVALID" | "TRADE_DUPLICATE" | "TRADE_INVALID" };
   };
   "/assignments/swap/withdraw": {
     input: {
@@ -1142,7 +1142,7 @@ export type ShiftHappensWireHttp = {
     input: {
       "household": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_household"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["HouseholdManaging"]["_residents"]>[0], ["household"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["propose"]>[0], ["group"]>]>>;
       "offered": Jsonify<OneOf<[AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>[0], ["task"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_incomplete"]>[0], ["task"]>]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["propose"]>[0], ["offered"]>]>>;
-      "requested": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["propose"]>[0], ["requested"]>>;
+      "requested": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Trading"]["propose"]>[0], ["requested"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_get"]>[0], ["task"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["TaskScheduling"]["_incomplete"]>[0], ["task"]>]>]>>;
     };
     output: {
       "offer": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Trading"]["propose"]>>, ["offer"]>>;

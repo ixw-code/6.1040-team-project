@@ -202,7 +202,7 @@ export async function requestSwap(wantedTaskId: string, offeredTaskId: string): 
   const { household } = useSession();
   const result = await api.assignments.swap.propose({ household: household.value, offered: offeredTaskId, requested: wantedTaskId });
   if ("error" in result) {
-    swapError(result.error, "Couldn't send: both tasks must still be open and you can't send the same request twice.");
+    swapError(result.error, "Couldn't send: both residents must be available for the task they would receive, both tasks must be open, and the request must be new.");
   }
 }
 

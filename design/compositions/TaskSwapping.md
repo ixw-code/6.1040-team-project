@@ -8,7 +8,7 @@ Every swap endpoint requires a signed-in resident of the household, checked by t
 
 The [ProposeSwap endpoint](reaction:TaskSwapping.ProposeSwap) takes the task the requester offers and the task they want. The [HoldsOpenTask view](view:TaskSwapping.HoldsOpenTask) confirms that the offered task is incomplete and assigned to the requester, and the [OpenTaskHolder view](view:TaskSwapping.OpenTaskHolder) finds who holds the wanted task, which makes that person the recipient. Either check failing returns `SWAP_TASK_INVALID`.
 
-Residents can send offers without availability coverage. Acceptance requires both residents to cover their proposed intervals. `Trading.propose` refuses a trade with yourself or of a task for itself (`TRADE_INVALID`) and an identical offer that is already pending (`TRADE_DUPLICATE`).
+Both residents must be available for the task they would receive. Proposing or accepting an exchange without full coverage returns `PERSON_NOT_AVAILABLE`. `Trading.propose` refuses a trade with yourself or of a task for itself (`TRADE_INVALID`) and an identical offer that is already pending (`TRADE_DUPLICATE`).
 
 ```endpoints
 TaskSwapping.ProposeSwap at /assignments/swap/propose

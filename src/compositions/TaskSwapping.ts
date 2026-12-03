@@ -109,7 +109,11 @@ const ProposeSwap = route("propose", { offered: text, requested: text }, (
     missingHousehold(household), denied(household, allowed),
     where(allowed, no(mine)).then(respond({ error: "SWAP_TASK_INVALID" })).named("notYourTask"),
     where(allowed, mine, no(theirs.is({}))).then(respond({ error: "SWAP_TASK_INVALID" })).named("notTheirTask"),
-    where(allowed, mine, theirs.is({ holder: recipient }))
+    where(allowed, mine, theirs.is({}), available(requester, requested, household, false))
+      .then(respond({ error: "PERSON_NOT_AVAILABLE" })).named("proposerUnavailable"),
+    where(allowed, mine, theirs.is({ holder: recipient }), available(requester, requested, household, true), available(recipient, offered, household, false))
+      .then(respond({ error: "PERSON_NOT_AVAILABLE" })).named("recipientUnavailable"),
+    where(allowed, mine, theirs.is({ holder: recipient }), available(requester, requested, household, true), available(recipient, offered, household, true))
       .then(Trading.propose({ group: household, proposer: requester, recipient, offered, requested }).responds({ offer }))
       .then(respond({ offer })).named("proposed"),
   );

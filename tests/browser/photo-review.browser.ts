@@ -116,7 +116,7 @@ async function setupTask(overseer: Page, resident: Page, withBaseline: boolean) 
   });
   await post(overseer.request, "/assignments/availability/add", { household, person: user, ...taskInterval });
   await post(overseer.request, "/assignments/set", { household, entries: [{ task, assignee: user }] });
-  return { title, task, chore, household, owner, user, username, overseerUsername, password };
+  return { title, task, taskInterval, chore, household, owner, user, username, overseerUsername, password };
 }
 
 async function openTask(page: Page, title: string) {
@@ -265,7 +265,8 @@ test("production URLs survive reload and browser history and resume after sign-i
   const overseer = await newPage();
   const resident = await newPage();
   const visitor = await newPage();
-  const { title, task, chore, household, owner, username, overseerUsername, password } = await setupTask(overseer, resident, true);
+  const { title, task, taskInterval, chore, household, owner, user, username, overseerUsername, password } =
+    await setupTask(overseer, resident, true);
 
   await overseer.goto(origin);
   await overseer.waitForURL(`${origin}/home`);
@@ -322,6 +323,8 @@ test("production URLs survive reload and browser history and resume after sign-i
     return [day.toISOString(), new Date(+day + 1_800_000).toISOString()];
   });
   const wanted = await post(overseer.request, "/assignments/tasks/create", { household, chore, interval: { start, end } });
+  await post(overseer.request, "/assignments/availability/add", { household, person: owner, ...taskInterval });
+  await post(overseer.request, "/assignments/availability/add", { household, person: user, start, end });
   await post(overseer.request, "/assignments/availability/add", { household, person: owner, start, end });
   await post(overseer.request, "/assignments/set", { household, entries: [{ task: wanted.task, assignee: owner }] });
   const swapPath = `/tasks/${wanted.task}/swap?${new URLSearchParams({ household, at: start })}`;

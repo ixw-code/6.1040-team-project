@@ -5751,6 +5751,8 @@ where
   view "(requester) may swap tasks in (household)" with (household, requester)
   view "(person) holds the open (task) in (household)" with (household, person: requester, task: offered)
   view "the holder of the open (task) in (household)" with (household, task: requested) has (holder: recipient)
+  view "(person) has availability coverage for (task) in (household)" with (household, person: requester, task: requested)
+  view "(person) has availability coverage for (task) in (household)" with (household, person: recipient, task: offered)
 then
   Trading.propose (group: household, offered, proposer: requester, recipient, requested)
 ```
@@ -5767,6 +5769,43 @@ where
   earlier, RequestBoundary.request (household, offered, path: "/assignments/swap/propose", requestId, requested, session)
 then
   RequestBoundary.respond (offer, requestId)
+```
+
+### TaskSwapping.ProposeSwap:proposerUnavailable#2
+
+Authored path: `TaskSwapping.ProposeSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 9.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 14.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.ProposeSwap
+where
+  earlier, RequestBoundary.request (household, offered, path: "/assignments/swap/propose", requestId, requested, session)
+  view "(requester) may swap tasks in (household)" with (household, requester)
+  view "(person) holds the open (task) in (household)" with (household, person: requester, task: offered)
+  view "the holder of the open (task) in (household)" with (household, task: requested)
+  no view "(person) has availability coverage for (task) in (household)" with (household, person: requester, task: requested)
+then
+  RequestBoundary.respond (error: "PERSON_NOT_AVAILABLE", requestId)
+```
+
+### TaskSwapping.ProposeSwap:recipientUnavailable#2
+
+Authored path: `TaskSwapping.ProposeSwap`.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 9.
+- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 14.
+
+```reaction
+when Sessioning.use (session, subject: requester), asked by TaskSwapping.ProposeSwap
+where
+  earlier, RequestBoundary.request (household, offered, path: "/assignments/swap/propose", requestId, requested, session)
+  view "(requester) may swap tasks in (household)" with (household, requester)
+  view "(person) holds the open (task) in (household)" with (household, person: requester, task: offered)
+  view "the holder of the open (task) in (household)" with (household, task: requested) has (holder: recipient)
+  view "(person) has availability coverage for (task) in (household)" with (household, person: requester, task: requested)
+  no view "(person) has availability coverage for (task) in (household)" with (household, person: recipient, task: offered)
+then
+  RequestBoundary.respond (error: "PERSON_NOT_AVAILABLE", requestId)
 ```
 
 ### TaskSwapping.WithdrawSwap
