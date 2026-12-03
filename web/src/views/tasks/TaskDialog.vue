@@ -4,6 +4,7 @@ import { computed, nextTick, onMounted, ref, shallowRef, watch } from "vue";
 import { api } from "../../api/client.ts";
 import { readCompletion } from "../../api/completion.ts";
 import { createScheduledTask, taskManagement, type ScheduledTask } from "../../api/taskManagement.ts";
+import StickyNote from "../../components/ui/StickyNote.vue";
 import QuietAction from "../../components/ui/QuietAction.vue";
 import WeeklyScheduleFields from "../../components/ui/WeeklyScheduleFields.vue";
 import TrashIcon from "../../components/ui/TrashIcon.vue";
@@ -243,7 +244,7 @@ function message(reason: unknown) {
   return reason instanceof Error ? reason.message : String(reason);
 }
 
-async function dismiss(destination: "close" | "cancel") {
+async function dismiss(destination: "close" | "cancel" | "swap") {
   if (
     busy.value ||
     !(await confirmDiscard(dirty.value, async (message) =>
@@ -258,7 +259,8 @@ async function dismiss(destination: "close" | "cancel") {
     ))
   )
     return;
-  if (destination === "cancel") emit("cancel");
+  if (destination === "swap") emit("requestSwap");
+  else if (destination === "cancel") emit("cancel");
   else emit("close");
 }
 
@@ -609,9 +611,22 @@ function timingLabel(value: string) {
         >
           Submit proof of completion
         </button>
-        <button v-if="readOnly && canSwap" type="button" class="cw-green-action" @click="emit('requestSwap')">
-          Swap Task
-        </button>
+        <StickyNote
+          v-if="canSwap"
+          class="task-swap-note"
+          compact
+          clickable
+          color="#f5e79a"
+          tilt="-0.8deg"
+          pin-key="swap-assignment"
+          :disabled="busy"
+          @open="dismiss('swap')"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M20 4v5h-5M4 20v-5h5M20 9A8 8 0 0 0 6 6M4 15a8 8 0 0 0 14 3" />
+          </svg>
+          Swap assignment
+        </StickyNote>
         <p v-if="partial" class="cw-error" role="status">{{ partial }}</p>
         <p v-if="error" class="cw-error" role="alert">{{ error }}</p>
       </form>
@@ -660,6 +675,13 @@ function timingLabel(value: string) {
 </template>
 
 <style scoped>
+.task-swap-note {
+  justify-self: start;
+  align-self: start;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
 .assignment-disclaimer {
   color: #a3312b;
 }

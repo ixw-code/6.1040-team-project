@@ -5322,7 +5322,7 @@ Authored path: `TaskSwapping.AcceptSwap`.
 - Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 28.
 
 ```reaction
-when RequestBoundary.request (household, offer, path: "/swaps/accept", requestId, session)
+when RequestBoundary.request (household, offer, path: "/assignments/swap/accept", requestId, session)
 then
   Sessioning.use (session)
 ```
@@ -5336,7 +5336,7 @@ Authored path: `TaskSwapping.AcceptSwap`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.AcceptSwap
 where
-  earlier, RequestBoundary.request (household, offer, path: "/swaps/accept", requestId, session)
+  earlier, RequestBoundary.request (household, offer, path: "/assignments/swap/accept", requestId, session)
   view "(requester) may swap tasks in (household)" with (household, requester)
   view "the terms of the pending (offer) in (household)" with (household, offer) has (offered, proposer, recipient: requester, requested)
   view "(person) holds the open (task) in (household)" with (household, person: proposer, task: offered)
@@ -5357,7 +5357,7 @@ Authored path: `TaskSwapping.AcceptSwap`.
 ```reaction
 when TaskScheduling.setSchedule (entries, group: household), asked by TaskSwapping.AcceptSwap:accepted#2
 where
-  earlier, RequestBoundary.request (household, offer, path: "/swaps/accept", requestId, session)
+  earlier, RequestBoundary.request (household, offer, path: "/assignments/swap/accept", requestId, session)
 then
   Trading.accept (offer)
 ```
@@ -5371,7 +5371,7 @@ Authored path: `TaskSwapping.AcceptSwap`.
 ```reaction
 when Trading.accept (offer), asked by TaskSwapping.AcceptSwap:accepted#3
 where
-  earlier, RequestBoundary.request (household, offer, path: "/swaps/accept", requestId, session)
+  earlier, RequestBoundary.request (household, offer, path: "/assignments/swap/accept", requestId, session)
 then
   RequestBoundary.respond (offer, requestId)
 ```
@@ -5385,7 +5385,7 @@ Authored path: `TaskSwapping.AcceptSwap`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.AcceptSwap
 where
-  earlier, RequestBoundary.request (household, offer, path: "/swaps/accept", requestId, session)
+  earlier, RequestBoundary.request (household, offer, path: "/assignments/swap/accept", requestId, session)
   view "(requester) may swap tasks in (household)" with (household, requester)
   Trading._get (offer) has (group: household, recipient: requester)
   no view "the terms of the pending (offer) in (household)" with (household, offer)
@@ -5402,7 +5402,7 @@ Authored path: `TaskSwapping.AcceptSwap`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.AcceptSwap
 where
-  earlier, RequestBoundary.request (household, offer, path: "/swaps/accept", requestId, session)
+  earlier, RequestBoundary.request (household, offer, path: "/assignments/swap/accept", requestId, session)
   HouseholdManaging._household (household)
   no view "(requester) may swap tasks in (household)" with (household, requester)
 then
@@ -5418,7 +5418,7 @@ Authored path: `TaskSwapping.AcceptSwap`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.AcceptSwap
 where
-  earlier, RequestBoundary.request (household, offer, path: "/swaps/accept", requestId, session)
+  earlier, RequestBoundary.request (household, offer, path: "/assignments/swap/accept", requestId, session)
   no HouseholdManaging._household (household)
 then
   RequestBoundary.respond (error: "NOT_FOUND", requestId)
@@ -5433,7 +5433,7 @@ Authored path: `TaskSwapping.AcceptSwap`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.AcceptSwap
 where
-  earlier, RequestBoundary.request (household, offer, path: "/swaps/accept", requestId, session)
+  earlier, RequestBoundary.request (household, offer, path: "/assignments/swap/accept", requestId, session)
   view "(requester) may swap tasks in (household)" with (household, requester)
   no Trading._get (offer) has (group: household, recipient: requester)
 then
@@ -5449,7 +5449,7 @@ Authored path: `TaskSwapping.AcceptSwap`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.AcceptSwap
 where
-  earlier, RequestBoundary.request (household, offer, path: "/swaps/accept", requestId, session)
+  earlier, RequestBoundary.request (household, offer, path: "/assignments/swap/accept", requestId, session)
   view "(requester) may swap tasks in (household)" with (household, requester)
   view "the terms of the pending (offer) in (household)" with (household, offer) has (offered, proposer, recipient: requester)
   no view "(person) holds the open (task) in (household)" with (household, person: proposer, task: offered)
@@ -5466,7 +5466,7 @@ Authored path: `TaskSwapping.AcceptSwap`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.AcceptSwap
 where
-  earlier, RequestBoundary.request (household, offer, path: "/swaps/accept", requestId, session)
+  earlier, RequestBoundary.request (household, offer, path: "/assignments/swap/accept", requestId, session)
   view "(requester) may swap tasks in (household)" with (household, requester)
   view "the terms of the pending (offer) in (household)" with (household, offer) has (offered, proposer, recipient: requester, requested)
   view "(person) holds the open (task) in (household)" with (household, person: proposer, task: offered)
@@ -5486,7 +5486,7 @@ Authored path: `TaskSwapping.AcceptSwap`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.AcceptSwap
 where
-  earlier, RequestBoundary.request (household, offer, path: "/swaps/accept", requestId, session)
+  earlier, RequestBoundary.request (household, offer, path: "/assignments/swap/accept", requestId, session)
   view "(requester) may swap tasks in (household)" with (household, requester)
   view "the terms of the pending (offer) in (household)" with (household, offer) has (offered, proposer, recipient: requester, requested)
   view "(person) holds the open (task) in (household)" with (household, person: proposer, task: offered)
@@ -5505,7 +5505,7 @@ Authored path: `TaskSwapping.AcceptSwap`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.AcceptSwap
 where
-  earlier, RequestBoundary.request (household, offer, path: "/swaps/accept", requestId, session)
+  earlier, RequestBoundary.request (household, offer, path: "/assignments/swap/accept", requestId, session)
   view "(requester) may swap tasks in (household)" with (household, requester)
   view "the terms of the pending (offer) in (household)" with (household, offer) has (offered, proposer, recipient: requester, requested)
   view "(person) holds the open (task) in (household)" with (household, person: proposer, task: offered)
@@ -5521,7 +5521,7 @@ Authored path: `TaskSwapping.DeclineSwap`.
 - Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 29.
 
 ```reaction
-when RequestBoundary.request (household, offer, path: "/swaps/decline", requestId, session)
+when RequestBoundary.request (household, offer, path: "/assignments/swap/decline", requestId, session)
 then
   Sessioning.use (session)
 ```
@@ -5535,7 +5535,7 @@ Authored path: `TaskSwapping.DeclineSwap`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.DeclineSwap
 where
-  earlier, RequestBoundary.request (household, offer, path: "/swaps/decline", requestId, session)
+  earlier, RequestBoundary.request (household, offer, path: "/assignments/swap/decline", requestId, session)
   view "(requester) may swap tasks in (household)" with (household, requester)
   Trading._get (offer) has (group: household, recipient: requester)
 then
@@ -5551,7 +5551,7 @@ Authored path: `TaskSwapping.DeclineSwap`.
 ```reaction
 when Trading.decline (offer), asked by TaskSwapping.DeclineSwap:answered#2
 where
-  earlier, RequestBoundary.request (household, offer, path: "/swaps/decline", requestId, session)
+  earlier, RequestBoundary.request (household, offer, path: "/assignments/swap/decline", requestId, session)
 then
   RequestBoundary.respond (offer, requestId)
 ```
@@ -5565,7 +5565,7 @@ Authored path: `TaskSwapping.DeclineSwap`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.DeclineSwap
 where
-  earlier, RequestBoundary.request (household, offer, path: "/swaps/decline", requestId, session)
+  earlier, RequestBoundary.request (household, offer, path: "/assignments/swap/decline", requestId, session)
   HouseholdManaging._household (household)
   no view "(requester) may swap tasks in (household)" with (household, requester)
 then
@@ -5581,7 +5581,7 @@ Authored path: `TaskSwapping.DeclineSwap`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.DeclineSwap
 where
-  earlier, RequestBoundary.request (household, offer, path: "/swaps/decline", requestId, session)
+  earlier, RequestBoundary.request (household, offer, path: "/assignments/swap/decline", requestId, session)
   no HouseholdManaging._household (household)
 then
   RequestBoundary.respond (error: "NOT_FOUND", requestId)
@@ -5596,7 +5596,7 @@ Authored path: `TaskSwapping.DeclineSwap`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.DeclineSwap
 where
-  earlier, RequestBoundary.request (household, offer, path: "/swaps/decline", requestId, session)
+  earlier, RequestBoundary.request (household, offer, path: "/assignments/swap/decline", requestId, session)
   view "(requester) may swap tasks in (household)" with (household, requester)
   no Trading._get (offer) has (group: household, recipient: requester)
 then
@@ -5610,7 +5610,7 @@ Authored path: `TaskSwapping.ListSwaps`.
 - Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 47.
 
 ```reaction
-when RequestBoundary.request (household, path: "/swaps/mine", requestId, session)
+when RequestBoundary.request (household, path: "/assignments/swap/mine", requestId, session)
 then
   Sessioning.use (session)
 ```
@@ -5624,7 +5624,7 @@ Authored path: `TaskSwapping.ListSwaps`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.ListSwaps
 where
-  earlier, RequestBoundary.request (household, path: "/swaps/mine", requestId, session)
+  earlier, RequestBoundary.request (household, path: "/assignments/swap/mine", requestId, session)
   HouseholdManaging._household (household)
   no view "(requester) may swap tasks in (household)" with (household, requester)
 then
@@ -5640,7 +5640,7 @@ Authored path: `TaskSwapping.ListSwaps`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.ListSwaps
 where
-  earlier, RequestBoundary.request (household, path: "/swaps/mine", requestId, session)
+  earlier, RequestBoundary.request (household, path: "/assignments/swap/mine", requestId, session)
   no HouseholdManaging._household (household)
 then
   RequestBoundary.respond (error: "NOT_FOUND", requestId)
@@ -5656,7 +5656,7 @@ Authored path: `TaskSwapping.ListSwaps`.
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.ListSwaps
 where
   asOf is the current flow's instant
-  earlier, RequestBoundary.request (household, path: "/swaps/mine", requestId, session)
+  earlier, RequestBoundary.request (household, path: "/assignments/swap/mine", requestId, session)
   view "(requester) may swap tasks in (household)" with (household, requester)
 then
   RequestBoundary.respond (requestId, swaps: former "the swaps of (person) in (household) at (asOf)" with (asOf, household, person: requester))
@@ -5669,7 +5669,7 @@ Authored path: `TaskSwapping.ProposeSwap`.
 - Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 14.
 
 ```reaction
-when RequestBoundary.request (household, offered, path: "/swaps/propose", requestId, requested, session)
+when RequestBoundary.request (household, offered, path: "/assignments/swap/propose", requestId, requested, session)
 then
   Sessioning.use (session)
 ```
@@ -5683,7 +5683,7 @@ Authored path: `TaskSwapping.ProposeSwap`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.ProposeSwap
 where
-  earlier, RequestBoundary.request (household, offered, path: "/swaps/propose", requestId, requested, session)
+  earlier, RequestBoundary.request (household, offered, path: "/assignments/swap/propose", requestId, requested, session)
   HouseholdManaging._household (household)
   no view "(requester) may swap tasks in (household)" with (household, requester)
 then
@@ -5699,7 +5699,7 @@ Authored path: `TaskSwapping.ProposeSwap`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.ProposeSwap
 where
-  earlier, RequestBoundary.request (household, offered, path: "/swaps/propose", requestId, requested, session)
+  earlier, RequestBoundary.request (household, offered, path: "/assignments/swap/propose", requestId, requested, session)
   no HouseholdManaging._household (household)
 then
   RequestBoundary.respond (error: "NOT_FOUND", requestId)
@@ -5714,7 +5714,7 @@ Authored path: `TaskSwapping.ProposeSwap`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.ProposeSwap
 where
-  earlier, RequestBoundary.request (household, offered, path: "/swaps/propose", requestId, requested, session)
+  earlier, RequestBoundary.request (household, offered, path: "/assignments/swap/propose", requestId, requested, session)
   view "(requester) may swap tasks in (household)" with (household, requester)
   view "(person) holds the open (task) in (household)" with (household, person: requester, task: offered)
   no view "the holder of the open (task) in (household)" with (household, task: requested)
@@ -5731,7 +5731,7 @@ Authored path: `TaskSwapping.ProposeSwap`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.ProposeSwap
 where
-  earlier, RequestBoundary.request (household, offered, path: "/swaps/propose", requestId, requested, session)
+  earlier, RequestBoundary.request (household, offered, path: "/assignments/swap/propose", requestId, requested, session)
   view "(requester) may swap tasks in (household)" with (household, requester)
   no view "(person) holds the open (task) in (household)" with (household, person: requester, task: offered)
 then
@@ -5747,12 +5747,10 @@ Authored path: `TaskSwapping.ProposeSwap`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.ProposeSwap
 where
-  earlier, RequestBoundary.request (household, offered, path: "/swaps/propose", requestId, requested, session)
+  earlier, RequestBoundary.request (household, offered, path: "/assignments/swap/propose", requestId, requested, session)
   view "(requester) may swap tasks in (household)" with (household, requester)
   view "(person) holds the open (task) in (household)" with (household, person: requester, task: offered)
   view "the holder of the open (task) in (household)" with (household, task: requested) has (holder: recipient)
-  view "(person) has availability coverage for (task) in (household)" with (household, person: requester, task: requested)
-  view "(person) has availability coverage for (task) in (household)" with (household, person: recipient, task: offered)
 then
   Trading.propose (group: household, offered, proposer: requester, recipient, requested)
 ```
@@ -5766,46 +5764,9 @@ Authored path: `TaskSwapping.ProposeSwap`.
 ```reaction
 when Trading.propose (group: household, offered, proposer: requester, recipient, requested, offer), asked by TaskSwapping.ProposeSwap:proposed#2
 where
-  earlier, RequestBoundary.request (household, offered, path: "/swaps/propose", requestId, requested, session)
+  earlier, RequestBoundary.request (household, offered, path: "/assignments/swap/propose", requestId, requested, session)
 then
   RequestBoundary.respond (offer, requestId)
-```
-
-### TaskSwapping.ProposeSwap:proposerUnavailable#2
-
-Authored path: `TaskSwapping.ProposeSwap`.
-- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 9.
-- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 14.
-
-```reaction
-when Sessioning.use (session, subject: requester), asked by TaskSwapping.ProposeSwap
-where
-  earlier, RequestBoundary.request (household, offered, path: "/swaps/propose", requestId, requested, session)
-  view "(requester) may swap tasks in (household)" with (household, requester)
-  view "(person) holds the open (task) in (household)" with (household, person: requester, task: offered)
-  view "the holder of the open (task) in (household)" with (household, task: requested)
-  no view "(person) has availability coverage for (task) in (household)" with (household, person: requester, task: requested)
-then
-  RequestBoundary.respond (error: "PERSON_NOT_AVAILABLE", requestId)
-```
-
-### TaskSwapping.ProposeSwap:recipientUnavailable#2
-
-Authored path: `TaskSwapping.ProposeSwap`.
-- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 9.
-- Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 14.
-
-```reaction
-when Sessioning.use (session, subject: requester), asked by TaskSwapping.ProposeSwap
-where
-  earlier, RequestBoundary.request (household, offered, path: "/swaps/propose", requestId, requested, session)
-  view "(requester) may swap tasks in (household)" with (household, requester)
-  view "(person) holds the open (task) in (household)" with (household, person: requester, task: offered)
-  view "the holder of the open (task) in (household)" with (household, task: requested) has (holder: recipient)
-  view "(person) has availability coverage for (task) in (household)" with (household, person: requester, task: requested)
-  no view "(person) has availability coverage for (task) in (household)" with (household, person: recipient, task: offered)
-then
-  RequestBoundary.respond (error: "PERSON_NOT_AVAILABLE", requestId)
 ```
 
 ### TaskSwapping.WithdrawSwap
@@ -5815,7 +5776,7 @@ Authored path: `TaskSwapping.WithdrawSwap`.
 - Covered by [TaskSwapping](../design/compositions/TaskSwapping.md), line 30.
 
 ```reaction
-when RequestBoundary.request (household, offer, path: "/swaps/withdraw", requestId, session)
+when RequestBoundary.request (household, offer, path: "/assignments/swap/withdraw", requestId, session)
 then
   Sessioning.use (session)
 ```
@@ -5829,7 +5790,7 @@ Authored path: `TaskSwapping.WithdrawSwap`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.WithdrawSwap
 where
-  earlier, RequestBoundary.request (household, offer, path: "/swaps/withdraw", requestId, session)
+  earlier, RequestBoundary.request (household, offer, path: "/assignments/swap/withdraw", requestId, session)
   view "(requester) may swap tasks in (household)" with (household, requester)
   Trading._get (offer) has (group: household, proposer: requester)
 then
@@ -5845,7 +5806,7 @@ Authored path: `TaskSwapping.WithdrawSwap`.
 ```reaction
 when Trading.withdraw (offer), asked by TaskSwapping.WithdrawSwap:answered#2
 where
-  earlier, RequestBoundary.request (household, offer, path: "/swaps/withdraw", requestId, session)
+  earlier, RequestBoundary.request (household, offer, path: "/assignments/swap/withdraw", requestId, session)
 then
   RequestBoundary.respond (offer, requestId)
 ```
@@ -5859,7 +5820,7 @@ Authored path: `TaskSwapping.WithdrawSwap`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.WithdrawSwap
 where
-  earlier, RequestBoundary.request (household, offer, path: "/swaps/withdraw", requestId, session)
+  earlier, RequestBoundary.request (household, offer, path: "/assignments/swap/withdraw", requestId, session)
   HouseholdManaging._household (household)
   no view "(requester) may swap tasks in (household)" with (household, requester)
 then
@@ -5875,7 +5836,7 @@ Authored path: `TaskSwapping.WithdrawSwap`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.WithdrawSwap
 where
-  earlier, RequestBoundary.request (household, offer, path: "/swaps/withdraw", requestId, session)
+  earlier, RequestBoundary.request (household, offer, path: "/assignments/swap/withdraw", requestId, session)
   no HouseholdManaging._household (household)
 then
   RequestBoundary.respond (error: "NOT_FOUND", requestId)
@@ -5890,7 +5851,7 @@ Authored path: `TaskSwapping.WithdrawSwap`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by TaskSwapping.WithdrawSwap
 where
-  earlier, RequestBoundary.request (household, offer, path: "/swaps/withdraw", requestId, session)
+  earlier, RequestBoundary.request (household, offer, path: "/assignments/swap/withdraw", requestId, session)
   view "(requester) may swap tasks in (household)" with (household, requester)
   no Trading._get (offer) has (group: household, proposer: requester)
 then
@@ -6259,6 +6220,11 @@ not listed here have no explicit input contract.
 - `/assignments/residents/cleanup` — requires `session`, `household`, `person`
 - `/assignments/schedule` — requires `session`, `household`, `from`, `until`
 - `/assignments/set` — requires `session`, `household`, `entries`
+- `/assignments/swap/accept` — requires `session`, `household`, `offer`
+- `/assignments/swap/decline` — requires `session`, `household`, `offer`
+- `/assignments/swap/mine` — requires `session`, `household`
+- `/assignments/swap/propose` — requires `session`, `household`, `offered`, `requested`
+- `/assignments/swap/withdraw` — requires `session`, `household`, `offer`
 - `/assignments/tasks/create` — requires `session`, `household`, `chore`; fills `deadline` with null when absent; fills `interval` with null when absent
 - `/assignments/tasks/deadline` — requires `session`, `household`, `task`; fills `deadline` with null when absent
 - `/assignments/tasks/interval` — requires `session`, `household`, `task`; fills `interval` with null when absent
@@ -6290,11 +6256,6 @@ not listed here have no explicit input contract.
 - `/households/residents` — requires `household`, `session`
 - `/households/residents/add` — requires `household`, `person`, `session`
 - `/households/residents/remove` — requires `household`, `person`, `session`
-- `/swaps/accept` — requires `session`, `household`, `offer`
-- `/swaps/decline` — requires `session`, `household`, `offer`
-- `/swaps/mine` — requires `session`, `household`
-- `/swaps/propose` — requires `session`, `household`, `offered`, `requested`
-- `/swaps/withdraw` — requires `session`, `household`, `offer`
 - `/user/delete` — requires `password`, `session`
 - `/user/login` — requires `password`, `username`
 - `/user/logout` — requires `session`

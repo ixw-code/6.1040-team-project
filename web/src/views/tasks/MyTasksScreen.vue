@@ -33,7 +33,7 @@ onMounted(async () => {
         tilt="-1deg"
         pin-key="home-view-tasks"
         @open="nav.go({ name: 'calendar' }, { scope: 'everyone' })"
-      >View Tasks</StickyNote>
+      >View All Tasks</StickyNote>
     </div>
 
     <p v-if="failed" class="rs-status-line rs-hand rs-error">Couldn't load your tasks. Try again.</p>

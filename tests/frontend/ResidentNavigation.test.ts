@@ -42,3 +42,10 @@ test("calendar scope survives sign-in and accepts the two supported fragments", 
   expect(calendarScope("#me")).toBe("me");
   expect(calendarScope("#other")).toBeUndefined();
 });
+
+test("Home and New Household use short canonical paths and recognize earlier links", () => {
+  expect(frontendPath({ name: "home" })).toBe("/home");
+  expect(frontendPath({ name: "newHousehold" })).toBe("/new");
+  expect(frontendPage("/")).toEqual({ name: "home" });
+  expect(frontendPage("/households/new")).toEqual({ name: "newHousehold" });
+});

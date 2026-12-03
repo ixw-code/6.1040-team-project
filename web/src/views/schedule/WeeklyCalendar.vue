@@ -441,7 +441,7 @@ function canSwap(task: ScheduledTask) {
 
 function requestSwap() {
   const current = editor.value;
-  if (current?.mode !== "readonly") return;
+  if (!current || current.mode === "create") return;
   const { task } = current;
   if (!canSwap(task) || !task.assignee || !task.interval) return;
   closeEditor();
@@ -647,7 +647,7 @@ watch(nav.current, (page) => {
       :initial-timing="editor.mode === 'create' ? editor.initialTiming : undefined"
       :timing-selection="timingSelection"
       :can-edit="editor.mode === 'readonly' && canEdit(editor.task)"
-      :can-swap="editor.mode === 'readonly' && canSwap(editor.task)"
+      :can-swap="editor.mode !== 'create' && canSwap(editor.task)"
       :task="'task' in editor ? editor.task : undefined"
       :household="household"
       :chores="chores"

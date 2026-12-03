@@ -28,7 +28,7 @@ export function safeReturnPath(value: string | null): string | undefined {
   const url = new URL(value, origin);
   if (url.origin !== origin) return;
   const page = frontendPage(url.pathname);
-  if (page && page.name !== "signIn" && page.name !== "register") return url.pathname + url.search + url.hash;
+  if (page && page.name !== "signIn" && page.name !== "register") return frontendPath(page) + url.search + url.hash;
 }
 
 const draft = shallowRef<PhotoDraft>();
@@ -43,6 +43,13 @@ function readLocation() {
     url.pathname = frontendPath(page);
     if (state.previous === url.pathname + url.search) state = { calendar: state.calendar };
     history?.replaceState({ shiftHappens: state }, "", url);
+  }
+  if (page.name === "home" || page.name === "newHousehold") {
+    const canonicalPath = frontendPath(page);
+    if (url.pathname !== canonicalPath) {
+      url.pathname = canonicalPath;
+      history?.replaceState(history.state, "", url);
+    }
   }
   if (page.name !== "photo") draft.value = undefined;
   return { page, url, state };
@@ -107,12 +114,12 @@ function openAuth(name: "signIn" | "register", replace = false) {
   const { url, page } = location.value;
   const next = safeReturnPath(page.name === "signIn" || page.name === "register"
     ? url.searchParams.get("next") : url.pathname + url.search + url.hash);
-  const query = next && next !== "/" ? `?${new URLSearchParams({ next })}` : "";
+  const query = next && next !== frontendPath({ name: "home" }) ? `?${new URLSearchParams({ next })}` : "";
   navigate(frontendPath({ name }) + query, { replace });
 }
 
 function resumeAfterAuth() {
-  navigate(safeReturnPath(location.value.url.searchParams.get("next")) ?? "/", { replace: true });
+  navigate(safeReturnPath(location.value.url.searchParams.get("next")) ?? frontendPath({ name: "home" }), { replace: true });
 }
 
 export function useNav() {

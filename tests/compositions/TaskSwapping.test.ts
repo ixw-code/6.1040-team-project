@@ -42,10 +42,10 @@ async function setup() {
   const [dishes, trash] = [await chore("Dishes"), await chore("Trash")];
 
   const assignments = (path: string, body: object, cookie = owner.cookie) => post(`/assignments/${path}`, { ...body, household }, cookie);
-  const swaps = (path: string, body: object, cookie: string) => post(`/swaps/${path}`, { ...body, household }, cookie);
+  const swaps = (path: string, body: object, cookie: string) => post(`/assignments/swap/${path}`, { ...body, household }, cookie);
   // The invoker exposes the exact refusal code; HTTP only exposes its category.
   const refusal = async (path: string, body: object, cookie: string) => {
-    const result = await application.invoker.invoke(`/swaps/${path}`, { ...body, household, session: cookie.split("=")[1] }, { timeoutMs: 2000 });
+    const result = await application.invoker.invoke(`/assignments/swap/${path}`, { ...body, household, session: cookie.split("=")[1] }, { timeoutMs: 2000 });
     return "error" in result ? (result.error as { value: string }).value : "ok";
   };
   const task = async (item: string, start: number, assignee: string) => {
@@ -114,28 +114,25 @@ describe("TaskSwapping", () => {
     expect((await swaps("decline", { offer: toSecond }, owner.cookie)).status).toBe(200);
   });
 
-  test("checks availability when offering and again when accepting", async () => {
+  test("allows a proposal without availability and checks coverage before acceptance", async () => {
     const { swaps, refusal, task, assignments, assignee, owner, resident, dishes, trash } = await setup();
     const mine = await task(trash, 2, resident.person);
     expect((await assignments("availability/add", { person: owner.person, ...interval(9, 11) })).status).toBe(200);
     const late = await task(dishes, 9, owner.person);
-    const terms = { offered: mine, requested: late };
 
-    // Only the owner is available from 9 to 10, so the resident can't take that task yet.
-    expect(await refusal("propose", terms, resident.cookie)).toBe("PERSON_NOT_AVAILABLE");
-    expect((await swaps("propose", terms, resident.cookie)).status).toBe(409);
-
-    const added = await assignments("availability/add", { person: resident.person, ...interval(9, 11) }, resident.cookie);
-    expect(added.status).toBe(200);
-    const offer = (await swaps("propose", terms, resident.cookie)).body.offer as string;
-    expect(offer).toBeString();
-
-    // The resident drops that availability before the owner answers.
-    const removed = await assignments("availability/remove", { person: resident.person, availability: added.body.availability }, resident.cookie);
-    expect(removed.status).toBe(200);
+    const proposed = await swaps("propose", { offered: mine, requested: late }, resident.cookie);
+    expect(proposed.status).toBe(200);
+    const offer = proposed.body.offer as string;
     expect(await refusal("accept", { offer }, owner.cookie)).toBe("PERSON_NOT_AVAILABLE");
     expect(await assignee(late)).toBe(owner.person);
     expect(await assignee(mine)).toBe(resident.person);
+    expect((await swaps("mine", {}, owner.cookie)).body.swaps[0]).toMatchObject({ offer, status: "PENDING" });
+
+    const added = await assignments("availability/add", { person: resident.person, ...interval(9, 11) }, resident.cookie);
+    expect(added.status).toBe(200);
+    expect((await swaps("accept", { offer }, owner.cookie)).status).toBe(200);
+    expect(await assignee(late)).toBe(resident.person);
+    expect(await assignee(mine)).toBe(owner.person);
   });
 
   test("the proposer can withdraw, and a withdrawn offer can't be answered", async () => {

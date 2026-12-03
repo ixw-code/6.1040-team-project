@@ -265,9 +265,14 @@ test("production URLs survive reload and browser history and resume after sign-i
   const overseer = await newPage();
   const resident = await newPage();
   const visitor = await newPage();
-  const { title, task, chore, household, owner, username, password } = await setupTask(overseer, resident, true);
+  const { title, task, chore, household, owner, username, overseerUsername, password } = await setupTask(overseer, resident, true);
 
   await overseer.goto(origin);
+  await overseer.waitForURL(`${origin}/home`);
+  await overseer.goto(`${origin}/households/new`);
+  await overseer.waitForURL(`${origin}/new`);
+  await overseer.getByRole("button", { name: "Create Household", exact: true }).waitFor();
+  await overseer.goto(`${origin}/home`);
   await overseer.getByRole("button", { name: "Manage Chores", exact: true }).click();
   await overseer.getByRole("heading", { name: "Chore Catalog" }).waitFor();
   await overseer.getByRole("button", { name: `Select ${title}`, exact: true }).click();
@@ -289,7 +294,7 @@ test("production URLs survive reload and browser history and resume after sign-i
   await resident.getByRole("heading", { name: "Availability", exact: true }).waitFor();
 
   await resident.goto(origin);
-  await resident.getByRole("region", { name: "Assigned chores" }).getByRole("button", { name: "View Tasks", exact: true }).click();
+  await resident.getByRole("region", { name: "Assigned chores" }).getByRole("button", { name: /^View (?:All )?Tasks$/ }).click();
   await resident.waitForURL(`${origin}/calendar#everyone`);
   const taskScope = resident.getByRole("switch", { name: "Show only my tasks" });
   expect(await taskScope.getAttribute("aria-checked")).toBe("false");
@@ -310,16 +315,29 @@ test("production URLs survive reload and browser history and resume after sign-i
   await resident.goBack();
   await resident.getByRole("heading", { name: "Weekly Calendar" }).waitFor();
 
-  const start = new Date(Date.now() + 3600_000).toISOString();
-  const end = new Date(Date.now() + 7200_000).toISOString();
+  const [start, end] = await resident.evaluate(() => {
+    const day = new Date();
+    day.setDate(day.getDate() - day.getDay() + 3);
+    day.setHours(2, 0, 0, 0);
+    return [day.toISOString(), new Date(+day + 1_800_000).toISOString()];
+  });
   const wanted = await post(overseer.request, "/assignments/tasks/create", { household, chore, interval: { start, end } });
   await post(overseer.request, "/assignments/availability/add", { household, person: owner, start, end });
   await post(overseer.request, "/assignments/set", { household, entries: [{ task: wanted.task, assignee: owner }] });
   const swapPath = `/tasks/${wanted.task}/swap?${new URLSearchParams({ household, at: start })}`;
-  await resident.goto(origin + swapPath);
+  await resident.goto(`${origin}/calendar#everyone`);
+  await resident.getByRole("button", { name: new RegExp(`${title}.*${overseerUsername}`) }).click();
+  await resident.getByRole("dialog").getByRole("button", { name: "Swap assignment" }).click();
+  await resident.waitForURL(origin + swapPath);
   await resident.getByRole("button", { name: "Send Swap Request" }).waitFor();
   await resident.reload();
-  await resident.getByRole("button", { name: "Send Swap Request" }).waitFor();
+  const proposed = resident.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/assignments/swap/propose" && response.status() === 200);
+  await resident.getByRole("button", { name: "Send Swap Request" }).click();
+  await proposed;
+  await resident.getByText(`Request sent to ${overseerUsername}`).waitFor();
+  await resident.goto(`${origin}/swaps`);
+  await resident.getByText(`To ${overseerUsername}`, { exact: true }).waitFor();
 
   const taskPath = `/tasks/${task}?household=${household}`;
   await visitor.goto(origin + taskPath);
@@ -475,7 +493,7 @@ test("transfers household ownership and lets the former overseer delete their ac
   const residentNav = resident.getByRole("navigation", { name: "Main navigation" });
   expect(await residentNav.getByRole("button", { name: "Home", exact: true }).getAttribute("aria-current")).toBe("page");
   await resident.getByRole("main").getByRole("button", { name: "Home", exact: true }).click();
-  await resident.waitForURL(`${origin}/`);
+  await resident.waitForURL(`${origin}/home`);
 
   const householdMembers = overseer.getByRole("region", { name: "Household members" });
   await householdMembers.getByRole("button", { name: "Add member", exact: true }).waitFor();

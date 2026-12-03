@@ -147,7 +147,7 @@ export async function removeAvailability(household: string, person: string, avai
   return result.freed.length;
 }
 
-type SwapRow = Extract<Awaited<ReturnType<typeof api.swaps.mine>>, { swaps: unknown }>["swaps"][number];
+type SwapRow = Extract<Awaited<ReturnType<typeof api.assignments.swap.mine>>, { swaps: unknown }>["swaps"][number];
 const swapState = { PENDING: "pending", ACCEPTED: "accepted", DECLINED: "declined", WITHDRAWN: "cancelled" } as const;
 
 function swapCard(card: SwapRow["offered"], ownerId: string): TaskSummary {
@@ -186,7 +186,7 @@ function swapError(error: string, conflict: string): never {
 /** Pending requests to and from the resident, plus resolved ones. */
 export async function getSwaps(): Promise<SwapOverview> {
   const { household, me } = useSession();
-  const result = await api.swaps.mine({ household: household.value });
+  const result = await api.assignments.swap.mine({ household: household.value });
   if ("error" in result) swapError(result.error, "Couldn't load swaps. Try again.");
   const mine = result.swaps.map(swapRequest);
   const byNewest = (a: SwapRequest, b: SwapRequest) => (b.resolvedAt ?? b.createdAt).localeCompare(a.resolvedAt ?? a.createdAt);
@@ -200,15 +200,15 @@ export async function getSwaps(): Promise<SwapOverview> {
 /** Asks the owner of `wantedTaskId` to trade it for `offeredTaskId`. */
 export async function requestSwap(wantedTaskId: string, offeredTaskId: string): Promise<void> {
   const { household } = useSession();
-  const result = await api.swaps.propose({ household: household.value, offered: offeredTaskId, requested: wantedTaskId });
+  const result = await api.assignments.swap.propose({ household: household.value, offered: offeredTaskId, requested: wantedTaskId });
   if ("error" in result) {
-    swapError(result.error, "Couldn't send: you each need to be available for the other's task, both tasks must still be open, and you can't send the same request twice.");
+    swapError(result.error, "Couldn't send: both tasks must still be open and you can't send the same request twice.");
   }
 }
 
 export async function respondToSwap(swapId: string, accept: boolean): Promise<void> {
   const { household } = useSession();
-  const answer = accept ? api.swaps.accept : api.swaps.decline;
+  const answer = accept ? api.assignments.swap.accept : api.assignments.swap.decline;
   const result = await answer({ household: household.value, offer: swapId });
   if ("error" in result) {
     swapError(result.error, accept
@@ -219,6 +219,6 @@ export async function respondToSwap(swapId: string, accept: boolean): Promise<vo
 
 export async function cancelSwap(swapId: string): Promise<void> {
   const { household } = useSession();
-  const result = await api.swaps.withdraw({ household: household.value, offer: swapId });
+  const result = await api.assignments.swap.withdraw({ household: household.value, offer: swapId });
   if ("error" in result) swapError(result.error, "This request was already answered.");
 }

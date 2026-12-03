@@ -60,7 +60,7 @@ const object = (value: unknown): value is Record<string, unknown> =>
 
 function route(path: string, fields: Record<string, (value: unknown) => boolean>, build: Parameters<typeof endpoint>[1]) {
   const validators = { session: (value: unknown) => value === null || text(value), household: text, ...fields };
-  return endpoint(`/swaps/${path}`, build, {
+  return endpoint(`/assignments/swap/${path}`, build, {
     input: { required: Object.keys(validators), defaults: {} },
     validators: {
       input: (value) => object(value) && Object.entries(value).every(([key, field]) =>
@@ -109,11 +109,7 @@ const ProposeSwap = route("propose", { offered: text, requested: text }, (
     missingHousehold(household), denied(household, allowed),
     where(allowed, no(mine)).then(respond({ error: "SWAP_TASK_INVALID" })).named("notYourTask"),
     where(allowed, mine, no(theirs.is({}))).then(respond({ error: "SWAP_TASK_INVALID" })).named("notTheirTask"),
-    where(allowed, mine, theirs.is({}), available(requester, requested, household, false))
-      .then(respond({ error: "PERSON_NOT_AVAILABLE" })).named("proposerUnavailable"),
-    where(allowed, mine, theirs.is({ holder: recipient }), available(requester, requested, household, true), available(recipient, offered, household, false))
-      .then(respond({ error: "PERSON_NOT_AVAILABLE" })).named("recipientUnavailable"),
-    where(allowed, mine, theirs.is({ holder: recipient }), available(requester, requested, household, true), available(recipient, offered, household, true))
+    where(allowed, mine, theirs.is({ holder: recipient }))
       .then(Trading.propose({ group: household, proposer: requester, recipient, offered, requested }).responds({ offer }))
       .then(respond({ offer })).named("proposed"),
   );
