@@ -6,7 +6,13 @@ A chore coordination app for shared households.
 
 Find the deliverables for the Project Alpha under [the docs](./design/docs). Our composition and concept design documentation also live under [compositions/](./design/compositions/) and [concepts/](./design/concepts/) respectively.
 
-### Demo Video 
+### User testing
+
+Two residents tested onboarding, chore assignments, photo submission, and swaps on their phones. Manual time entry for availability on mobile is the top F7 priority.
+
+[Task list](./design/user-testing/task-list.md) · [Participant 1 report](./design/user-testing/user-1.md) · [Participant 2 report](./design/user-testing/user-2.md) · [Proposed improvements](./design/user-testing/improvements.md)
+
+### Demo Video
 [Watch the demo here!](https://drive.google.com/drive/folders/1Sz3AxyjVtIc0qH6uEVSf0kdBohQzRGZf)
 
 ## Local setup
@@ -85,7 +91,7 @@ other than `https://shift-happens.mit-sdg.dev`, also set `PUBLIC_ORIGIN` to its
 HTTPS origin. The server listens on port 3000 by default. Check `/health` after
 startup.
 
-For optional pre-release testing, run `bun run check:release` against a test 
+For optional pre-release testing, run `bun run check:release` against a test
 database. It includes the browser tests, which use Playwright and Chromium.
 Deployment only uses the commands above.
 
