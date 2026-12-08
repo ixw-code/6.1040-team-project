@@ -1,10 +1,13 @@
 <script setup lang="ts">
-// Swaps tab: requests to you (Accept/Decline), requests you sent (Cancel), and history.
+// Swaps tab: start a request, requests to you (Accept/Decline), requests you sent (Cancel), and history.
 import { computed, onMounted, ref } from "vue";
 import SwapPair from "../../components/swaps/SwapPair.vue";
-import { formatDate } from "../../components/resident/display.ts";
+import { formatDate, formatDateTime } from "../../components/resident/display.ts";
 import StickyNote from "../../components/ui/StickyNote.vue";
 import { cancelSwap, getPeople, getSwaps, respondToSwap } from "../../api/resident.ts";
+import { readWeek } from "../../api/weeklyCalendar.ts";
+import { useSession } from "../../composables/useSession.ts";
+import { useNav } from "../../router/residentNavigation.ts";
 import type { Person, SwapOverview, SwapRequest } from "../../types/resident.ts";
 
 const swaps = ref<SwapOverview | null>(null);
@@ -23,6 +26,29 @@ async function load() {
 onMounted(load);
 
 const name = (id: string) => people.value.find((p) => p.id === id)?.name ?? "Someone";
+
+// Starting a swap: list other residents' open tasks in the next two weeks; picking one opens the swap screen.
+type Swappable = { task: string; chore: string; owner: string; start: string };
+const nav = useNav();
+const { household } = useSession();
+const choosing = ref(false);
+const swappable = ref<Swappable[] | null>(null);
+async function startSwap() {
+  choosing.value = true;
+  problem.value = "";
+  try {
+    const now = new Date();
+    const rows = await readWeek(household.value, now, new Date(+now + 14 * 86_400_000));
+    swappable.value = rows.flatMap((row) => row.interval && row.assignee && row.assignee !== me.value &&
+      !row.completedAt && row.status !== "COMPLETED" && row.status !== "COMPLETED_LATE" && new Date(row.interval.start) > now
+      ? [{ task: row.task, chore: row.chore?.name ?? "Chore", owner: row.assignee, start: row.interval.start }] : [])
+      .sort((a, b) => a.start.localeCompare(b.start));
+  } catch {
+    choosing.value = false;
+    problem.value = "Couldn't load tasks to swap. Try again.";
+  }
+}
+const pick = (option: Swappable) => nav.go({ name: "swap", taskId: option.task }, { scheduledAt: option.start });
 const me = computed(() => people.value.find((p) => p.isMe)?.id);
 
 async function act(swap: SwapRequest, action: "accept" | "decline" | "cancel") {
@@ -58,6 +84,27 @@ const RESULT_COLOR: Record<string, string> = { Accepted: "#3d6b1f", Declined: "v
 <template>
   <section class="rs-screen">
     <h1 class="rs-title rs-heading">Swap Requests</h1>
+    <h2 class="rs-heading rs-section-title">
+      <button type="button" class="section-button" :aria-expanded="choosing" @click="choosing ? (choosing = false) : startSwap()">
+        Request a Swap
+      </button>
+    </h2>
+    <section v-if="choosing" class="rs-paper card picker" aria-labelledby="swap-pick-heading">
+      <div class="picker-head">
+        <h2 id="swap-pick-heading" class="rs-hand from">Which task do you want?</h2>
+        <button type="button" class="rs-hand close" @click="choosing = false">Close</button>
+      </div>
+      <p v-if="!swappable" class="rs-hand none">Loading…</p>
+      <p v-else-if="!swappable.length" class="rs-hand none">No one else has open tasks in the next two weeks.</p>
+      <ul v-else class="options">
+        <li v-for="option in swappable" :key="option.task">
+          <button type="button" class="rs-hand option" @click="pick(option)">
+            <span class="option-title">{{ option.chore }}</span>
+            <span class="what">{{ name(option.owner) }} · {{ formatDateTime(option.start) }}</span>
+          </button>
+        </li>
+      </ul>
+    </section>
     <p class="rs-visually-hidden" role="status">{{ announcement }}</p>
 
     <p v-if="problem" role="alert" class="rs-status-line rs-hand rs-error">{{ problem }}</p>
@@ -134,4 +181,15 @@ const RESULT_COLOR: Record<string, string> = { Accepted: "#3d6b1f", Declined: "v
 .history li:last-child { border-bottom: 0; }
 .top { display: flex; justify-content: space-between; gap: 8px; font-size: 19px; }
 .what { font-size: 17px; }
+.section-button { border: 0; padding: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.picker-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.picker-head h2 { margin: 0; }
+.close { border: 0; background: none; padding: 0; font-size: 18px; text-decoration: underline; cursor: pointer; color: inherit; }
+.options { margin: 0; padding: 0; list-style: none; }
+.options li { border-bottom: 1px solid var(--rule); }
+.options li:last-child { border-bottom: 0; }
+.option { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 48px;
+  padding: 10px 0; border: 0; background: none; text-align: left; cursor: pointer; color: inherit; }
+.option:hover .option-title, .option:focus-visible .option-title { text-decoration: underline; }
+.option-title { font-size: 20px; }
 </style>
