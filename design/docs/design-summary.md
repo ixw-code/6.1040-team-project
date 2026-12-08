@@ -1,6 +1,6 @@
 # Concepts that make up *Shift Happens*
 
-The overall design of *Shift Happens* is visualized in the below concept map, where concepts and compositions connect to *Shift Happens* in the center. The concept map predates ChorePreferring. The current responsibilities follow.
+The overall design of *Shift Happens* is visualized in the below concept map, where concepts and compositions connect to *Shift Happens* in the center. The concept map shows the original design; ChorePreferring, AvailabilityTracking, and Trading were added later and are described below. The current responsibilities follow.
 
 ![Concept Map](../attachments/concept-map.png)
 
@@ -26,13 +26,11 @@ The chore catalog stores reusable chore definitions and category labels. A dated
 
 Availability supports one-time and bounded weekly rules. Red unavailability windows are subtracted from the union of available periods. The manual assignment endpoint requires full coverage of the scheduled interval. The automatic assignment API uses effective availability, chore-specific preferences, and existing workload balancing. A weekly task series creates ordinary dated task instances. A callable generator command fills a rolling window; the repository does not configure its production schedule.
 
-Current limits: automatic assignment handles interval-based tasks only; deadline-only tasks remain unassigned by that operation. Series edits update incomplete occurrences and preserve completed tasks. Drag selection for task creation stays within one calendar day, while stored overnight tasks and recurring overnight templates remain supported. Other resident screens, including swaps, are not all migrated from mock data. AI review and recurrence deployment are not implemented.
+Current limits: automatic assignment handles interval-based tasks only; deadline-only tasks remain unassigned by that operation. Series edits update incomplete occurrences and preserve completed tasks. Drag selection for task creation stays within one calendar day, while stored overnight tasks and recurring overnight templates remain supported. AI review and recurrence deployment are not implemented.
 
-## Bonus features
+## Future features
 
-The orange boxes on the concept map represent second-priority features. If the other features are working, we will add:
-
-`Trading` to handle the state of persistent swaps all within the application.
+The orange boxes on the concept map represent second-priority features. `Trading`, which handles swaps within the application, has since been built. The others remain future work:
 
 `Reminding` to notify users if the deadline for their chore is approaching and it is still incomplete.
 

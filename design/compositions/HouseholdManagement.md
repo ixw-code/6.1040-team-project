@@ -140,7 +140,7 @@ Alpha supports household creation, membership management, oversight, categories,
 
 ### Extensions
 
-Beta may introduce a `Roling` concept or expand the `HouseholdManaging` concept for multiple administrators and more granular permissions.
+A future version may introduce a `Roling` concept or expand the `HouseholdManaging` concept for multiple administrators and more granular permissions.
 
 A future invitation workflow could require residents to accept household membership instead of allowing the overseer to add them directly.
 
