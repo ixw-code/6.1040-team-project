@@ -155,6 +155,14 @@ async function joinHousehold() {
               pin-key="home-view-availability"
               @open="nav.go({ name: 'availability' }, { scope: 'everyone' })"
             >View Availabilities</StickyNote>
+            <StickyNote
+              compact
+              clickable
+              color="var(--rs-approved)"
+              tilt="-0.7deg"
+              pin-key="home-preferences"
+              @open="nav.go({ name: 'prefs' })"
+            >View Preferences</StickyNote>
           </div>
         </header>
         <MyTasksScreen />
