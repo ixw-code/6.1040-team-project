@@ -2,13 +2,15 @@
 
 A chore coordination app for shared households.
 
+**[Live app](https://shift-happens.mit-sdg.dev)** · **[Project report](./design/docs/project-report.md)** · **[Demo video](https://drive.google.com/drive/folders/1Sz3AxyjVtIc0qH6uEVSf0kdBohQzRGZf)**
+
 ## Deliverables
 
-Find the deliverables for the Project Alpha under [the docs](./design/docs). Our composition and concept design documentation also live under [compositions/](./design/compositions/) and [concepts/](./design/concepts/) respectively.
+Find the [project report](./design/docs/project-report.md) and the other project deliverables under [the docs](./design/docs): [problem framing](./design/docs/problem-framing.md), [user journey](./design/docs/user-journey.md), [design summary](./design/docs/design-summary.md), [visual design](./design/docs/visual-design.md), and the [development plan](./design/docs/development-plan.md). Our composition and concept design documentation also live under [compositions/](./design/compositions/) and [concepts/](./design/concepts/) respectively.
 
 ### User testing
 
-Two residents tested onboarding, chore assignments, photo submission, and swaps on their phones. Manual time entry for availability on mobile is the top F7 priority.
+Two residents tested onboarding, chore assignments, photo submission, and swaps on their phones. Based on their feedback, we added typed-in availability times on mobile, made chore preferences easier to find, and let residents start swaps from the Swaps tab.
 
 [Task list](./design/user-testing/task-list.md) · [Participant 1 report](./design/user-testing/user-1.md) · [Participant 2 report](./design/user-testing/user-2.md) · [Proposed improvements](./design/user-testing/improvements.md)
 
@@ -98,6 +100,8 @@ Deployment only uses the commands above.
 ## Backend tests
 
 Run the tests with `bun test` while MongoDB is running. The suite includes
-MongoDB-backed account and Alpha household-to-scheduling HTTP tests.
+MongoDB-backed account and household-to-scheduling HTTP tests. To run only the
+concept tests, use `bun test tests/concepts`; to run one file, pass its path, such as
+`bun test tests/concepts/Trading.test.ts`.
 The CompletionChecking tests supply temporary sessions, roles, and tasks. The application
 requires the team's implementations of those operations to serve authenticated requests.

@@ -160,7 +160,7 @@ activeChorePreferences(people: ResidentRows, items: ItemSet, choices: ChoiceRows
 Alpha supports join/leave, availability-setting, task creation, weekly and manual scheduling, and schedule reading. Beta also supports weekly availability rules and exceptions, weekly task series, and task swapping through `TaskSwapping`.
 
 ### Extensions
-Beta will add the following:
+Possible extensions:
 
 Roles are limited to one overseer and residents handled by `HouseholdManaging`, while a future `Roling` concept may make access to features more granular or give multiple residents overseer-level permissions.
 
