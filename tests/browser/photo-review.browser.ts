@@ -203,6 +203,42 @@ test("shows effective availability under the pointer and uses the shared weekly 
   await resident.getByText("Weekly availability saved.", { exact: true }).waitFor();
 });
 
+test("touch drags select intervals without selecting page text on either calendar", async () => {
+  const mobile = { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true };
+  const overseer = await newPage(mobile);
+  const resident = await newPage(mobile);
+  await setupTask(overseer, resident, false);
+
+  for (const [page, path, button, dialog] of [
+    [resident, "/me/availability#me", "Add availability", "Set availability"],
+    [overseer, "/calendar", "Create a task", "Create a task"],
+  ] as const) {
+    await page.goto(origin + path);
+    const track = page.locator(".day-track").first();
+    await track.waitFor({ state: "attached" });
+    expect(await track.evaluate(element => getComputedStyle(element).userSelect)).toBe("auto");
+    await page.getByRole("button", { name: button }).tap();
+    const activeTrack = page.locator(".day-track.selection-active").first();
+    await activeTrack.waitFor();
+    expect(await activeTrack.evaluate(element => getComputedStyle(element).userSelect)).toBe("none");
+
+    const timeline = page.getByRole("region", { name: "Weekly schedule timeline" });
+    await timeline.scrollIntoViewIfNeeded();
+    const area = (await timeline.boundingBox())!;
+    const day = (await activeTrack.boundingBox())!;
+    const x = Math.round(day.x + day.width / 2);
+    const y = Math.round(Math.max(area.y, 0) + 90);
+    const touch = await page.context().newCDPSession(page);
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + 60 }] });
+    await activeTrack.locator(".selection-preview").waitFor();
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("");
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.getByRole("dialog", { name: dialog }).waitFor();
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("");
+  }
+});
+
 test("captures, compares, rejects, resubmits, and approves a real photo submission", async () => {
   const overseer = await newPage();
   const resident = await newPage({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
