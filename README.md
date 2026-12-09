@@ -10,7 +10,7 @@ Find the [project report](./design/docs/project-report.md) and the other project
 
 ### User testing
 
-Two residents tested onboarding, chore assignments, photo submission, and swaps on their phones. Based on their feedback, we added typed-in availability times on mobile, made chore preferences easier to find, and let residents start swaps from the Swaps tab.
+Two residents tested onboarding, chore assignments, photo submission, and swaps on their phones. Based on their feedback, we fixed the mobile interface to add availability and moved the buttons to a clearer location, made chore preferences easier to find, and let residents start swaps from the Swaps tab.
 
 [Task list](./design/user-testing/task-list.md) · [Participant 1 report](./design/user-testing/user-1.md) · [Participant 2 report](./design/user-testing/user-2.md) · [Proposed improvements](./design/user-testing/improvements.md)
 
