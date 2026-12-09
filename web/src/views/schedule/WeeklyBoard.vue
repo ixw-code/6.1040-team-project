@@ -897,6 +897,9 @@ defineExpose({ scrollToNow, scrollToTop, scrollPosition, restoreScroll });
 .day-track.selection-active {
   cursor: crosshair;
   touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .day-track.selection-active .note-slot,
 .day-track.selection-active .availability-slot,

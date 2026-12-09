@@ -12,7 +12,7 @@ import { statusOf } from "./reviewStatus.ts";
 const { workspace, canManage } = defineProps<{ workspace: ReturnType<typeof useOverseerWorkspace>; canManage: boolean }>();
 const nav = useNav();
 const {
-  household, memberId, memberProblem, addMember,
+  household, memberUsername, memberProblem, addMember,
   busy, saving, problem, announcement,
   pending, reviewed, filter, queue, selected, chore, choresById, selectAttempt, showQueue,
   note, noteError, noteField, saveReview,
@@ -150,7 +150,7 @@ const dateTime = new Intl.DateTimeFormat("en-US", {
     >
       <div class="member-actions">
         <form v-if="canManage" @submit.prevent="addMember">
-          <label>Add member by ID <input v-model="memberId" class="paper-input" autocomplete="off" required /></label>
+          <label>Add member by username <input v-model.trim="memberUsername" class="paper-input" autocomplete="off" autocapitalize="none" spellcheck="false" required /></label>
           <StickyNote
             class="member-action"
             compact

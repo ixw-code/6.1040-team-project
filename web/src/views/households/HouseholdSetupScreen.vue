@@ -46,9 +46,17 @@ async function checkAgain() {
   }
 }
 
-async function copyId() {
-  await navigator.clipboard?.writeText(me.value?.user ?? "");
-  copied.value = true;
+async function copyUsername() {
+  const username = me.value?.username;
+  if (!username) return;
+  copied.value = false;
+  message.value = "";
+  try {
+    await navigator.clipboard.writeText(username);
+    copied.value = true;
+  } catch {
+    message.value = "Select your username to copy it.";
+  }
 }
 </script>
 
@@ -89,17 +97,18 @@ async function copyId() {
 
     <section v-if="!canCancel" class="rs-paper card join-card cw-pin-paper" :style="{ '--pin-offset': pinOffset('setup-join') }">
       <h2 class="rs-heading card-title">Join a Household</h2>
-      <p class="rs-body-text">Ask your household's overseer to add you with your ID:</p>
-      <p class="id">{{ me?.user }}</p>
+      <p class="rs-body-text">Give your username to your household’s overseer so they can add you.</p>
+      <p class="username">{{ me?.username }}</p>
       <div class="buttons">
         <StickyNote
           compact
           clickable
           color="#f6c79a"
           tilt="-0.7deg"
-          pin-key="setup-copy-id"
-          @open="copyId"
-        >{{ copied ? "Copied" : "Copy ID" }}</StickyNote>
+          pin-key="setup-copy-username"
+          :disabled="!me?.username"
+          @open="copyUsername"
+        >{{ copied ? "Copied" : "Copy username" }}</StickyNote>
         <StickyNote
           compact
           clickable
@@ -132,6 +141,6 @@ async function copyId() {
 .card-title { margin: 0; font-size: 30px; font-weight: 500; }
 .field { display: grid; gap: .35rem; width: min(100%, 20rem); }
 .field input { text-align: center; }
-.id { width: min(100%, 20rem); margin: 0; padding: 8px 10px; background: var(--paper-field); border: 1px dashed var(--field-line); font: .9rem/1.5 ui-monospace, monospace; word-break: break-all; user-select: all; }
+.username { width: min(100%, 20rem); margin: 0; padding: 8px 10px; background: var(--paper-field); border: 1px dashed var(--field-line); font: .9rem/1.5 ui-monospace, monospace; word-break: break-all; user-select: all; }
 .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; padding-top: .35rem; }
 </style>
