@@ -60,6 +60,12 @@
   gap: 8px 20px;
 }
 
+.cw-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
 .cw-green-action {
   border: 0;
   padding: 0;

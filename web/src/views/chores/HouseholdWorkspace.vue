@@ -359,14 +359,14 @@ async function removeCategory(category: Category) {
         <p class="cw-household">{{ name || "Household" }}</p>
         <div class="cw-heading-row">
           <h1 class="cw-title">{{ tab === "catalog" ? "Chore Catalog" : "Weekly Calendar" }}</h1>
-          <button
-            v-if="tab === 'catalog'"
-            type="button"
-            class="cw-green-action"
-            @click="nav.switchTab('calendar')"
-          >
-            View task calendar
-          </button>
+          <div v-if="tab === 'catalog'" class="cw-heading-actions">
+            <button type="button" class="cw-green-action" @click="nav.switchTab('calendar')">
+              View task calendar
+            </button>
+            <button type="button" class="cw-green-action" @click="nav.go({ name: 'prefs' })">
+              Set my preferences
+            </button>
+          </div>
         </div>
       </header>
       <div
