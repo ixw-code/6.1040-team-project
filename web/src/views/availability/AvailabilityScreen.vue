@@ -556,6 +556,23 @@ async function refresh() {
           </div>
           <ScopeToggle v-if="canViewHousehold" v-model="onlyMe" what="availability" />
         </header>
+
+        <!-- Add/remove availability here -->
+        <div v-if="!showingHousehold" class="availability-actions" aria-label="Add availability">
+          <button type="button" class="add-availability"
+            :aria-pressed="activeMode === 'AVAILABLE'"
+            :disabled="loading || saving || failed"
+            @click="activeMode = activeMode === 'AVAILABLE' ? null : 'AVAILABLE'; choosingField = undefined">
+            + Add availability
+          </button>
+          <button type="button" class="add-unavailability"
+            :aria-pressed="activeMode === 'UNAVAILABLE'"
+            :disabled="loading || saving || failed"
+            @click="activeMode = activeMode === 'UNAVAILABLE' ? null : 'UNAVAILABLE'; choosingField = undefined">
+            + Add unavailability
+          </button>
+        </div>
+        
         <p v-if="activeMode || choosingField" class="selection-instructions" role="status">
           <template v-if="choosingField">Click the calendar to choose the {{ choosingField }} time.</template>
           <template v-else>Drag on a day to set {{ activeMode === "AVAILABLE" ? "available" : "unavailable" }} time.</template>
@@ -591,10 +608,6 @@ async function refresh() {
           <p v-if="!hoveredInstant">Hover over a time to see who is available.</p>
           <ul v-else-if="availablePeople.length"><li v-for="resident in availablePeople" :key="resident.person">{{ resident.name }}</li></ul>
           <p v-else>No one is available at this time.</p>
-        </div>
-        <div v-if="!showingHousehold" class="availability-actions" aria-label="Add availability">
-          <button type="button" class="add-availability" :aria-pressed="activeMode === 'AVAILABLE'" :disabled="loading || saving || failed" @click="activeMode = activeMode === 'AVAILABLE' ? null : 'AVAILABLE'; choosingField = undefined">Add Availability</button>
-          <button type="button" class="add-unavailability" :aria-pressed="activeMode === 'UNAVAILABLE'" :disabled="loading || saving || failed" @click="activeMode = activeMode === 'UNAVAILABLE' ? null : 'UNAVAILABLE'; choosingField = undefined">Add Unavailability</button>
         </div>
       </aside>
     </div>
@@ -739,12 +752,13 @@ async function refresh() {
 .availability-controls {
   display: grid;
   gap: .8rem;
-  padding-top: 3.8rem;
 }
 
 .availability-actions {
   display: grid;
   gap: .75rem;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: .9rem;
 }
 
 .availability-actions button {
