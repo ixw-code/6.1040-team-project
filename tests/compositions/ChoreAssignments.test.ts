@@ -23,9 +23,10 @@ async function setup() {
     return { status: response.status, body: await response.json(), cookie: response.headers.get("Set-Cookie")?.split(";")[0] };
   }
   async function register() {
-    const response = await post("/user/register", { username: crypto.randomUUID().slice(0, 12), password: "correct horse battery" });
+    const username = crypto.randomUUID().slice(0, 12);
+    const response = await post("/user/register", { username, password: "correct horse battery" });
     expect(response.status).toBe(200);
-    return { person: response.body.user as string, cookie: response.cookie! };
+    return { person: response.body.user as string, cookie: response.cookie!, username };
   }
   const owner = await register();
   const resident = await register();
@@ -33,7 +34,7 @@ async function setup() {
   const created = await post("/households/create", { name: "Home" }, owner.cookie);
   expect(created.status).toBe(200);
   const household = created.body.household as string;
-  expect((await post("/households/residents/add", { household, person: resident.person }, owner.cookie)).status).toBe(200);
+  expect((await post("/households/residents/add", { household, username: resident.username }, owner.cookie)).status).toBe(200);
   const added = await post("/households/categories/add", { household, name: "Kitchen" }, owner.cookie);
   expect(added.status).toBe(200);
   const category = added.body.category as string;

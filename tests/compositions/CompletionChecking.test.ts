@@ -364,8 +364,8 @@ describe("Production completion", () => {
     const resident = await session("register", "live-resident");
     const neighbor = await session("register", "live-neighbor");
     const { household } = await call("/households/create", { name: "Home" }, owner.cookie);
-    await call("/households/residents/add", { household, person: resident.user }, owner.cookie);
-    await call("/households/residents/add", { household, person: neighbor.user }, owner.cookie);
+    await call("/households/residents/add", { household, username: "live-resident" }, owner.cookie);
+    await call("/households/residents/add", { household, username: "live-neighbor" }, owner.cookie);
     const { category } = await call("/households/categories/add", { household, name: "Kitchen" }, owner.cookie);
     const photos = createPhotoStore(database());
     const photoHandler = createPhotoHandler(photos, Sessioning);

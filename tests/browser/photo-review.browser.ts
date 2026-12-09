@@ -93,7 +93,7 @@ async function setupTask(overseer: Page, resident: Page, withBaseline: boolean) 
     post(resident.request, "/user/register", { username, password }),
   ]);
   const { household } = await post(overseer.request, "/households/create", { name: "Photo test household" });
-  await post(overseer.request, "/households/residents/add", { household, person: user });
+  await post(overseer.request, "/households/residents/add", { household, username });
   const { category } = await post(overseer.request, "/households/categories/add", { household, name: "Kitchen" });
   const references: string[] = [];
   if (withBaseline) {
@@ -727,15 +727,20 @@ test("auto-assigns a selected local date and reports results without changing we
   expect(await residentCalendar.getByRole("button", { name: "Auto-assign" }).count()).toBe(0);
 });
 
-test("marks Home active during first-time household setup", async () => {
+test("marks Home active in setup and lets a resident share their username to join", async () => {
   const page = await newPage();
+  const username = `new-${crypto.randomUUID().slice(0, 8)}`;
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await post(page.request, "/user/register", {
-    username: `new-${crypto.randomUUID().slice(0, 8)}`,
+    username,
     password: "browser-test-password",
   });
   await page.goto(`${origin}/home`);
   await page.waitForURL(`${origin}/new`);
   await page.getByRole("heading", { name: "Join a Household" }).waitFor();
+  await page.getByRole("button", { name: "Copy username" }).click();
+  await page.getByRole("button", { name: "Copied", exact: true }).waitFor();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(username);
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   const home = nav.getByRole("button", { name: "Home", exact: true });
   const me = nav.getByRole("button", { name: "Me", exact: true });
@@ -744,9 +749,24 @@ test("marks Home active during first-time household setup", async () => {
   await me.click();
   await page.waitForURL(`${origin}/me`);
   expect(await me.getAttribute("aria-current")).toBe("page");
+  await page.evaluate(() => navigator.clipboard.writeText(""));
+  await page.getByRole("button", { name: "Copy username" }).click();
+  await page.getByRole("status").getByText("Username copied.").waitFor();
+  const copiedUsername = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copiedUsername).toBe(username);
   await home.click();
   await page.waitForURL(`${origin}/new`);
   expect(await home.getAttribute("aria-current")).toBe("page");
+
+  const overseer = await newPage();
+  await post(overseer.request, "/user/register", { username: `owner-${username}`, password: "browser-test-password" });
+  await post(overseer.request, "/households/create", { name: "Username test household" });
+  await overseer.goto(`${origin}/home`);
+  await overseer.getByLabel("Add member by username").fill(` ${copiedUsername} `);
+  await overseer.getByRole("button", { name: "Add member", exact: true }).click();
+  await overseer.getByRole("status").getByText("Added them to the household.").waitFor();
+  await page.getByRole("button", { name: "Check Again" }).click();
+  await page.waitForURL(`${origin}/home`);
 });
 
 test("serves production routes and assets without sending HTML for missing API paths", async () => {

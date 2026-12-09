@@ -16,13 +16,13 @@ HouseholdManagement.CreateHousehold at /households/create
 
 ## Managing residents
 
-The overseer can add residents to their household. The [CanManageHousehold view](view:HouseholdManagement.CanManageHousehold) verifies their authorization. The [AddResident endpoint](reaction:HouseholdManagement.AddResident) checks that the supplied person identifies a registered user, then invokes `HouseholdManaging.addResident`. Missing chore preferences default to `NEUTRAL`.
+The overseer can add residents to their household. The [CanManageHousehold view](view:HouseholdManagement.CanManageHousehold) verifies their authorization. The [AddResident endpoint](reaction:HouseholdManagement.AddResident) looks up the exact username with `Registering._byUsername`, then passes the resulting user ID to `HouseholdManaging.addResident`. Missing chore preferences default to `NEUTRAL`.
 
 Residents can leave voluntarily, while the overseer can remove other residents. The [CanRemoveResident view](view:HouseholdManagement.CanRemoveResident) checks that the requester is the resident being removed or the household overseer. The [RemoveResident endpoint](reaction:HouseholdManagement.RemoveResident) invokes `HouseholdManaging.removeResident`.
 
 Successful removal returns the residency, household, and person. The [ClearFormerResidentPreferences reaction](reaction:HouseholdManagement.ClearFormerResidentPreferences) clears the former resident’s choices after it checks that the resident is absent. The [ResidentRemoved reaction](reaction:ChoreAssignments.ResidentRemoved) uses these results and invokes `TaskScheduling.removePerson` to clear the departing resident's availability and incomplete assignments. Completed task history is preserved. If scheduling cleanup faults, the request can return an internal error after removal has persisted. The overseer can retry through the [RetryResidentCleanup endpoint](reaction:ChoreAssignments.RetryResidentCleanup). The overseer must transfer oversight before leaving.
 
-Requests are refused with `NOT_FOUND` for nonexistent households or residents, `HOUSEHOLD_RESIDENT_CONFLICT` for duplicate residency, or `HOUSEHOLD_OVERSEER_CONFLICT` when removing the overseer. Unauthorized requests return `ACCESS_DENIED`; unauthenticated requests return `UNAUTHENTICATED`.
+Requests are refused with `NOT_FOUND` for nonexistent households, unknown usernames, or nonexistent residents, `HOUSEHOLD_RESIDENT_CONFLICT` for duplicate residency, or `HOUSEHOLD_OVERSEER_CONFLICT` when removing the overseer. Unauthorized requests return `ACCESS_DENIED`; unauthenticated requests return `UNAUTHENTICATED`.
 
 ```endpoints
 HouseholdManagement.AddResident at /households/residents/add

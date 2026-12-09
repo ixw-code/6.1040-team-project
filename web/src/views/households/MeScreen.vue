@@ -35,12 +35,12 @@ const deleteTilts = computed(() => new Map(
     .map((home, index) => [home.household, index % 2 === 0 ? "-0.8deg" : "0.8deg"]),
 ));
 
-async function copyId(id: string) {
+async function copyIdentity(value: string, label: "Username" | "User ID") {
   try {
-    await navigator.clipboard.writeText(id);
-    copyStatus.value = "User ID copied.";
+    await navigator.clipboard.writeText(value);
+    copyStatus.value = `${label} copied.`;
   } catch {
-    copyStatus.value = "Select the user ID to copy it.";
+    copyStatus.value = `Select the ${label.toLowerCase()} to copy it.`;
   }
 }
 
@@ -82,14 +82,24 @@ async function confirmDelete(home: Household) {
           <dt class="rs-heading">User ID</dt>
           <dd class="user-id">{{ user.user }}</dd>
         </dl>
-        <StickyNote
-          compact
-          clickable
-          color="#f6c79a"
-          tilt="-0.8deg"
-          pin-key="me-copy-id"
-          @open="copyId(user.user)"
-        >Copy ID</StickyNote>
+        <div class="account-actions">
+          <StickyNote
+            compact
+            clickable
+            color="#f6c79a"
+            tilt="0.7deg"
+            pin-key="me-copy-username"
+            @open="copyIdentity(user.username, 'Username')"
+          >Copy username</StickyNote>
+          <StickyNote
+            compact
+            clickable
+            color="#f6c79a"
+            tilt="-0.8deg"
+            pin-key="me-copy-id"
+            @open="copyIdentity(user.user, 'User ID')"
+          >Copy ID</StickyNote>
+        </div>
         <p v-if="copyStatus" role="status">{{ copyStatus }}</p>
       </div>
 

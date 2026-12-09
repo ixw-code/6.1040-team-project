@@ -3739,7 +3739,7 @@ Authored path: `HouseholdManagement.AddResident`.
 - Covered by [Household Management](../design/compositions/HouseholdManagement.md), line 28.
 
 ```reaction
-when RequestBoundary.request (household, path: "/households/residents/add", person, requestId, session)
+when RequestBoundary.request (household, path: "/households/residents/add", requestId, session, username)
 then
   Sessioning.use (session)
 ```
@@ -3753,7 +3753,7 @@ Authored path: `HouseholdManagement.AddResident`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.AddResident
 where
-  earlier, RequestBoundary.request (household, path: "/households/residents/add", person, requestId, session)
+  earlier, RequestBoundary.request (household, path: "/households/residents/add", requestId, session, username)
   HouseholdManaging._household (household)
   no view "(requester) oversees (household)" with (household, requester)
 then
@@ -3769,9 +3769,9 @@ Authored path: `HouseholdManagement.AddResident`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.AddResident
 where
-  earlier, RequestBoundary.request (household, path: "/households/residents/add", person, requestId, session)
+  earlier, RequestBoundary.request (household, path: "/households/residents/add", requestId, session, username)
   view "(requester) oversees (household)" with (household, requester)
-  Registering._username (user: person)
+  Registering._byUsername (username) has (user: person)
 then
   HouseholdManaging.addResident (household, person)
 ```
@@ -3785,7 +3785,7 @@ Authored path: `HouseholdManagement.AddResident`.
 ```reaction
 when HouseholdManaging.addResident (household, person, residency), asked by HouseholdManagement.AddResident:added#2
 where
-  earlier, RequestBoundary.request (household, path: "/households/residents/add", person, requestId, session)
+  earlier, RequestBoundary.request (household, path: "/households/residents/add", requestId, session, username)
 then
   RequestBoundary.respond (requestId, residency)
 ```
@@ -3799,7 +3799,7 @@ Authored path: `HouseholdManagement.AddResident`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.AddResident
 where
-  earlier, RequestBoundary.request (household, path: "/households/residents/add", person, requestId, session)
+  earlier, RequestBoundary.request (household, path: "/households/residents/add", requestId, session, username)
   no HouseholdManaging._household (household)
 then
   RequestBoundary.respond (error: "NOT_FOUND", requestId)
@@ -3814,9 +3814,9 @@ Authored path: `HouseholdManagement.AddResident`.
 ```reaction
 when Sessioning.use (session, subject: requester), asked by HouseholdManagement.AddResident
 where
-  earlier, RequestBoundary.request (household, path: "/households/residents/add", person, requestId, session)
+  earlier, RequestBoundary.request (household, path: "/households/residents/add", requestId, session, username)
   view "(requester) oversees (household)" with (household, requester)
-  no Registering._username (user: person)
+  no Registering._byUsername (username)
 then
   RequestBoundary.respond (error: "NOT_FOUND", requestId)
 ```
@@ -6293,7 +6293,7 @@ not listed here have no explicit input contract.
 - `/households/remove` — requires `household`, `session`
 - `/households/rename` — requires `household`, `name`, `session`
 - `/households/residents` — requires `household`, `session`
-- `/households/residents/add` — requires `household`, `person`, `session`
+- `/households/residents/add` — requires `household`, `session`, `username`
 - `/households/residents/remove` — requires `household`, `person`, `session`
 - `/user/delete` — requires `password`, `session`
 - `/user/login` — requires `password`, `username`

@@ -18,7 +18,7 @@ export function useOverseerWorkspace(isOverseer: Readonly<Ref<boolean>>) {
   const choresById = ref<Record<string, Chore>>({});
   const busy = ref(false);
   const saving = ref(false);
-  const memberId = ref("");
+  const memberUsername = ref("");
   const memberProblem = ref("");
   const problem = ref("");
   let refreshId = 0;
@@ -67,15 +67,15 @@ export function useOverseerWorkspace(isOverseer: Readonly<Ref<boolean>>) {
     saving.value = true;
     memberProblem.value = "";
     announcement.value = "";
-    const result = await api.households.residents.add({ household: household.value, person: memberId.value.trim() });
+    const result = await api.households.residents.add({ household: household.value, username: memberUsername.value.trim() });
     saving.value = false;
     if ("error" in result) {
-      memberProblem.value = result.error === "NOT_FOUND" ? "No account has that ID." : result.error === "CONFLICT"
+      memberProblem.value = result.error === "NOT_FOUND" ? "No account has that username." : result.error === "CONFLICT"
         ? "They're already in this household." : "Couldn't add them. Try again.";
       return;
     }
     announcement.value = "Added them to the household.";
-    memberId.value = "";
+    memberUsername.value = "";
   }
 
   watch([household, isOverseer], () => {
@@ -84,7 +84,7 @@ export function useOverseerWorkspace(isOverseer: Readonly<Ref<boolean>>) {
     choresById.value = {};
     filter.value = "pending";
     selectAttempt("");
-    memberId.value = "";
+    memberUsername.value = "";
     memberProblem.value = "";
     announcement.value = "";
     problem.value = "";
@@ -132,7 +132,7 @@ export function useOverseerWorkspace(isOverseer: Readonly<Ref<boolean>>) {
   }
 
   return {
-    household, memberId, memberProblem, addMember, busy, saving, problem, announcement, refresh,
+    household, memberUsername, memberProblem, addMember, busy, saving, problem, announcement, refresh,
     pending, reviewed, filter, queue, selected, chore, choresById, selectAttempt, showQueue,
     note, noteError, noteField, saveReview,
   };

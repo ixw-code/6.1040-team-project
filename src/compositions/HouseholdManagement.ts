@@ -130,14 +130,14 @@ const CreateHousehold = signedIn("create", ["name"], ({ session, requester, name
     .then(respond({ household })),
 );
 
-const AddResident = signedIn("residents/add", ["household", "person"], ({ session, requester, household, person, residency }) => {
+const AddResident = signedIn("residents/add", ["household", "username"], ({ session, requester, household, username, person, residency }) => {
   const allowed = CanManageHousehold({ requester, household });
-  const registered = Registering._username({ user: person }).is({});
-  return receive({ session, household, person }).then(Sessioning.use({ session }).responds({ subject: requester })).then(
+  const registered = Registering._byUsername({ username });
+  return receive({ session, household, username }).then(Sessioning.use({ session }).responds({ subject: requester })).then(
     missingHousehold(household),
     accessDenied(household, allowed),
     where(allowed, no(registered)).then(respond({ error: "NOT_FOUND" })).named("missingPerson"),
-    where(allowed, registered).then(HouseholdManaging.addResident({ household, person }).responds({ residency }))
+    where(allowed, registered.is({ user: person })).then(HouseholdManaging.addResident({ household, person }).responds({ residency }))
       .then(respond({ residency })).named("added"),
   );
 });

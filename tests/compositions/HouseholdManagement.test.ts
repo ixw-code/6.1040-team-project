@@ -42,7 +42,7 @@ describe("HouseholdManagement HTTP", () => {
     const created = await post("/households/create", { name: "Catalog home" }, overseer.cookie);
     expect(created.status).toBe(200);
     const { household } = created.body;
-    await post("/households/residents/add", { household, person: resident.person }, overseer.cookie);
+    await post("/households/residents/add", { household, username: resident.username }, overseer.cookie);
     const categoryResult = await post("/households/categories/add", { household, name: "Kitchen" }, overseer.cookie);
     const category = categoryResult.body.category;
     const fields = { name: "Dishes", category, difficulty: 2, description: "Wash dishes", requirements: ["Rinse"], references: [] };
@@ -89,11 +89,15 @@ describe("HouseholdManagement HTTP", () => {
       .toMatchObject({ status: 403, body: { error: "FORBIDDEN" } });
     expect(await post("/households/get", { household: "missing" }, alice.cookie))
       .toMatchObject({ status: 404, body: { error: "NOT_FOUND" } });
-    expect(await post("/households/residents/add", { household, person: "unknown" }, alice.cookie))
+    expect(await post("/households/residents/add", { household, username: bob.username }, bob.cookie))
+      .toMatchObject({ status: 403, body: { error: "FORBIDDEN" } });
+    expect(await post("/households/residents/add", { household, person: bob.person }, alice.cookie))
+      .toMatchObject({ status: 400 });
+    expect(await post("/households/residents/add", { household, username: "unknown" }, alice.cookie))
       .toMatchObject({ status: 404, body: { error: "NOT_FOUND" } });
-    expect(await post("/households/residents/add", { household, person: bob.person }, alice.cookie))
+    expect(await post("/households/residents/add", { household, username: bob.username }, alice.cookie))
       .toMatchObject({ status: 200 });
-    expect(await post("/households/residents/add", { household, person: bob.person }, alice.cookie))
+    expect(await post("/households/residents/add", { household, username: bob.username }, alice.cookie))
       .toMatchObject({ status: 409, body: { error: "CONFLICT" } });
     expect(await invoke("/households/categories/add", { household, name: "Kitchen" }, alice.cookie))
       .toMatchObject({ ok: false, error: { kind: "domain", value: "CATEGORY_NAME_CONFLICT" } });
@@ -203,7 +207,7 @@ describe("HouseholdManagement HTTP", () => {
     const alice = await register();
     const bob = await register();
     const { body: { household } } = await post("/households/create", { name: "Home" }, alice.cookie);
-    expect(await post("/households/residents/add", { household, person: bob.person }, alice.cookie))
+    expect(await post("/households/residents/add", { household, username: bob.username }, alice.cookie))
       .toMatchObject({ status: 200 });
 
     expect(await post("/households/residents", { household }, alice.cookie)).toMatchObject({
