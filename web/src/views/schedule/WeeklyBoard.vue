@@ -269,14 +269,20 @@ function startSelection(event: PointerEvent, day: number) {
   const target = event.target as Element;
   if (props.selectionMode === "normal" || event.button !== 0 || target.closest("button, .note-slot, .availability-slot, .sticky-note")) return;
   if (event.pointerType === "mouse" && event.button !== 0) return;
-  const track = event.currentTarget as HTMLElement;
   const time = selectionTime(event, day);
-  selection.value = { pointerId: event.pointerId, day, x: event.clientX, y: event.clientY, start: time, current: time, moved: false };
+
+  selection.value = {
+    pointerId: event.pointerId, 
+    day, 
+    x: event.clientX, 
+    y: event.clientY,
+    start: time, 
+    current: time, 
+    moved: false
+  };
   hover.value = { day, time };
-  if (event.pointerType !== "touch") {
-    try { track.setPointerCapture(event.pointerId); } catch { /* Selection still works without capture support. */ }
-    event.preventDefault();
-  }
+  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  event.preventDefault();
 }
 
 function moveSelection(event: PointerEvent, day: number) {
@@ -790,6 +796,9 @@ defineExpose({ scrollToNow, scrollToTop, scrollPosition, restoreScroll });
 .banner-spacer {
   grid-column: 1;
   background: #fff4df;
+  position: sticky;
+  left: 0;
+  z-index: 20;
 }
 .banner-area {
   position: relative;
@@ -832,6 +841,9 @@ defineExpose({ scrollToNow, scrollToTop, scrollPosition, restoreScroll });
   text-overflow: clip;
   white-space: nowrap;
 }
+.time-heading {
+  left: 0;                /* already sticky to the top; this keeps the corner pinned in both directions */
+}
 .time-heading,
 .day-heading {
   position: sticky;
@@ -865,6 +877,11 @@ defineExpose({ scrollToNow, scrollToTop, scrollPosition, restoreScroll });
   grid-template-rows: repeat(24, 1fr);
   text-align: center;
   background: #fff4df;
+  touch-action: pan-y;
+  position: sticky;
+  left: 0;
+  z-index: 20;            /* above the day tracks, which create their own stacking context */
+  box-shadow: 4px 0 6px -4px rgb(0 0 0 / 25%);  /* separates the rail from scrolled content */
 }
 .hour-rail div {
   border-block-start: 1px solid #dbc8aa;
@@ -879,7 +896,7 @@ defineExpose({ scrollToNow, scrollToTop, scrollPosition, restoreScroll });
 }
 .day-track.selection-active {
   cursor: crosshair;
-  touch-action: pan-y;
+  touch-action: none;
 }
 .day-track.selection-active .note-slot,
 .day-track.selection-active .availability-slot,
